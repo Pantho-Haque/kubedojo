@@ -133,7 +133,3 @@
 .pg-root .ghintbox a { color: #7fb6ee; font-weight: 600; text-decoration: none; }
 .pg-root .ghintbox a:hover { text-decoration: underline; }
 .pg-root .ghintbox .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* the one link from the playground to the Academy (a new tab, so this session stays) */
-.pg-root header .academy-link { font: 600 12px var(--mono); color: #7fb6ee; text-decoration: none; border: 1px solid rgba(127, 182, 238, .45); border-radius: 6px; padding: 4px 9px; white-space: nowrap; }
-.pg-root header .academy-link:hover { border-color: #7fb6ee; }
-@media (max-width: 760px) { .pg-root header .academy-link { display: none; } }

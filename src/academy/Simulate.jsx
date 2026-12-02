@@ -39,7 +39,7 @@ function K8sSimulate() {
         <b>Kubernetes Simulate</b>
         <span role="status">{restored ? `Restored your session from ${new Date(restored).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Its own cluster: separate from the lessons and from the playground.'}</span>
         <button type="button" onClick={() => { api.current?.reset(); setRestored(null); }}>↺ Start over</button>
-        <Link to="/academy/kubernetes">Kubernetes lessons</Link>
+        <Link to="/app?from=/academy/kubernetes/simulate" title="kind, k3d, docker, kubectl and Helm 2 in a free-play terminal">Free cluster playground →</Link>
       </div>
       <div className="ac-k8s-lab" ref={host} />
     </div>

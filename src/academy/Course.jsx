@@ -2,10 +2,38 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { usePageMeta } from '../components/usePageMeta.js';
 import NotFound from '../pages/NotFound.jsx';
-import { categoryOf, courseBySlug, inCategory } from './data.js';
+import { courseBySlug } from './data.js';
+import { tracks } from '../site/catalog.js';
 import { academyMeta } from './meta.js';
 import { useProgress } from './progress.js';
 import StudioPanel from './studio/StudioPanel.jsx';
+
+const GUIDES = ['kubernetes', 'docker', 'helm-2']; // the blog's guides cover kind, k3d, docker, kubectl and Helm 2
+
+// The topic's optional playground and extras, beside the lessons. AI & ML courses have none: their simulators live in the lessons.
+function Side({ c }) {
+  const t = tracks.find(x => x.id === c.category);
+  const play = c.simulate ? `/academy/${c.slug}/simulate` : c.engine === 'go' ? t.playgrounds[0].href : null;
+  const more = c.engine === 'go' ? [...t.playgrounds.slice(1), ...t.practice, ...t.reference] : GUIDES.includes(c.slug) ? t.reference : [];
+  if (!play && !more.length) return null;
+  return (
+    <aside className="ac-side">
+      {play && (
+        <div className="ac-side-card">
+          <p className="ac-label">Playground · optional</p>
+          <p>{c.engine === 'go' ? 'Write your own Go and watch the stack, heap and goroutines move.' : `Experiment with ${c.title} in a simulator you can safely break.`}</p>
+          <Link className="btn btn-sm" to={play}>Open the playground</Link>
+        </div>
+      )}
+      {more.length > 0 && (
+        <div className="ac-side-card">
+          <p className="ac-label">{c.engine === 'go' ? 'More practice' : 'Read more'}</p>
+          <ul>{more.map(x => <li key={x.href}><Link to={x.href}>{x.title}</Link></li>)}</ul>
+        </div>
+      )}
+    </aside>
+  );
+}
 
 export default function Course() {
   const { course } = useParams(); const c = courseBySlug(course); const p = useProgress();
@@ -13,21 +41,19 @@ export default function Course() {
   useEffect(() => { window.scrollTo(0, 0); }, [course]);
   if (!c) return <NotFound />;
   const done = c.lessons.filter(l => p.done[l.id]).length;
-  const cat = categoryOf(c), siblings = inCategory(c.category);
   const next = c.lessons.find(l => !p.done[l.id]) || c.lessons[0];
   return (
     <div className="wrap ac-course-page" data-cat={c.category}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link to="/academy">Academy</Link><span aria-hidden="true">/</span><Link to={`/academy#${cat.id}`}>{cat.title}</Link><span aria-hidden="true">/</span><span>Course {siblings.indexOf(c) + 1} of {siblings.length}</span></nav>
       <header className="ac-hero">
         <h1>{c.title}</h1>
         <p className="lede">{c.subtitle}. {c.description}</p>
         <div className="ac-progress-line"><span className="ac-bar" aria-hidden="true"><i style={{ width: `${(100 * done) / c.lessons.length}%` }} /></span><span>{done} of {c.lessons.length} lessons done</span></div>
         <p className="ac-actions">
-          <Link className="btn btn-academy" to={`/academy/${c.slug}/${next.slug}`}>{done ? 'Continue' : 'Start'}: {next.title} →</Link>
-          {c.simulate && <Link className="btn" to={`/academy/${c.slug}/simulate`}>Open Simulate</Link>}
-          {c.engine === 'go' && <Link className="btn" to="/go/playground">Open the Go playground</Link>}
+          <Link className="btn btn-primary" to={`/academy/${c.slug}/${next.slug}`}>{done ? 'Continue' : 'Start'}: {next.title} →</Link>
         </p>
       </header>
+      <div className="ac-topic">
+      <div>
       {c.engine === 'studio' && <StudioPanel course={c} />}
       <ol className="ac-stages">
         {c.stages.map((st, si) => {
@@ -52,6 +78,9 @@ export default function Course() {
           );
         })}
       </ol>
+      </div>
+      <Side c={c} />
+      </div>
     </div>
   );
 }

@@ -10,8 +10,6 @@ import { LegacyRedirect } from './components/shell/LegacyRedirect';
 import { useGothikSettings } from './lib/settings';
 import { href } from './lib/routes';
 import { goMeta } from './meta';
-import Home from './pages/Home';
-import Learn from './pages/Learn';
 import LessonPage from './pages/LessonPage';
 import Playground from './pages/Playground';
 import Articles from './pages/Articles';
@@ -54,8 +52,6 @@ export default function Go() {
   return (
     <Routes>
       <Route element={<GoLayout />}>
-        <Route index element={<Home />} />
-        <Route path="learn" element={<Learn />} />
         <Route path="learn/:id" element={<LessonPage />} />
         <Route path="playground" element={<Playground />} />
         <Route path="articles" element={<Articles />} />

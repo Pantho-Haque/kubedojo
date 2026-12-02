@@ -31,7 +31,7 @@ export default function StudioLesson({ course, slug }) {
   return (
     <div className="wrap post-layout ac-lesson ac-studio">
       <article className="post">
-        <nav className="crumbs" aria-label="Breadcrumb"><Link to="/academy">Academy</Link><span aria-hidden="true">/</span><Link to={`/academy/${course.slug}`}>{course.title}</Link><span aria-hidden="true">/</span><span>Module {meta.stage + 1} · lesson {i + 1} of {course.lessons.length}</span></nav>
+        <p className="crumbs">Module {meta.stage + 1} · lesson {i + 1} of {course.lessons.length}</p>
         <header className="post-head">
           <h1>{meta.title}</h1>
           <p className="post-meta"><span>{course.stages[meta.stage]}</span>{p.done[meta.id] ? <><span aria-hidden="true">·</span><span className="ac-done">✓ Done</span></> : null}</p>

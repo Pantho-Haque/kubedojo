@@ -126,7 +126,7 @@ function LessonBody({ course, slug }) {
   return (
     <div className={'wrap post-layout ac-lesson' + (tryReq ? ' has-try' : '')}>
       <article className="post">
-        <nav className="crumbs" aria-label="Breadcrumb"><Link to="/academy">Academy</Link><span aria-hidden="true">/</span><Link to={`/academy/${course.slug}`}>{course.title}</Link><span aria-hidden="true">/</span><span>Stage {lesson.stage + 1} · lesson {i + 1} of {course.lessons.length}</span></nav>
+        <p className="crumbs">Stage {lesson.stage + 1} · lesson {i + 1} of {course.lessons.length}</p>
         <header className="post-head">
           <h1><span aria-hidden="true">{lesson.emoji} </span>{lesson.title}</h1>
           <p className="post-meta"><span>{course.stages[lesson.stage]}</span>{p.done[lesson.id] ? <><span aria-hidden="true">·</span><span className="ac-done">✓ Done</span></> : null}{p.ch[lesson.id] ? <><span aria-hidden="true">·</span><span className="ac-done">⭐ Challenge complete</span></> : null}</p>

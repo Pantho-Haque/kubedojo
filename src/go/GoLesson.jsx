@@ -23,10 +23,8 @@ export default function GoLesson({ course, slug }) {
   const text = <div className="wrap ac-go-text"><h1>{meta.title}</h1><div className="prose" dangerouslySetInnerHTML={{ __html: lesson?.html || '' }} /></div>;
   return (
     <div className="ac-go">
-      <nav className="ac-go-bar" aria-label="Breadcrumb">
+      <nav className="ac-go-bar" aria-label="Lesson">
         <span className="crumbs">
-          <Link to="/academy">Academy</Link><span aria-hidden="true">/</span>
-          <Link to={`/academy/${course.slug}`}>{course.title}</Link><span aria-hidden="true">/</span>
           <span>Stage {meta.stage + 1} · lesson {i + 1} of {course.lessons.length}{p.done[meta.id] ? <b className="ac-done"> · ✓ Done</b> : null}</span>
         </span>
         <span className="ac-go-pager">

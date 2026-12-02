@@ -4,7 +4,7 @@
    switcher (.sw). The first rule undoes the site's own CSS inside gothik, back to the browser defaults gothik was built on
    (SVG is left alone: its attributes are author styles). Keyframes are prefixed gk-; the editor size lives on <html>. */
 :root { --editor-fs: 13.5px; --editor-lh: 22px; }
-@scope (.gk) to (.tlsw) {
+@scope (.gk) {
 :scope :where(:not(svg, svg *)) { all: revert; }
 /* site rules more specific than that reset, on class names gothik also uses: undone here at the same specificity, before gothik's own rules */
 :scope :where(.btn):hover { background: revert; border-color: revert; }
@@ -214,19 +214,10 @@
   transition: transform var(--dur-2) var(--ease-spring);
 }
 :scope .brand:hover .mark { transform: rotate(-8deg) scale(1.06); }
-:scope .nav { display: flex; gap: 2px; margin-left: var(--s2); }
-:scope .nav a {
-  position: relative; padding: 6px 11px; border-radius: var(--r2);
-  color: var(--text-dim); font-size: var(--fs-md); font-weight: 520;
-  transition: color var(--dur-1), background var(--dur-1);
-}
-:scope .nav a:hover { color: var(--text); background: var(--raised); text-decoration: none; }
-:scope .nav a[aria-current="page"] { color: var(--text); }
-:scope .nav a[aria-current="page"]::after {
-  content: ""; position: absolute; left: 11px; right: 11px; bottom: -11px; height: 2px; border-radius: 2px;
-  background: var(--accent); box-shadow: 0 0 12px var(--accent);
-  view-transition-name: nav-indicator;
-}
+:scope .top-crumbs ol { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); color: var(--text-dim); white-space: nowrap; }
+:scope .top-crumbs li + li::before { content: "/"; margin-right: 8px; color: var(--text-faint); }
+:scope .top-crumbs a { color: var(--text-dim); } :scope .top-crumbs a:hover { color: var(--text); }
+:scope .top-crumbs [aria-current] { color: var(--text); font-weight: 560; }
 :scope .top-actions { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
 :scope .cmdk {
   display: flex; align-items: center; gap: var(--s2);
@@ -662,14 +653,10 @@
 }
 @media (max-width: 900px) {
   :scope { --topbar-h: 48px; }
-  :scope .nav { overflow-x: auto; scrollbar-width: none; margin-left: 0; }
-  :scope .nav a[aria-current="page"]::after { bottom: -9px; }
   :scope .brand .word { display: none; }
   :scope .work, :scope .work.no-guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 44px; }
   :scope .topbar { gap: var(--s2); padding: 0 var(--s2); }
-  :scope .nav { flex: 1; min-width: 0; }
-  :scope .nav a { padding: 6px 8px; }
-  :scope .nav:not(.fits) { mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); } /* hint that the bar scrolls */
+  :scope .top-crumbs { flex: 1; min-width: 0; overflow: hidden; } :scope .top-crumbs li:not(:last-child) { display: none; } :scope .top-crumbs li + li::before { content: none; }
   :scope .top-actions { flex: none; gap: 2px; }
   :scope .cmdk { width: 32px; min-width: 32px; padding: 0; justify-content: center; border: 0; background: none; }
   :scope .cmdk kbd { display: none; }
@@ -1083,7 +1070,7 @@
 :scope .g-chip.run { background: var(--c-gor); color: var(--bg); border-color: var(--c-gor); }
 :scope .g-chip.hot { outline: 2px solid var(--accent); }
 :scope .trace-fig { overflow-x: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r3); padding: 8px; background: var(--surface); }
-@media (max-width: 480px) { :scope .nav a { padding: 6px 4px; font-size: 13px; } :scope #theme-toggle { display: none; } /* theme stays in Settings */ }
+@media (max-width: 480px) { :scope #theme-toggle { display: none; } /* theme stays in Settings */ }
 @media (max-width: 640px) { :scope .sw-group { grid-template-columns: 1fr; } :scope .sw-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 :scope .iface-cases { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }

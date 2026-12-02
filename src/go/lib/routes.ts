@@ -6,8 +6,8 @@ import { ACADEMY_URL, ALIAS, D, LAB_TABS } from './data';
 export const BASE = '/go';
 
 export const href = {
-  home: BASE,
-  learn: BASE + '/learn',
+  home: '/#go', // the Go courses on the Tinkerlab home page (/go redirects there)
+  learn: '/#go',
   // built-in lessons live in the Academy; lessons from an imported pack exist only in this browser, so they open here
   lesson: (id: string) => ACADEMY_URL[id] || `${BASE}/learn/${id}`,
   playground: BASE + '/playground',

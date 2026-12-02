@@ -1,22 +1,27 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { store, useStore } from './store.js';
 import Logo from '../components/Logo.jsx';
-import SuiteSwitcher from '../components/SuiteSwitcher.jsx';
 import Icon from './Icon.jsx';
 
 const pad = n => String(n).padStart(2, '0');
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 export const MOD = isMac ? '⌘' : 'Ctrl+';
 
+// Where "Back" goes: the Simulate page that opened the playground (?from=), else the Kubernetes & DevOps courses.
+export function useBack() {
+  const from = new URLSearchParams(useLocation().search).get('from') || '';
+  return /^\/academy\/[\w-]+(\/[\w-]+)?$/.test(from) ? from : '/#devops';
+}
+
 export default function Header() {
+  const back = useBack();
   useStore();
   const sim = store.sim; const cur = sim.kubeconfig.current; const cl = sim.currentCluster(); const prod = cl && cl.tool === 'gke';
   const t = Math.floor(sim.clock);
   return (
     <header>
       <button id="sidebtn" className="ibtn" title="Show or hide the guide" aria-label="Show or hide the guide" aria-pressed={!store.noside} onClick={() => store.toggleSide()}><Icon name="sidebar" /></button>
-      <SuiteSwitcher />
-      <Link to="/kubernetes" className="brand" title="Back to the KubeDojo home page"><Logo size={20} /><b>KubeDojo</b></Link>
+      <Link to={back} className="brand" title="Back to the lessons"><span aria-hidden="true">←</span><Logo size={20} /><b>Back</b></Link>
       <span id="ctxbadge" className={'ctx ' + (!cur ? 'none' : prod ? 'prod' : 'local')} role="status" title="The kubectl context every command goes to">{cur ? <>{prod ? <span className="ctx-warn">PRODUCTION</span> : null}<span className="ctx-k">context</span><b>{cur}</b></> : <><span className="ctx-k">context</span><b>none</b></>}</span>
       <span className="sp"></span>
       <span id="timebox" title="Simulated time: pods take simulated seconds to start">
@@ -30,7 +35,6 @@ export default function Header() {
         <button id="helpbtn" className="ibtn" title="Print the list of supported commands" aria-label="Help: list commands" onClick={() => store.runInTerm('help', true)}><Icon name="help" /></button>
         <button id="resetbtn" className="ibtn" title="Throw away the simulated world and its saved session, and start over (your files are kept)" aria-label="Reset the simulated world" onClick={() => { if (window.confirm('Throw away the simulated clusters and the saved terminal history, and start over?\n\nYour files are kept (they live in this browser).')) store.reset(); }}><Icon name="reset" /></button>
       </span>
-      <Link to="/academy" className="academy-link" target="_blank" rel="noopener" title="The KubeDojo Academy: courses and simulators, in a new tab">Academy<span aria-hidden="true"> ↗</span></Link>
     </header>
   );
 }

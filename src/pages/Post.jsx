@@ -65,7 +65,7 @@ function PostBody({ slug }) {
       <div className="read-progress" aria-hidden="true"></div>
       <div className="wrap post-layout">
         <article className="post">
-          <nav className="crumbs" aria-label="Breadcrumb"><Link to="/blog">Blog</Link><span aria-hidden="true">/</span><span>{post.order === 0 ? 'Start here' : `Part ${post.order} of ${total}`}</span></nav>
+          <p className="crumbs">{post.order === 0 ? 'Start here' : `Part ${post.order} of ${total}`}</p>
           <header className="post-head">
             <h1>{post.title}</h1>
             <p className="lede">{post.description}</p>

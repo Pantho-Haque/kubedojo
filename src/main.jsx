@@ -4,8 +4,6 @@ import { BrowserRouter, HashRouter } from 'react-router-dom';
 import App, { loadAcademy, loadGo } from './App.jsx';
 import { loadPost } from './blog/data.js';
 import { init } from '@pantho075/trackima';
-import '@fontsource/ibm-plex-mono/latin-500.css';
-import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles/base.css';
 import './styles/home.css';
 import './styles/blog.css';

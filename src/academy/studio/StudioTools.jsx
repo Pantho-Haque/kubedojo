@@ -1,6 +1,6 @@
 // An AI course's own pages (glossary with deep dives, spaced review, cheat sheet, certificate, project board), in the Academy frame.
 import { useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { usePageMeta } from '../../components/usePageMeta.js';
 import { SITE } from '../../site/site.js';
 import NotFound from '../../pages/NotFound.jsx';
@@ -26,7 +26,6 @@ function Tool({ c, tool }) {
   useEffect(() => { if (studio) return studio.show(host.current, studio.toolHash(tool, hash), { nav: navigate, done: markDone }); }, [studio, tool, hash, navigate]);
   return (
     <div className="wrap ac-studio-tool">
-      <nav className="crumbs" aria-label="Breadcrumb"><Link to="/academy">Academy</Link><span aria-hidden="true">/</span><Link to={`/academy/${c.slug}`}>{c.title}</Link><span aria-hidden="true">/</span><span>{NAMES[tool]}</span></nav>
       <div className="ac-studio-host" ref={host}><h1>{NAMES[tool]}</h1><p>{ABOUT[tool]}</p></div>
     </div>
   );

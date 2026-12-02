@@ -2,23 +2,21 @@
 // The catalogue (site/catalog.js) reads the Academy's own index; each category keeps its own colour (--cat).
 // The hero is a "bench" of three instruments, one per section, each a small looping moment of what that section does.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { NAME, tracks as T } from '../site/catalog.js';
 import { metaFor } from '../site/meta.js';
 import { usePageMeta } from '../components/usePageMeta.js';
 import { useProgress } from '../academy/progress.js';
-import ThemeToggle from '../components/ThemeToggle.jsx';
+import TopBar from '../components/TopBar.jsx';
 import Logo, { TinkerMark } from '../components/Logo.jsx';
 import '../styles/hub.css';
 
 const sum = f => T.reduce((n, t) => n + f(t), 0);
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
 const lessonsIn = t => t.courses.reduce((k, c) => k + c.lessons, 0);
-const playsIn = t => t.playgrounds.length + t.simulate.length;
 const AI_ICON = 'M6.5 7L2 12l4.5 5 M17.5 7l4.5 5-4.5 5 M12 7.2l1.35 3.45 3.45 1.35-3.45 1.35L12 16.8l-1.35-3.45L7.2 12l3.45-1.35z';
 const Glyph = ({ t, size = 30 }) => (t.id === 'devops' ? <Logo size={size} /> : t.id === 'go' ? <span className="tl-g" aria-hidden="true">g.</span>
   : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={AI_ICON} /></svg>);
-const startOf = t => t.home || `/academy#${t.id}`;
 
 // The three instruments. Decorative (aria-hidden): each panel is one link to its section, labelled in words.
 // The AI one is the sampling lesson's own example (ai-engineering/a.js): softmax of its logits at temperature 1.
@@ -54,10 +52,10 @@ const DEMO = {
 function Bench() {
   return (
     <div className="tl-bench">{T.map(t => (
-      <Link key={t.id} to={startOf(t)} className="tl-panel" data-cat={t.id} aria-label={`${t.home ? 'Open ' + t.brand : 'Browse the ' + t.name + ' courses'}: ${t.tagline}`}>
-        <span className="tl-panel-bar" aria-hidden="true"><i />{t.brand}<span>{t.name}</span><b>open →</b></span>
+      <a key={t.id} href={`#${t.id}`} className="tl-panel" data-cat={t.id} aria-label={`The ${t.name} courses: ${t.tagline}`}>
+        <span className="tl-panel-bar" aria-hidden="true"><i />{t.brand}<span>{t.name}</span><b>courses ↓</b></span>
         <span className="tl-panel-body" aria-hidden="true">{DEMO[t.id]}</span>
-      </Link>
+      </a>
     ))}</div>
   );
 }
@@ -78,16 +76,12 @@ function JumpBack() {
 
 function Lab({ t, done }) {
   return (
-    <div className="tl-lab" data-cat={t.id}>
+    <div className="tl-lab" id={t.id} data-cat={t.id}>
       <div className="tl-lab-side">
         <p className="tl-lab-brand"><Glyph t={t} size={26} />{t.brand}</p>
         <h3>{t.name}</h3>
         <p>{t.tagline}</p>
-        <p className="tl-lab-n">{n(t.courses.length, 'course')} · {lessonsIn(t)} lessons{playsIn(t) ? ` · ${n(playsIn(t), 'playground')}` : ''}</p>
-        <p className="tl-lab-go">
-          {t.home ? <Link to={t.home} className="btn btn-sm">Open {t.brand} →</Link> : <Link to={`/academy#${t.id}`} className="btn btn-sm">Browse in the Academy →</Link>}
-          {t.playgrounds[0] && <Link to={t.playgrounds[0].href} className="tl-lab-play">{t.playgrounds[0].title}</Link>}
-        </p>
+        <p className="tl-lab-n">{n(t.courses.length, 'course')} · {lessonsIn(t)} lessons</p>
       </div>
       <ol className="tl-rows">{t.courses.map((c, i) => {
         const k = c.ids.filter(id => done[id]).length;
@@ -108,25 +102,20 @@ function Lab({ t, done }) {
 export default function Hub() {
   usePageMeta(metaFor('/'));
   const { done } = useProgress();
-  const ops = T.find(t => t.id === 'devops'), sims = ops.simulate;
+  const { hash } = useLocation();
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]); // /#go from a breadcrumb
   return (
     <div className="tl">
       <a className="skip-link" href="#main">Skip to content</a>
-      <header className="site-header">
-        <div className="wrap bar">
-          <Link to="/" className="brand tl-brand" aria-label="Tinkerlab home"><TinkerMark /><span>{NAME}</span></Link>
-          <nav className="main-nav" aria-label="Main"><a href="#courses">Courses</a><a href="#playgrounds">Playgrounds</a><a href="#practice">Practice</a></nav>
-          <ThemeToggle />
-        </div>
-      </header>
+      <TopBar />
       <main id="main" tabIndex={-1}>
         <section className="tl-hero">
           <div className="wrap tl-hero-in">
             <div className="tl-hero-copy">
-              <p className="tl-read"><span>{T.length} labs</span><span>{sum(t => t.courses.length)} courses</span><span>{sum(lessonsIn)} lessons</span><span>{sum(playsIn)} playgrounds</span></p>
+              <p className="tl-read"><span>{T.length} labs</span><span>{sum(t => t.courses.length)} courses</span><span>{sum(lessonsIn)} lessons</span></p>
               <h1>Learn by tinkering with things you can&apos;t break.</h1>
               <p className="tl-lead">A simulated Kubernetes cluster you can wreck, Go programs you can watch run, and AI models you can open up. Every lesson comes with an animation, a simulator and a quick check.</p>
-              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a><a className="btn" href="#playgrounds">Open a playground</a></p>
+              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a></p>
               <p className="tl-note">No install, no account. Everything runs in your browser.</p>
             </div>
             <Bench />
@@ -136,34 +125,10 @@ export default function Hub() {
         <JumpBack />
 
         <section id="courses" className="wrap tl-sec">
-          <div className="tl-head"><h2>Courses</h2><p>Every course lives in the <Link to="/academy">Academy</Link>, which keeps your progress across all of them.</p></div>
+          <div className="tl-head"><h2>Courses</h2><p>Pick a topic. Each one has step-by-step lessons, and an optional playground when you want to experiment.</p></div>
           {T.map(t => <Lab key={t.id} t={t} done={done} />)}
         </section>
 
-        <section id="playgrounds" className="wrap tl-sec">
-          <div className="tl-head"><h2>Playgrounds</h2><p>Open one and start typing. The AI &amp; ML courses keep their simulators inside each lesson.</p></div>
-          <div className="tl-plays">
-            {T.flatMap(t => t.playgrounds.map(p => (
-              <Link key={p.href} to={p.href} className="tl-play" data-cat={t.id}>
-                <code>{p.cmd}</code>
-                <span className="tl-kicker"><i />{t.brand}</span><b>{p.title}</b><span>{p.blurb}</span>
-              </Link>
-            )))}
-            <div id="simulate" className="tl-play tl-sim" data-cat="devops">
-              <code>simulate --guided --break-it</code>
-              <span className="tl-kicker"><i />{ops.brand}</span><b>Simulate labs</b><span>Guided experiments with a practice terminal and challenges, one per course.</span>
-              <span className="tl-links">{sims.map(p => <Link key={p.href} to={p.href}>{p.title}</Link>)}</span>
-            </div>
-          </div>
-        </section>
-
-        <section id="practice" className="wrap tl-sec">
-          <div className="tl-head"><h2>Practice and reference</h2><p>Drills for when you know the basics, and pages to look things up.</p></div>
-          <div className="tl-refs">{T.map(t => (
-            <div key={t.id} data-cat={t.id}><h3><i />{t.name}</h3>
-              <ul>{[...t.practice, ...t.reference].map(x => <li key={x.href + x.title}><Link to={x.href}>{x.title}</Link></li>)}</ul></div>
-          ))}</div>
-        </section>
       </main>
       <footer className="site-footer tl-foot">
         <div className="wrap">
