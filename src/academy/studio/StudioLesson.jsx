@@ -7,6 +7,7 @@ import { lessonHref, useCourseLessons } from '../data.js';
 import { academyMeta } from '../meta.js';
 import { markDone, setLast, useProgress } from '../progress.js';
 import { TOOLS, useStudio } from './useStudio.js';
+import CourseNav from '../CourseNav.jsx';
 import './frame.css';
 
 export default function StudioLesson({ course, slug }) {
@@ -47,16 +48,9 @@ export default function StudioLesson({ course, slug }) {
         </nav>
       </article>
       <aside className="post-side">
-        <nav className="course-nav" aria-label={`The ${course.title} course`}>
-          <p className="toc-title">{course.title}</p>
-          {course.stages.map((st, si) => (
-            <div key={st} className="ac-side-stage">
-              <p className="ac-label">Module {si + 1} · {st}</p>
-              <ol>{course.lessons.filter(l => l.stage === si).map(l => <li key={l.slug} className={p.done[l.id] ? 'done' : ''}><Link to={lessonHref(course.slug, l.slug)} aria-current={l.slug === slug ? 'page' : undefined}>{p.done[l.id] ? '✓ ' : ''}{l.title}</Link></li>)}</ol>
-            </div>
-          ))}
-          <p className="ac-side-sim ac-studio-tools">{TOOLS.map(([t, label]) => <Link key={t} to={`/academy/${course.slug}/${t}`}>{label}</Link>)}</p>
-        </nav>
+        <CourseNav course={course} slug={slug} done={p.done} unit="Module">
+          {TOOLS.map(([t, label]) => <Link key={t} to={`/academy/${course.slug}/${t}`}>{label}</Link>)}
+        </CourseNav>
       </aside>
     </div>
   );

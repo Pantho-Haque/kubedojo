@@ -11041,7 +11041,7 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 //#endregion
 //#region src/playground/loader.js
 var import_dist = require_dist();
-var loadPlayground = () => import("./assets/Playground-CRLFb5T7.js");
+var loadPlayground = () => import("./assets/Playground-D5Yd_gtp.js");
 var preloadPlayground = () => {
 	loadPlayground();
 };
@@ -11057,15 +11057,6 @@ function lazySync(load) {
 	const preload = () => mod ? { then: (done) => done(mod) } : load().then((m) => mod = m);
 	return [lazy(preload), preload];
 }
-//#endregion
-//#region src/site/site.js
-var SITE = {
-	name: "KubeDojo",
-	tagline: "Practice Kubernetes on a cluster you can't break.",
-	description: "KubeDojo simulates kind, k3d, docker, kubectl and Helm 2 in your browser. Type real commands, watch the cluster react, then export what you built as a setup script for your own machine.",
-	url: "".replace(/\/$/, "")
-};
-var absolute = (path) => SITE.url ? SITE.url + path : path;
 //#endregion
 //#region src/blog/generated/index.json
 var generated_default = [
@@ -11399,7 +11390,6 @@ function useCourseLessons(slug) {
 var EXTRA = {
 	devops: {
 		brand: "KubeDojo",
-		home: "/kubernetes",
 		playgrounds: [{
 			title: "Cluster playground",
 			href: "/app",
@@ -11414,7 +11404,6 @@ var EXTRA = {
 	},
 	go: {
 		brand: "gothik",
-		home: "/go",
 		playgrounds: [
 			{
 				title: "Go playground",
@@ -11466,7 +11455,6 @@ var EXTRA = {
 	},
 	ai: {
 		brand: "Full-Stack AI",
-		home: null,
 		playgrounds: [],
 		practice: [],
 		reference: []
@@ -11477,7 +11465,6 @@ var tracks$1 = categories.map((cat) => {
 	const courses = inCategory(cat.id);
 	const x = EXTRA[cat.id] || {
 		brand: cat.title,
-		home: null,
 		playgrounds: [],
 		practice: [],
 		reference: []
@@ -11508,11 +11495,6 @@ var tracks$1 = categories.map((cat) => {
 		}))]
 	};
 });
-[...tracks$1.filter((t) => t.home).map((t) => ({
-	title: t.brand,
-	href: t.home,
-	cat: t.id
-}))];
 function trackOf(path, courseBySlug) {
 	if (/^\/go(\/|$)/.test(path)) return "go";
 	if (/^\/(kubernetes|app|blog)(\/|$)/.test(path)) return "devops";
@@ -11663,11 +11645,11 @@ function Footer() {
 					/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsxs(import_dist.Link, {
 						to: "/",
 						className: "brand",
-						"aria-label": `${SITE.name} home`,
-						children: [/* @__PURE__ */ jsx(Logo, {}), /* @__PURE__ */ jsx("span", { children: SITE.name })]
+						"aria-label": `${NAME$2} home`,
+						children: [/* @__PURE__ */ jsx(TinkerMark, { size: 24 }), /* @__PURE__ */ jsx("span", { children: NAME$2 })]
 					}), /* @__PURE__ */ jsx("p", {
 						className: "foot-note",
-						children: "A simulator for learning kind, k3d, docker, kubectl and Helm 2. It runs in your browser and never touches your computer or a real cluster."
+						children: "Courses with simulators for Kubernetes, Go and AI. Everything runs in your browser and never touches your computer or a real cluster."
 					})] }),
 					/* @__PURE__ */ jsxs("nav", {
 						"aria-label": "Site",
@@ -11687,8 +11669,8 @@ function Footer() {
 						] })]
 					}),
 					/* @__PURE__ */ jsxs("nav", {
-						"aria-label": "Guides",
-						children: [/* @__PURE__ */ jsx("h2", { children: "The guides" }), /* @__PURE__ */ jsx("ul", { children: posts.slice(0, 6).map((p) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(import_dist.Link, {
+						"aria-label": "Kubernetes guides",
+						children: [/* @__PURE__ */ jsx("h2", { children: "Kubernetes guides" }), /* @__PURE__ */ jsx("ul", { children: posts.slice(0, 6).map((p) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(import_dist.Link, {
 							to: `/blog/${p.slug}`,
 							children: p.title.replace(/:.*$/, "")
 						}) }, p.slug)) })]
@@ -11798,6 +11780,15 @@ var ErrorBoundary = class extends Component {
 		});
 	}
 };
+//#endregion
+//#region src/site/site.js
+var SITE = {
+	name: "KubeDojo",
+	tagline: "Practice Kubernetes on a cluster you can't break.",
+	description: "KubeDojo simulates kind, k3d, docker, kubectl and Helm 2 in your browser. Type real commands, watch the cluster react, then export what you built as a setup script for your own machine.",
+	url: "".replace(/\/$/, "")
+};
+var absolute = (path) => SITE.url ? SITE.url + path : path;
 //#endregion
 //#region src/site/meta.js
 var PUBLISHER = {
@@ -12850,8 +12841,8 @@ function Privacy() {
 //#endregion
 //#region src/App.jsx
 var Playground = lazy(loadPlayground);
-var [Academy, loadAcademy] = lazySync(() => import("./assets/Academy-DznogJyl.js").then((n) => n.t));
-var [Go, loadGo] = lazySync(() => import("./assets/Go-CJcztruV.js"));
+var [Academy, loadAcademy] = lazySync(() => import("./assets/Academy-dRZMEX3n.js").then((n) => n.t));
+var [Go, loadGo] = lazySync(() => import("./assets/Go-wMuepkmh.js"));
 var REDIRECTS = [
 	"/kubernetes",
 	"/academy",
@@ -15978,4 +15969,4 @@ async function render(url) {
 	return html;
 }
 //#endregion
-export { useCourseLessons as C, lazySync as D, SITE as E, require_dist as O, REDIRECTS, lessonHref as S, TinkerMark as T, TopBar as _, INTERNALS_TABS as a, courses as b, clip as c, academyMeta as d, NotFound as f, Crumbs as g, Footer as h, D as i, __exportAll as k, esc as l, _defineProperty as m, metaFor, ACADEMY_URL as n, LAB_TABS as o, usePageMeta as p, ALIAS as r, render, routes, TRACK_HUE as s, shells, goMeta as t, md as u, tracks$1 as v, Logo as w, lessonById as x, courseBySlug as y };
+export { lessonHref as C, lazySync as D, TinkerMark as E, require_dist as O, REDIRECTS, lessonById as S, Logo as T, Crumbs as _, INTERNALS_TABS as a, courseBySlug as b, clip as c, academyMeta as d, NotFound as f, Footer as g, _defineProperty as h, D as i, __exportAll as k, esc as l, SITE as m, metaFor, ACADEMY_URL as n, LAB_TABS as o, usePageMeta as p, ALIAS as r, render, routes, TRACK_HUE as s, shells, goMeta as t, md as u, TopBar as v, useCourseLessons as w, courses as x, tracks$1 as y };

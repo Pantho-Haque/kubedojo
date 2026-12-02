@@ -1,5 +1,5 @@
 import { n as markDone } from "./progress-BCv2lbWf.js";
-import { O as require_dist, c as clip, i as D, l as esc, m as _defineProperty, n as ACADEMY_URL, o as LAB_TABS, r as ALIAS, s as TRACK_HUE, u as md } from "../entry-server.js";
+import { O as require_dist, c as clip, h as _defineProperty, i as D, l as esc, n as ACADEMY_URL, o as LAB_TABS, r as ALIAS, s as TRACK_HUE, u as md } from "../entry-server.js";
 import { Fragment, Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
@@ -321,8 +321,8 @@ function fuzzy(q, text) {
 	} : null;
 }
 var href = {
-	home: "/go",
-	learn: "/go/learn",
+	home: "/#go",
+	learn: "/#go",
 	lesson: (id) => ACADEMY_URL[id] || `/go/learn/${id}`,
 	playground: "/go/playground",
 	program: (id) => `/go/playground?program=${encodeURIComponent(id)}`,

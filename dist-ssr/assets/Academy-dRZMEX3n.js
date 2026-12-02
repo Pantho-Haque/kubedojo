@@ -1,5 +1,5 @@
 import { l as useProgress, n as markDone } from "./progress-BCv2lbWf.js";
-import { D as lazySync, O as require_dist, _ as TopBar, d as academyMeta, f as NotFound, h as Footer, k as __exportAll, p as usePageMeta, v as tracks, y as courseBySlug } from "../entry-server.js";
+import { D as lazySync, O as require_dist, b as courseBySlug, d as academyMeta, f as NotFound, g as Footer, k as __exportAll, p as usePageMeta, v as TopBar, y as tracks } from "../entry-server.js";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/studio/useStudio.js
@@ -14,7 +14,7 @@ function useStudio(slug) {
 		let alive = true;
 		const load = courses[`../generated/studio/${slug}.js`];
 		if (!load) return;
-		Promise.all([load(), import("./engine-D6eumlyZ.js")]).then(([c, e]) => {
+		Promise.all([load(), import("./engine-e9esjvp3.js")]).then(([c, e]) => {
 			if (alive) setApi(e.studio(c.default, slug));
 		});
 		return () => {
@@ -223,10 +223,10 @@ var Academy_exports = /* @__PURE__ */ __exportAll({
 	preloadAll: () => preloadAll,
 	preloadRoute: () => preloadRoute
 });
-var [Lesson, loadLesson] = lazySync(() => import("./Lesson-Be9J5fgg.js"));
-var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-Duj477N-.js"));
-var [Progress, loadProgress] = lazySync(() => import("./Progress-CUvIQ8eO.js"));
-var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-DhK4qqZK.js"));
+var [Lesson, loadLesson] = lazySync(() => import("./Lesson-BcvUNqaT.js"));
+var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-Boio9iUe.js"));
+var [Progress, loadProgress] = lazySync(() => import("./Progress-DXqc_Qt9.js"));
+var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-CSbjiPc5.js"));
 function preloadRoute(path) {
 	const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
 	return m[1] === "progress" ? loadProgress() : m[2] === "simulate" ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();

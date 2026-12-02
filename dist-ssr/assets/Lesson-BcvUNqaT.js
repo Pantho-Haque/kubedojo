@@ -1,11 +1,97 @@
 import { a as setLast, c as tryKey, l as useProgress, n as markDone, o as setTask, t as answer, u as winChallenge } from "./progress-BCv2lbWf.js";
-import { C as useCourseLessons, O as require_dist, S as lessonHref, d as academyMeta, f as NotFound, p as usePageMeta, x as lessonById, y as courseBySlug } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-DznogJyl.js";
+import { C as lessonHref, O as require_dist, S as lessonById, b as courseBySlug, d as academyMeta, f as NotFound, p as usePageMeta, w as useCourseLessons } from "../entry-server.js";
+import { n as TOOLS, r as useStudio } from "./Academy-dRZMEX3n.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { event } from "@pantho075/trackima";
-//#region src/academy/studio/StudioLesson.jsx
+//#region src/academy/CourseNav.jsx
 var import_dist = require_dist();
+function CourseNav({ course, slug, done, unit = "Stage", children }) {
+	const ref = useRef(null);
+	const cur = course.lessons.find((l) => l.slug === slug);
+	const total = course.lessons.filter((l) => done[l.id]).length;
+	useEffect(() => {
+		const box = ref.current?.closest(".post-side"), el = ref.current?.querySelector("[aria-current]");
+		if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+	}, [slug]);
+	return /* @__PURE__ */ jsxs("nav", {
+		ref,
+		className: "cnav",
+		"aria-label": `The ${course.title} course`,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "cnav-head",
+				children: [
+					/* @__PURE__ */ jsx(import_dist.Link, {
+						to: `/academy/${course.slug}`,
+						className: "cnav-title",
+						children: course.title
+					}),
+					/* @__PURE__ */ jsxs("span", {
+						className: "cnav-count",
+						children: [
+							total,
+							" / ",
+							course.lessons.length,
+							" done"
+						]
+					}),
+					/* @__PURE__ */ jsx("span", {
+						className: "cnav-bar",
+						"aria-hidden": "true",
+						children: /* @__PURE__ */ jsx("i", { style: { width: `${100 * total / course.lessons.length}%` } })
+					})
+				]
+			}),
+			course.stages.map((st, si) => {
+				const ls = course.lessons.filter((l) => l.stage === si), k = ls.filter((l) => done[l.id]).length;
+				return /* @__PURE__ */ jsxs("details", {
+					className: "cnav-stage",
+					open: si === cur?.stage,
+					children: [/* @__PURE__ */ jsxs("summary", { children: [/* @__PURE__ */ jsxs("span", {
+						className: "cnav-st",
+						children: [/* @__PURE__ */ jsxs("span", {
+							className: "cnav-unit",
+							children: [
+								unit,
+								" ",
+								si + 1
+							]
+						}), st]
+					}), /* @__PURE__ */ jsxs("span", {
+						className: "cnav-k",
+						children: [
+							k,
+							"/",
+							ls.length
+						]
+					})] }), /* @__PURE__ */ jsx("ol", { children: ls.map((l) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(import_dist.Link, {
+						to: lessonHref(course.slug, l.slug),
+						className: done[l.id] ? "done" : void 0,
+						"aria-current": l.slug === slug ? "page" : void 0,
+						children: [
+							/* @__PURE__ */ jsx("span", {
+								className: "cnav-dot",
+								"aria-hidden": "true"
+							}),
+							l.title,
+							done[l.id] ? /* @__PURE__ */ jsx("span", {
+								className: "sr-only",
+								children: " (done)"
+							}) : null
+						]
+					}) }, l.slug)) })]
+				}, st);
+			}),
+			children && /* @__PURE__ */ jsx("div", {
+				className: "cnav-foot",
+				children
+			})
+		]
+	});
+}
+//#endregion
+//#region src/academy/studio/StudioLesson.jsx
 function StudioLesson({ course, slug }) {
 	const lesson = useCourseLessons(course.slug)?.lessons[slug];
 	const meta = course.lessons.find((l) => l.slug === slug);
@@ -108,48 +194,22 @@ function StudioLesson({ course, slug }) {
 			]
 		}), /* @__PURE__ */ jsx("aside", {
 			className: "post-side",
-			children: /* @__PURE__ */ jsxs("nav", {
-				className: "course-nav",
-				"aria-label": `The ${course.title} course`,
-				children: [
-					/* @__PURE__ */ jsx("p", {
-						className: "toc-title",
-						children: course.title
-					}),
-					course.stages.map((st, si) => /* @__PURE__ */ jsxs("div", {
-						className: "ac-side-stage",
-						children: [/* @__PURE__ */ jsxs("p", {
-							className: "ac-label",
-							children: [
-								"Module ",
-								si + 1,
-								" · ",
-								st
-							]
-						}), /* @__PURE__ */ jsx("ol", { children: course.lessons.filter((l) => l.stage === si).map((l) => /* @__PURE__ */ jsx("li", {
-							className: p.done[l.id] ? "done" : "",
-							children: /* @__PURE__ */ jsxs(import_dist.Link, {
-								to: lessonHref(course.slug, l.slug),
-								"aria-current": l.slug === slug ? "page" : void 0,
-								children: [p.done[l.id] ? "✓ " : "", l.title]
-							})
-						}, l.slug)) })]
-					}, st)),
-					/* @__PURE__ */ jsx("p", {
-						className: "ac-side-sim ac-studio-tools",
-						children: TOOLS.map(([t, label]) => /* @__PURE__ */ jsx(import_dist.Link, {
-							to: `/academy/${course.slug}/${t}`,
-							children: label
-						}, t))
-					})
-				]
+			children: /* @__PURE__ */ jsx(CourseNav, {
+				course,
+				slug,
+				done: p.done,
+				unit: "Module",
+				children: TOOLS.map(([t, label]) => /* @__PURE__ */ jsx(import_dist.Link, {
+					to: `/academy/${course.slug}/${t}`,
+					children: label
+				}, t))
 			})
 		})]
 	});
 }
 //#endregion
 //#region src/go/GoLesson.jsx
-var Bench = lazy(() => import("./GoLessonBench-4AvTS5Vn.js"));
+var Bench = lazy(() => import("./GoLessonBench-Dt6o6oRa.js"));
 function GoLesson({ course, slug }) {
 	const lesson = useCourseLessons(course.slug)?.lessons[slug];
 	const i = course.lessons.findIndex((l) => l.slug === slug), meta = course.lessons[i];
@@ -223,7 +283,7 @@ function GoLesson({ course, slug }) {
 //#region src/academy/Lesson.jsx
 var SLOT = "[data-sim],[data-helm-sim],[data-docker-sim],[data-tf-sim],[data-ci-sim]";
 async function mountPractice(slot, lesson, onWin) {
-	const S = await import("./sims-D993v61q.js");
+	const S = await import("./sims-DVf--Ivf.js");
 	const p = lesson.practice;
 	if (p.kind === "k8s") return S.Sim(slot, {
 		...p.config,
@@ -299,7 +359,7 @@ function TryDrawer({ course, lesson, request, onClose }) {
 	};
 	useEffect(() => {
 		let alive = true;
-		import("./k8slab-mQmz3L4v.js").then(({ mountK8sLab }) => {
+		import("./k8slab-CiPTFMMO.js").then(({ mountK8sLab }) => {
 			if (alive) api.current = mountK8sLab(host.current, {
 				storageKey: key,
 				hash: "#play",
@@ -567,45 +627,14 @@ function LessonBody({ course, slug }) {
 			}),
 			/* @__PURE__ */ jsx("aside", {
 				className: "post-side",
-				children: /* @__PURE__ */ jsxs("nav", {
-					className: "course-nav",
-					"aria-label": `The ${course.title} course`,
-					children: [
-						/* @__PURE__ */ jsx("p", {
-							className: "toc-title",
-							children: course.title
-						}),
-						course.stages.map((st, si) => /* @__PURE__ */ jsxs("div", {
-							className: "ac-side-stage",
-							children: [/* @__PURE__ */ jsxs("p", {
-								className: "ac-label",
-								children: [
-									"Stage ",
-									si + 1,
-									" · ",
-									st
-								]
-							}), /* @__PURE__ */ jsx("ol", { children: course.lessons.filter((l) => l.stage === si).map((l) => /* @__PURE__ */ jsx("li", {
-								className: p.done[l.id] ? "done" : "",
-								children: /* @__PURE__ */ jsxs(import_dist.Link, {
-									to: lessonHref(course.slug, l.slug),
-									"aria-current": l.slug === slug ? "page" : void 0,
-									children: [p.done[l.id] ? "✓ " : "", l.title]
-								})
-							}, l.slug)) })]
-						}, st)),
-						/* @__PURE__ */ jsx("p", {
-							className: "ac-side-sim",
-							children: /* @__PURE__ */ jsxs(import_dist.Link, {
-								to: `/academy/${course.slug}/simulate`,
-								children: [
-									"Open ",
-									course.title,
-									" Simulate →"
-								]
-							})
-						})
-					]
+				children: /* @__PURE__ */ jsx(CourseNav, {
+					course,
+					slug,
+					done: p.done,
+					children: course.simulate && /* @__PURE__ */ jsx(import_dist.Link, {
+						to: `/academy/${course.slug}/simulate`,
+						children: "Practice in the playground →"
+					})
 				})
 			}),
 			tryReq && /* @__PURE__ */ jsx(TryDrawer, {

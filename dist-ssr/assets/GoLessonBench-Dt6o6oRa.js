@@ -1,4 +1,4 @@
-import { G as IconSprite, R as useGothikSettings, T as Toasts, f as Dialogs, p as GlobalKeys, t as LessonWorkbench, w as StatusBar } from "./go-DWBKRz_6.js";
+import { G as IconSprite, R as useGothikSettings, T as Toasts, f as Dialogs, p as GlobalKeys, t as LessonWorkbench, w as StatusBar } from "./go-BTxD2oy5.js";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/go/GoLessonBench.tsx
 function GoLessonBench({ id }) {

@@ -7,6 +7,7 @@ import { academyMeta } from './meta.js';
 import { answer, markDone, setLast, setTask, tryKey, useProgress, winChallenge } from './progress.js';
 import { event } from '@pantho075/trackima';
 import StudioLesson from './studio/StudioLesson.jsx';
+import CourseNav from './CourseNav.jsx';
 import GoLesson from '../go/GoLesson.jsx';
 
 // The practice simulator a lesson embeds, by kind: it mounts into the slot the lesson body leaves for it.
@@ -141,16 +142,9 @@ function LessonBody({ course, slug }) {
         </nav>
       </article>
       <aside className="post-side">
-        <nav className="course-nav" aria-label={`The ${course.title} course`}>
-          <p className="toc-title">{course.title}</p>
-          {course.stages.map((st, si) => (
-            <div key={st} className="ac-side-stage">
-              <p className="ac-label">Stage {si + 1} · {st}</p>
-              <ol>{course.lessons.filter(l => l.stage === si).map(l => <li key={l.slug} className={p.done[l.id] ? 'done' : ''}><Link to={lessonHref(course.slug, l.slug)} aria-current={l.slug === slug ? 'page' : undefined}>{p.done[l.id] ? '✓ ' : ''}{l.title}</Link></li>)}</ol>
-            </div>
-          ))}
-          <p className="ac-side-sim"><Link to={`/academy/${course.slug}/simulate`}>Open {course.title} Simulate →</Link></p>
-        </nav>
+        <CourseNav course={course} slug={slug} done={p.done}>
+          {course.simulate && <Link to={`/academy/${course.slug}/simulate`}>Practice in the playground →</Link>}
+        </CourseNav>
       </aside>
       {tryReq && <TryDrawer course={course} lesson={lesson} request={tryReq} onClose={() => setTryReq(null)} />}
     </div>

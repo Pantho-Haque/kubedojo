@@ -1,5 +1,5 @@
 import { s as simKey } from "./progress-BCv2lbWf.js";
-import { O as require_dist, S as lessonHref, d as academyMeta, f as NotFound, p as usePageMeta, y as courseBySlug } from "../entry-server.js";
+import { C as lessonHref, O as require_dist, b as courseBySlug, d as academyMeta, f as NotFound, p as usePageMeta } from "../entry-server.js";
 import { useEffect, useRef, useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/Simulate.jsx
@@ -10,7 +10,7 @@ function ExplorerSimulate({ course }) {
 	useEffect(() => {
 		let api = null, alive = true;
 		const el = host.current;
-		import("./explorer-Ch_YqPjC.js").then(({ Explorer }) => {
+		import("./explorer-CPwj6b0A.js").then(({ Explorer }) => {
 			if (!alive) return;
 			const practice = course.lessons.find((l) => l.slug === course.practice);
 			api = Explorer(el, course.simulate, {
@@ -37,7 +37,7 @@ function K8sSimulate() {
 	const [restored, setRestored] = useState(null);
 	useEffect(() => {
 		let alive = true;
-		import("./k8slab-mQmz3L4v.js").then(({ mountK8sLab }) => {
+		import("./k8slab-CiPTFMMO.js").then(({ mountK8sLab }) => {
 			if (!alive) return;
 			api.current = mountK8sLab(host.current, { storageKey: simKey("kubernetes") + ".lab" });
 			if (api.current.restored) setRestored(api.current.savedAt);

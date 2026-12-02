@@ -1,5 +1,5 @@
 import { i as resetCourse, l as useProgress, r as resetAcademy } from "./progress-BCv2lbWf.js";
-import { O as require_dist, b as courses, d as academyMeta, p as usePageMeta } from "../entry-server.js";
+import { O as require_dist, d as academyMeta, p as usePageMeta, x as courses } from "../entry-server.js";
 import { useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/Progress.jsx

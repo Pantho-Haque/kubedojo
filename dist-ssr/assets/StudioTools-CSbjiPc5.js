@@ -1,6 +1,6 @@
 import { n as markDone } from "./progress-BCv2lbWf.js";
-import { E as SITE, O as require_dist, f as NotFound, p as usePageMeta, y as courseBySlug } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-DznogJyl.js";
+import { O as require_dist, b as courseBySlug, f as NotFound, m as SITE, p as usePageMeta } from "../entry-server.js";
+import { n as TOOLS, r as useStudio } from "./Academy-dRZMEX3n.js";
 import { useEffect, useRef } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/studio/StudioTools.jsx
