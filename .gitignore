@@ -14,3 +14,10 @@ linkedin/
 
 # rebuilt by scripts/build-go.mjs from src/go/data/academy-reading.json
 src/go/generated/
+
+# Worker / Cloudflare / Vercel local state & secrets
+.dev.vars
+.wrangler
+.vercel
+worker/.dev.vars
+worker/.wrangler

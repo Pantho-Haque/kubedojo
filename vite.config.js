@@ -11,6 +11,12 @@ const singleFileHead = { name: 'single-file-head', transformIndexHtml: html => h
 export default defineConfig({
   base: process.env.SINGLE_FILE ? './' : (process.env.VITE_BASE || '/'),
   plugins: [react(), ...(process.env.SINGLE_FILE ? [singleFileHead, viteSingleFile()] : [])],
+  server: {
+    proxy: {
+      '/api': 'http://127.0.0.1:8787',
+      '/auth': 'http://127.0.0.1:8787',
+    },
+  },
   build: { chunkSizeWarningLimit: 1500, target: 'es2020', rollupOptions: { onwarn(w, warn) { if (w.code !== 'INEFFECTIVE_DYNAMIC_IMPORT') warn(w); } } }, // the server bundle imports posts statically on purpose
   ssr: { noExternal: ['react-router', 'react-router-dom'] },
 });

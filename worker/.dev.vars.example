@@ -1,0 +1,13 @@
+# Copy to .dev.vars for local development (never commit .dev.vars)
+
+# /auth/dev?email=you@example.com signs you in without Google (localhost only)
+DEV_LOGIN=true
+
+# Any 32+ random characters locally; production: pnpm wrangler secret put SESSION_SECRET
+SESSION_SECRET=dev-only-session-secret-change-me-0123456789
+
+# Real Google sign-in locally: http://localhost:5173/auth/google/callback must be an authorized redirect URI
+# Empty locally: Vite dev server proxies /api and /auth to this Worker on one origin
+PUBLIC_URL=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

@@ -17,10 +17,19 @@
     "build:single": "npm run prepare:data && SINGLE_FILE=1 VITE_ROUTER=hash vite build --outDir dist-single",
     "preview": "node scripts/serve.mjs 4173",
     "lint": "eslint .",
-    "test": "npm run prepare:data && node scripts/run-tests.mjs && node --test scripts/*.test.mjs && node --test tests/go/*.cjs",
+    "test": "npm run prepare:data && node scripts/run-tests.mjs && node --test scripts/*.test.mjs && node --test tests/go/*.cjs && pnpm -C worker test",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "qa": "node scripts/qa.mjs",
-    "typecheck": "tsc -p src/go"
+    "typecheck": "tsc -p src/go && pnpm -C worker typecheck",
+    "wrangler": "pnpm -C worker exec wrangler",
+    "worker:dev": "pnpm -C worker dev",
+    "worker:test": "pnpm -C worker test",
+    "worker:typecheck": "pnpm -C worker typecheck",
+    "worker:seed": "pnpm -C worker seed",
+    "worker:types": "pnpm -C worker cf-typegen",
+    "deploy": "pnpm run deploy:worker && pnpm run deploy:web",
+    "deploy:worker": "node scripts/login.mjs cloudflare && pnpm -C worker exec wrangler d1 migrations apply kubedojo --remote && pnpm -C worker exec wrangler deploy",
+    "deploy:web": "node scripts/login.mjs vercel && pnpm run build && pnpm exec vercel build --prod && pnpm exec vercel deploy --prebuilt --prod"
   },
   "dependencies": {
     "@pantho075/trackima": "^0.1.1",
@@ -41,6 +50,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "typescript": "5",
+    "vercel": "^64.5.0",
     "vite": "^8.3.4",
     "vite-plugin-singlefile": "^2.3.3"
   }

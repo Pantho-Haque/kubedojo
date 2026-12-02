@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kubedojo",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // https://kubedojo.pantho-haque-dev.workers.dev: dedicated auth + progress API that Vercel proxies /api and /auth to.
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kubedojo",
+      // Replace with the id printed by `pnpm wrangler d1 create kubedojo`. Local dev and tests use a local copy instead.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true },
+  "vars": {
+    "DEV_LOGIN": "false",
+    // Public OAuth client id (Google Cloud console -> Credentials). Secret goes in with `pnpm wrangler secret put GOOGLE_CLIENT_SECRET`.
+    "GOOGLE_CLIENT_ID": "",
+    // The website people open (e.g. Vercel). It proxies /api and /auth to this Worker; OAuth redirects back to it.
+    "PUBLIC_URL": ""
+  }
+}
