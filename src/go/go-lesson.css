@@ -3,5 +3,7 @@
 .ac-go-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 6px 16px; border-bottom: 1px solid var(--rule); font-size: .9rem; }
 .ac-go-bar .crumbs { margin: 0; flex: 1 1 auto; min-width: 0; }
 .ac-go-pager { display: flex; gap: 14px; white-space: nowrap; }
+.ac-go-pager a { display: inline-block; padding: 8px 2px; }
+@media (max-width: 640px) { .ac-go-bar { flex-wrap: nowrap; padding: 0 12px; font-size: .82rem; } .ac-go-bar .crumbs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; } }
 .ac-go-bench { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .ac-go-text { padding-block: 24px; }

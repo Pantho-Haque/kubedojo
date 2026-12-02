@@ -25,12 +25,14 @@
 .ac-side-card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); color: var(--ink-2); font-size: .92rem; line-height: 1.5; }
 .ac-side-card .ac-label { color: var(--ink-3); }
 .ac-side-card .btn { justify-self: start; }
-.ac-side-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ac-side-card ul { list-style: none; margin: 0 -18px; padding: 0; display: grid; }
+.ac-side-card li a { display: block; padding: 8px 18px; }
 .ac-side-card a:not(.btn) { color: var(--ink); text-decoration: none; } .ac-side-card a:not(.btn):hover { color: var(--ac); text-decoration: underline; }
 @media (max-width: 900px) { .ac-topic { grid-template-columns: minmax(0, 1fr); } .ac-side { position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
 .ac-course-page .ac-hero { padding-top: 14px; }
 .ac-progress-line { display: flex; align-items: center; gap: 12px; margin-top: 18px; color: var(--ink-3); font: 500 .85rem var(--display); }
 .ac-progress-line .ac-bar { flex: 0 1 280px; }
+.ac-progress-line > span:last-child { white-space: nowrap; }
 .ac-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 /* stages: drafted sheets (square, hairline, like the course cards). A title strip, then numbered lessons on solid paper so the grid never runs through them */
 .ac-stages { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 20px; max-width: 1040px; }
@@ -138,8 +140,8 @@
 /* ---- progress ---- */
 .ac-progress-page { padding-bottom: 64px; }
 .ac-prog-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); max-width: 860px; }
-.ac-prog-list li { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; align-items: center; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--rule); }
-.ac-prog-list a { color: var(--ink); text-decoration: none; } .ac-prog-list b { font-family: var(--display); }
+.ac-prog-list li { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; align-items: center; gap: 16px; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+.ac-prog-list a { display: inline-block; padding: 8px 0; color: var(--ink); text-decoration: none; } .ac-prog-list b { font-family: var(--display); }
 .ac-prog-list .ac-meta { display: block; margin-top: 2px; }
 .ac-confirm { display: inline-flex; gap: 6px; }
 .ac-danger { border-color: var(--bad); color: var(--bad); }

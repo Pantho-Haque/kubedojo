@@ -140,8 +140,8 @@
   --c-stack: #2763b8;
   --c-heap: #7a3fc4;
   --c-gor: #176e60;
-  --c-chan: #9a6a14;
-  --c-gc: #b8502c;
+  --c-chan: #86590d;
+  --c-gc: #a3441f;
   --c-ptr: #5d7782;
   --c-out: #1d2c33;
   --code-bg: #fbfaf5;
@@ -216,7 +216,7 @@
 :scope .brand:hover .mark { transform: rotate(-8deg) scale(1.06); }
 :scope .top-crumbs ol { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); color: var(--text-dim); white-space: nowrap; }
 :scope .top-crumbs li + li::before { content: "/"; margin-right: 8px; color: var(--text-faint); }
-:scope .top-crumbs a { color: var(--text-dim); } :scope .top-crumbs a:hover { color: var(--text); }
+:scope .top-crumbs a { display: inline-block; padding: 10px 4px; margin: 0 -4px; color: var(--text-dim); } :scope .top-crumbs a:hover { color: var(--text); }
 :scope .top-crumbs [aria-current] { color: var(--text); font-weight: 560; }
 :scope .top-actions { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
 :scope .cmdk {
@@ -365,11 +365,19 @@
 }
 :scope .work.no-guide { grid-template-columns: 0 minmax(280px, var(--split)) 6px minmax(320px, 1fr); }
 :scope .work.no-guide .guide { visibility: hidden; }
-:scope .pane { display: grid; min-width: 0; min-height: 0; background: var(--bg); }
+:scope .pane { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--bg); }
 /* the stage header holds two segmented controls + actions; drop the decorative chip first when the pane is narrow */
 :scope .stage-pane { container-type: inline-size; }
 @container (max-width: 680px) { :scope .stage-pane .pane-head .chip.model { display: none; } }
 @container (max-width: 520px) { :scope .stage-pane .pane-head .seg button { padding-inline: 7px; } }
+/* a phone-narrow stage pane, even on a wide screen (three panes at ~1024px): the toolbar wraps and the timeline stacks, so Share,
+   narration and the speed menu never sit past the edge */
+@container (max-width: 460px) {
+  :scope .stage-pane > .pane-head { flex-wrap: wrap; height: auto; padding-block: 5px; row-gap: 5px; }
+  :scope .timeline { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  :scope .timeline .track { grid-column: 1 / -1; grid-row: 1; }
+  :scope .timeline .tl-meta { justify-content: end; }
+}
 :scope .pane-head {
   display: flex; align-items: center; gap: var(--s2); height: 42px; padding: 0 var(--s2) 0 var(--s3);
   border-bottom: 1px solid var(--line); background: var(--bg-2); min-width: 0; overflow: auto hidden; scrollbar-width: none;
@@ -455,9 +463,11 @@
 :scope .diag-pop { position: absolute; z-index: 5; max-width: 420px; padding: 6px 10px; border-radius: var(--r2); background: var(--overlay); border: 1px solid color-mix(in srgb, var(--bad) 55%, var(--line)); color: var(--text); font: var(--fs-sm)/1.45 var(--font-mono); box-shadow: var(--shadow-2); pointer-events: none; animation: gk-rise var(--dur-2) var(--ease-out); }
 
 /* console */
-:scope .console { display: grid; grid-template-rows: 32px minmax(0, 1fr); height: var(--console-h, 168px); border-top: 1px solid var(--line); background: var(--bg-2); }
+:scope .console { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px minmax(0, 1fr); height: var(--console-h, 168px); border-top: 1px solid var(--line); background: var(--bg-2); }
 :scope .console.collapsed { height: 32px; }
-:scope .console-head { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border-bottom: 1px solid var(--line); }
+:scope .console-head { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border-bottom: 1px solid var(--line); min-width: 0; }
+:scope dd > a { display: inline-block; padding-block: 4px; } /* glossary "first in …" links: big enough to tap */
+:scope .console-head .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :scope .console-head .tab { height: 32px; padding: 0 10px; border: 0; background: none; color: var(--text-faint); font: 600 var(--fs-xs)/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; border-bottom: 2px solid transparent; }
 :scope .console-head .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 :scope .console-head .count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 4px; border-radius: 8px; background: var(--bad); color: #1a0505; font-size: 10px; }
@@ -478,7 +488,7 @@
 :scope .splitter:hover, :scope .splitter:focus-visible, :scope .splitter.dragging { background: var(--accent); box-shadow: 0 0 12px var(--accent); outline: none; }
 
 /* stage pane */
-:scope .stage-pane { grid-template-rows: 42px minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+:scope .stage-pane { grid-template-rows: minmax(42px, auto) minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 :scope .stage-wrap { position: relative; min-height: 0; overflow: hidden; background: var(--bg); }
 :scope .stage-wrap.stale .stage-svg { opacity: .45; filter: saturate(.4); transition: opacity var(--dur-3), filter var(--dur-3); }
 :scope .gantt-view { position: absolute; inset: 0; padding: 16px 16px 90px; overflow: auto; }
@@ -656,7 +666,8 @@
   :scope .brand .word { display: none; }
   :scope .work, :scope .work.no-guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 44px; }
   :scope .topbar { gap: var(--s2); padding: 0 var(--s2); }
-  :scope .top-crumbs { flex: 1; min-width: 0; overflow: hidden; } :scope .top-crumbs li:not(:last-child) { display: none; } :scope .top-crumbs li + li::before { content: none; }
+  :scope .top-crumbs { flex: 1; min-width: 0; overflow: hidden; } :scope .top-crumbs li:not(:nth-last-child(2)):not(:only-child) { display: none; } :scope .top-crumbs li + li::before { content: none; } :scope .top-crumbs li:nth-last-child(2)::before { content: "‹"; margin-right: 6px; }
+  :scope .topbar .brand { min-width: 40px; min-height: 40px; }
   :scope .top-actions { flex: none; gap: 2px; }
   :scope .cmdk { width: 32px; min-width: 32px; padding: 0; justify-content: center; border: 0; background: none; }
   :scope .cmdk kbd { display: none; }
