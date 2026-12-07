@@ -2,3 +2,6 @@
 @media (min-width: 1001px) { .ac-studio.post-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 40px; } } /* a slightly narrower course nav: the studio needs room */
 .ac-studio-host { scroll-margin-top: calc(var(--header-h) + 12px); margin-top: 8px; }
 .ac-studio-tool .crumbs { margin-top: 28px; }
+/* a lesson with a playground (the studio sets data-split): the whole width, as the dojo lessons get; the studio's own Contents replaces the course nav */
+.ac-studio.post-layout:has(.ac-studio-host[data-split]) { max-width: 1680px; grid-template-columns: minmax(0, 1fr); }
+.ac-studio.post-layout:has(.ac-studio-host[data-split]) .post-side { display: none; }

@@ -42,3 +42,4 @@ On a machine that has both versions, Helm 2 is usually installed as **`helm2`** 
 4. Explain why Tiller was a security risk, and move releases to Helm 3.
 
 <div class="box keep"><div class="tag">Remember</div><ul><li>Helm 2 = the helm2 client + Tiller in the cluster.</li><li>Charts, values, and releases mean the same as in Helm 3.</li><li>Use the playground beside each lesson any time to practise without a real cluster.</li></ul></div>
+<div class="box tip"><div class="tag">Which Helm?</div>Helm 2, 3 and 4 differ in where they run, how they apply changes and a few flag names. <button class="map-button" data-go="h4-compare">Compare Helm 2 · 3 · 4</button></div>

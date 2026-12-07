@@ -633,3 +633,11 @@ main{container-type:inline-size} /* layouts follow the column the studio gets, n
 .panel .cstats{margin:0 0 14px}
 .panel .acts{margin:0 0 16px}.panel details.about{margin:0}
 .panel-f{display:flex;gap:16px;margin:12px 0 0;font-size:14px}
+/* Academy: a lesson with a playground, as in the dojo lessons: the cards on the left, the lesson's playground always open on the right */
+.lesson.split{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:20px;align-items:start}
+.lpane{position:sticky;top:calc(var(--header-h,60px) + 10px);max-height:calc(100dvh - var(--header-h,60px) - 20px);overflow:auto;overscroll-behavior:contain;container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px}
+.pane-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+.pane-h .ic{width:16px;height:16px}.pane-h b{text-transform:none;letter-spacing:0;font-size:14.5px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpane .play{margin-top:0}
+.turn-n{margin:12px 0 8px;color:var(--dim);font-size:15px}
+@container (max-width:900px){.lesson.split{grid-template-columns:minmax(0,1fr)}.lpane{position:static;max-height:none}}

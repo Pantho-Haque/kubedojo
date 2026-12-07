@@ -96,6 +96,12 @@
 .ac-prose .map-button, .ac-prose .open-lab { font: 600 .82rem var(--display); color: var(--ac); background: transparent; border: 1px solid var(--ac); border-radius: 2px; padding: 6px 10px; cursor: pointer; }
 .ac-prose .map-button:hover, .ac-prose .open-lab:hover { background: var(--ac-soft); }
 .ac-prose table { font-size: .95rem; }
+.ac-prose table.cmp { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; font-size: .84rem; line-height: 1.4; } /* Helm 2 · 3 · 4 compared */
+.ac-prose table.cmp th, .ac-prose table.cmp td { padding: 7px 9px; border: 1px solid var(--rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ac-prose table.cmp code { font-size: .92em; white-space: normal; overflow-wrap: anywhere; }
+.ac-prose table.cmp thead th { background: var(--paper-2); } .ac-prose table.cmp tbody th { background: var(--paper-2); font-weight: 600; }
+.ac-prose table.cmp tr > :first-child { width: 19%; }
+@media (max-width: 600px) { .ac-prose table.cmp { display: block; overflow-x: auto; } .ac-prose table.cmp tbody, .ac-prose table.cmp thead { display: table; min-width: 560px; width: 100%; table-layout: fixed; } }
 .ac-practice { margin: 18px 0; border-radius: 2px; padding: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); }
 
 /* ---- lesson sidebar (CourseNav.jsx): progress header, foldable stages, one row per lesson with a status dot ---- */

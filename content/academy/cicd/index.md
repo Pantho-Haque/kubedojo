@@ -1,6 +1,6 @@
 ---
 title: CI/CD & GitOps
-order: 7
+order: 8
 category: devops
 engine: dojo
 playground: explorer

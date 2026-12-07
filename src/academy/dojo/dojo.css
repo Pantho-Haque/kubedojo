@@ -69,6 +69,22 @@
 .dojo .dj-lx .tout { flex: 0 1 auto; } /* output from the top and the prompt right after it (it reaches the bottom only once the output fills the pane) */
 .dojo .dj-lx .viz { min-height: 0; border-top: 1px solid var(--line); }
 .dj-scene { margin-top: 12px; }
+.dj-scene .predict > p { max-width: 68ch; margin: 0 0 12px; font: 650 1.15rem/1.45 var(--display); }
+.dj-scene .opts { display: grid; gap: 8px; max-width: 760px; }
+.dj-scene .opt { display: flex; align-items: flex-start; gap: 10px; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 500 .95rem/1.5 var(--display); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.dj-scene .opt:hover:not(:disabled) { border-color: var(--acc); background: color-mix(in srgb, var(--acc-soft) 45%, var(--panel)); }
+.dj-scene .opt:focus-visible { outline: 3px solid color-mix(in srgb, var(--acc) 45%, transparent); outline-offset: 2px; }
+.dj-scene .opt > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.dj-scene .opt .l { display: grid; place-items: center; flex: 0 0 24px; min-height: 24px; border: 1px solid var(--line); border-radius: 6px; color: var(--dim); font: 700 .75rem/1 var(--display); }
+.dj-scene .opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.dj-scene .opt.right .l { border-color: var(--ok); background: var(--ok); color: var(--panel); }
+.dj-scene .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.dj-scene .opt.wrong .l { border-color: var(--bad); background: var(--bad); color: #fff; }
+.dj-scene .opt:disabled { cursor: default; }
+.dj-scene .pw { max-width: 760px; margin-top: 10px; }
+.dj-scene .why { padding: 10px 12px; border-left: 3px solid var(--acc); border-radius: 4px; background: var(--panel); line-height: 1.5; }
+.dj-scene .why.good { border-left-color: var(--ok); }
+.dj-scene .why.bad { border-left-color: var(--bad); }
 .dj-card .prose > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; } /* the card's label already heads it */
 .dj-card code.put { cursor: pointer; } .dj-card code.put:hover { background: var(--ac-soft); }
 @media (max-width: 900px) {

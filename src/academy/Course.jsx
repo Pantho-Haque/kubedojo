@@ -15,7 +15,8 @@ function Side({ c }) {
   const t = tracks.find(x => x.id === c.category);
   const play = c.simulate && c.engine !== 'dojo' ? `/academy/${c.slug}/simulate` : c.engine === 'go' ? t.playgrounds[0].href : null;
   const more = c.engine === 'go' ? [...t.playgrounds.slice(1), ...t.practice, ...t.reference] : GUIDES.includes(c.slug) ? t.reference : [];
-  if (!play && !more.length) return null;
+  const helm = /^helm-[234]$/.test(c.slug); // the three Helm courses share one comparison
+  if (!play && !more.length && !helm) return null;
   return (
     <aside className="ac-side">
       {play && (
@@ -23,6 +24,13 @@ function Side({ c }) {
           <p className="ac-label">Playground · optional</p>
           <p>{c.engine === 'go' ? 'Write your own Go and watch the stack, heap and goroutines move.' : `Experiment with ${c.title} in a simulator you can safely break.`}</p>
           <Link className="btn btn-sm" to={play}>Open the playground</Link>
+        </div>
+      )}
+      {helm && (
+        <div className="ac-side-card">
+          <p className="ac-label">Which Helm?</p>
+          <p>Helm 2, 3 and 4 side by side: Tiller, apply method, waiting, renamed flags, plugins and support dates.</p>
+          <Link className="btn btn-sm" to="/academy/helm-4/compare">Compare Helm 2 · 3 · 4</Link>
         </div>
       )}
       {more.length > 0 && (

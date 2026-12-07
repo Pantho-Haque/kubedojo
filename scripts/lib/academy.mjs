@@ -21,7 +21,7 @@ import { labCanRun } from '../../src/academy/engine/canrun.js';
 import { CMDS as EXPLORER_CMDS } from '../../src/academy/engine/explorerCmds.js';
 
 // Each DevOps course's simulator subject: Kubernetes opens its lab at /simulate; the dojo courses use it to pick their Explorer subject.
-export const SIMULATE = { kubernetes: 'k8s', docker: 'docker', 'helm-3': 'helm', 'helm-2': 'helm2', terraform: 'terraform', cicd: 'gitops', linux: 'linux' };
+export const SIMULATE = { kubernetes: 'k8s', docker: 'docker', 'helm-3': 'helm', 'helm-4': 'helm4', 'helm-2': 'helm2', terraform: 'terraform', cicd: 'gitops', linux: 'linux' };
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

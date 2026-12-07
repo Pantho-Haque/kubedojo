@@ -13,8 +13,8 @@ const lesson = (id, extra = '', body = 'Hello.') => `---\nid: ${id}\ntitle: L ${
 
 test('the real Academy content builds cleanly, and every playground hint lands on a lesson', () => {
   const { index, courses, problems } = buildAcademy(fileURLToPath(new URL('../content/academy', import.meta.url)), ACADEMY_HINTS);
-  assert.deepEqual(problems, []); assert.equal(index.courses.length, 15);
-  assert.deepEqual(index.categories.map(c => [c.id, index.courses.filter(x => x.category === c.id).length]), [['devops', 7], ['go', 6], ['ai', 2]]);
+  assert.deepEqual(problems, []); assert.equal(index.courses.length, 16);
+  assert.deepEqual(index.categories.map(c => [c.id, index.courses.filter(x => x.category === c.id).length]), [['devops', 8], ['go', 6], ['ai', 2]]);
   assert.ok(Object.values(courses).every(c => Object.values(c.lessons).every(l => l.description)), 'every lesson has a description (kept with its course, not in the index)');
 });
 

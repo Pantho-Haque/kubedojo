@@ -501,7 +501,7 @@ function Player(host, sc, o) {
 /* ---------- Playground: terminal | controls | code, with goals ---------- */
 function lev(a, b) { const m = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const t = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return m[b.length]; }
 const clone = o => { try { return structuredClone(o); } catch (e) { return JSON.parse(JSON.stringify(o)); } };
-function Playground(host, c, l, onAll) {
+function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal newly passes
   const kind = c.kind || 'controls';
   const ctrlDefaults = () => Object.fromEntries((c.controls || []).filter(k => k.type !== 'button').map(k => [k.id, k.value != null ? k.value : k.type === 'toggle' ? false : k.type === 'select' ? k.options[0] : k.min]));
   const init = () => { const s = c.init ? c.init() : {}; if (kind === 'controls') s.v = ctrlDefaults(); if (kind === 'code') Object.assign(s, { code: c.starter || '', out: [], err: null, api: {} }); return s; };
@@ -518,7 +518,9 @@ function Playground(host, c, l, onAll) {
   const goalEls = c.goals.map((g, i) => h('li', { class: 'goal' }, h('span', { class: 'gck', 'aria-hidden': 'true' }, icon('check')), h('div', { class: 'gb' }, h('span', { html: rt(g.text) }), h('span', { class: 'sr gst', text: ' (not done yet)' })),
     h('button', { class: 'btn sm ghost', type: 'button', title: 'Watch it done for you', onclick: () => showMe(i) }, icon('eye'), h('span', { class: 'hide-s' }, 'Show me'))));
   function checkGoals() {
+    const n0 = done.size;
     c.goals.forEach((g, i) => { if (done.has(i)) return; let ok = false; try { ok = !!g.check(s); } catch (e) {} if (ok) { done.add(i); goalEls[i].classList.add('done'); goalEls[i].querySelector('.gst').textContent = ' (done)'; live.textContent = 'Goal done: ' + plain(g.text); } });
+    if (done.size > n0 && onTick) onTick(done);
     if (done.size === c.goals.length) onAll();
   }
   const push = () => { hist.push(clone(s)); if (hist.length > 60) hist.shift(); bUndo.disabled = false; };
@@ -850,6 +852,33 @@ function viewProject(mi) {
 }
 /* ---------- views ---------- */
 let lastLoc = null, cleanup = null;
+/* ---------- the lesson's playground beside its cards, as in the dojo lessons: it stays mounted (and keeps its state) while you move between the cards ---------- */
+let pane = null; // { key, el, p: the Playground, fired, onAll, onTick }
+function dropPane() { if (pane) { pane.p.destroy(); pane = null; } if (HOST) HOST.removeAttribute('data-split'); }
+function lessonPane(l, pi) {
+  const key = l.id + '#' + pi; if (pane && pane.key === key) return pane;
+  dropPane(); const c = l.cards[pi], el = h('div', { class: 'pane-in' });
+  const me = { key, el, fired: false, onAll() {}, onTick() {} };
+  el.append(h('div', { class: 'pane-h' }, icon('sliders'), h('span', { text: 'Playground' }), h('b', { html: rt(c.h) })));
+  me.p = Playground(el, c, l, () => me.onAll(), d => me.onTick(d));
+  return (pane = me);
+}
+// the play card's place in the deck: its goals as "Your turn" tasks that tick themselves while you work in the pane
+function turnCard(host, c, l, ci, bar, next, pn) {
+  host.append(kick('play', c.kicker || 'Your turn'), h('h2', { id: 'card-h', html: rt(c.h) }));
+  if (c.body) host.append(h('div', { class: 'prose', html: paras(c.body) }));
+  const was = cardDone(l, ci), N = c.goals.length;
+  const items = c.goals.map(g => h('li', { class: 'goal' }, h('span', { class: 'gck', 'aria-hidden': 'true' }, icon('check')), h('div', { class: 'gb', html: rt(g.text) })));
+  host.append(h('p', { class: 'turn-n', text: 'Do these in the playground. Each one ticks itself when it works.' }), h('ol', { class: 'goals', 'aria-label': 'Your turn' }, items));
+  const upd = d => {
+    items.forEach((li, i) => li.classList.toggle('done', was || d.has(i)));
+    const n = was ? N : d.size;
+    if (n < N) bar.msg('info', '', n + ' of ' + N + ' done. Stuck? Use <b>Hint</b> or <b>Show me</b> in the playground.');
+  };
+  bar.set('Continue', next, { disabled: !was });
+  upd(pn.p.done); pn.onTick = upd;
+  if (was) bar.msg('ok', 'All goals done!', rt(c.done || 'Keep experimenting if you like, or continue.'));
+}
 function viewLesson(l, ci) {
   const card = l.cards[ci], P = lp(l);
   S.pos = { l: l.id, c: ci }; save();
@@ -862,13 +891,27 @@ function viewLesson(l, ci) {
   if (ci === 0) host.append(h('div', { class: 'goalbox' }, icon('target'), h('div', null, h('b', { text: 'By the end of this lesson (about ' + (l.mins || 5) + ' min) you can:' }), h('span', { html: rt(l.goal) }), l.needs ? h('div', { class: 'rm-note', html: 'Helps to know first: ' + [].concat(l.needs).map(n => byId[n] ? '<a href="#/l/' + n + '/0">' + esc(byId[n].title) + '</a>' : esc(n)).join(', ') }) : null)));
   const pm = ci === 0 && projSteps(l.mod).includes(l) ? projMini(l) : null; if (pm) host.append(pm.el);
   bar.msg('', '', '');
-  const un = CARD[card.t](host, card, l, ci, bar, next);
-  $('#main').append(h('div', { class: 'lesson' }, h('div', { class: 'lmain' },
+  const plays = l.cards.reduce((a, c, i) => c.t === 'play' ? a.concat(i) : a, []);
+  const pi = plays.length ? (plays.find(i => i >= ci) ?? plays[plays.length - 1]) : -1;
+  const pn = pi >= 0 ? lessonPane(l, pi) : (dropPane(), null);
+  if (pn) {
+    HOST.setAttribute('data-split', ''); activePlay = pn.p; pn.onTick = () => {};
+    pn.onAll = () => {
+      if (pn.fired) return; pn.fired = true;
+      const was = cardDone(l, pi); if (!was) { P.c.push(pi); save(); addXP(5, l, bar.pri); }
+      if (ci === pi) { bar.set('Continue', next); bar.msg('ok', 'All goals done!', rt(l.cards[pi].done || 'Keep experimenting if you like, or continue.')); }
+      else if (!was) toast('Playground goals done.');
+    };
+  }
+  const un = pn && ci === pi ? turnCard(host, card, l, ci, bar, next, pn) : CARD[card.t](host, card, l, ci, bar, next);
+  const lmain = h('div', { class: 'lmain' },
     h('div', { class: 'lhead' }, h('a', { class: 'btn sm ghost lexit', href: '#/', 'aria-label': 'Leave lesson, back to ' + (C.short || C.title), title: 'Back to the course' }, icon('prev'), h('span', { class: 'hide-s', text: 'Course' })),
       h('div', { class: 'lht' }, h('div', { class: 'crumb-m', text: 'Module ' + (l.mi + 1) + ' · ' + l.mod.title + ' · Lesson ' + (l.i + 1) + ' of ' + L.length }), h('h1', { text: l.title })),
       h('span', { class: 'crumb', text: (ci + 1) + ' of ' + l.cards.length }),
       h('button', { class: 'btn sm ghost', type: 'button', id: 'contents-btn', 'aria-label': 'Contents (C)', title: 'Contents (C)', onclick: openContents }, icon('sheet'), h('span', { class: 'hide-s' }, 'Contents'))),
-    segs, host)), bar.el);
+    segs, host);
+  if (pn) { lmain.append(bar.el); $('#main').append(h('div', { class: 'lesson split' }, lmain, h('aside', { class: 'lpane', 'aria-label': 'Playground' }, pn.el))); }
+  else $('#main').append(h('div', { class: 'lesson' }, lmain), bar.el);
   return () => { if (un) un(); if (pm) pm.destroy(); };
 }
 const noTerms = t => String(t || '').replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a); // no term buttons inside links or summaries
@@ -1020,6 +1063,7 @@ function route() {
   $$('dialog[open]').forEach(d => d.close());
   const p = HASH.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const main = $('#main'); main.replaceChildren();
+  if (p[0] !== 'l' || !byId[p[1]]) dropPane();
   if (p[0] === 'l' && byId[p[1]]) cleanup = viewLesson(byId[p[1]], clamp(parseInt(p[2], 10) || 0, 0, byId[p[1]].cards.length - 1));
   else if (p[0] === 'done' && byId[p[1]]) cleanup = viewDone(byId[p[1]]);
   else if (p[0] === 'project') cleanup = viewProject(+p[1]);
