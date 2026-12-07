@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import { verifyWithJwks } from "hono/jwt";
 import type { HonoJsonWebKey } from "hono/utils/jwt/jws";
 
@@ -19,6 +19,14 @@ export type GoogleClaims = { sub: string; email: string; email_verified?: boolea
 
 const SESSION_COOKIE = "session";           // sent as __Host-session
 const OAUTH_COOKIE = "oauth";               // __Host-oauth: state + PKCE verifier for one sign-in
+// Readable by the page (not secret, no access): "1" while a session cookie exists, so the page only calls /api/sync
+// for signed-in people. Anonymous visitors cost the Worker no requests at all.
+const HINT_COOKIE = "kd_in";
+// __Host- cookies must be Secure, and browsers only keep Secure cookies over https. Production is always https.
+// Local development over plain http (wrangler dev behind Vite) gets the same cookies without the prefix, because
+// Safari drops Secure cookies on http://localhost.
+const secure = (c: Ctx) => new URL(c.req.url).protocol === "https:";
+const prefix = (c: Ctx) => (secure(c) ? ("host" as const) : undefined);
 const SESSION_DAYS = 30;
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
@@ -93,12 +101,23 @@ export async function upsertUser(db: D1Database, g: GoogleClaims, now: number) {
 async function startSession(c: Ctx, userId: string, now: number) {
   const exp = now + SESSION_DAYS * 86_400_000;
   await setSignedCookie(c, SESSION_COOKIE, `${userId}.${exp}`, secret(c.env), {
-    prefix: "host", httpOnly: true, sameSite: "Lax", maxAge: SESSION_DAYS * 86_400,
+    prefix: prefix(c), httpOnly: true, sameSite: "Lax", maxAge: SESSION_DAYS * 86_400,
   });
+  setCookie(c, HINT_COOKIE, "1", { path: "/", sameSite: "Lax", maxAge: SESSION_DAYS * 86_400, secure: secure(c) });
 }
 
+/** Sign this browser out: drop the session and the hint. */
+export function signOutCookies(c: Ctx) {
+  deleteCookie(c, SESSION_COOKIE, { prefix: prefix(c) });
+  deleteCookie(c, HINT_COOKIE, { path: "/" });
+}
+
+export type Me = { id: string; email: string; name: string | null; display_name: string | null; avatar_url: string | null; created_at: number; last_login_at: number | null };
+export const meRow = (db: D1Database, id: string) =>
+  db.prepare("SELECT id, email, name, display_name, avatar_url, created_at, last_login_at FROM users WHERE id = ? AND deleted_at IS NULL").bind(id).first<Me>();
+
 export async function sessionUser(c: Ctx, now = Date.now()): Promise<string | null> {
-  const v = await getSignedCookie(c, secret(c.env), SESSION_COOKIE, "host");
+  const v = await getSignedCookie(c, secret(c.env), SESSION_COOKIE, prefix(c));
   if (!v) return null;
   const [id, exp] = v.split(".");
   return id && Number(exp) > now ? id : null;
@@ -135,7 +154,7 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
     if (!c.env.GOOGLE_CLIENT_ID) return c.text("Google sign-in isn't configured: set GOOGLE_CLIENT_ID", 500);
     const state = randomToken(), verifier = randomToken(48), next = safeNext(c.req.query("next"));
     await setSignedCookie(c, OAUTH_COOKIE, JSON.stringify({ state, verifier, next }), secret(c.env), {
-      prefix: "host", httpOnly: true, sameSite: "Lax", maxAge: 600,
+      prefix: prefix(c), httpOnly: true, sameSite: "Lax", maxAge: 600,
     });
     const url = new URL(GOOGLE_AUTH);
     url.search = new URLSearchParams({
@@ -147,11 +166,11 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
   });
 
   app.get("/auth/google/callback", async (c) => {
-    const raw = await getSignedCookie(c, secret(c.env), OAUTH_COOKIE, "host");
-    deleteCookie(c, OAUTH_COOKIE, { prefix: "host" });
+    const raw = await getSignedCookie(c, secret(c.env), OAUTH_COOKIE, prefix(c));
+    deleteCookie(c, OAUTH_COOKIE, { prefix: prefix(c) });
     const saved = raw ? (JSON.parse(raw) as { state: string; verifier: string; next: string }) : null;
-    if (c.req.query("error")) return c.redirect("/?signin=cancelled");
-    if (!saved || saved.state !== c.req.query("state") || !c.req.query("code")) return c.redirect("/?signin=expired");
+    if (c.req.query("error")) return c.redirect("/profile?signin=cancelled");
+    if (!saved || saved.state !== c.req.query("state") || !c.req.query("code")) return c.redirect("/profile?signin=expired");
     const res = await fetch(GOOGLE_TOKEN, {
       method: "POST",
       body: new URLSearchParams({
@@ -159,12 +178,12 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
         redirect_uri: `${publicOrigin(c)}/auth/google/callback`, grant_type: "authorization_code", code_verifier: saved.verifier,
       }),
     });
-    if (!res.ok) return c.redirect("/?signin=failed");
+    if (!res.ok) return c.redirect("/profile?signin=failed");
     try {
       await login(c, await verifyGoogleIdToken((await res.json<{ id_token: string }>()).id_token, c.env.GOOGLE_CLIENT_ID));
       return c.redirect(saved.next);
     } catch (e) {
-      if (e instanceof AuthError) return c.redirect(`/?signin=failed&reason=${encodeURIComponent(e.message)}`);
+      if (e instanceof AuthError) return c.redirect(`/profile?signin=failed&reason=${encodeURIComponent(e.message)}`);
       throw e;
     }
   });
@@ -182,7 +201,7 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
 
   app.post("/auth/logout", (c) => {
     if (!sameOrigin(c)) return c.json({ error: "cross-site request refused" }, 403);
-    deleteCookie(c, SESSION_COOKIE, { prefix: "host" });
+    signOutCookies(c);
     return c.body(null, 204);
   });
 
@@ -200,9 +219,39 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
   });
 
   app.get("/api/me", requireUser, async (c) => {
-    const me = await c.env.DB.prepare("SELECT id, email, name, avatar_url, created_at FROM users WHERE id = ? AND deleted_at IS NULL")
-      .bind(c.get("userId")).first();
-    if (!me) { deleteCookie(c, SESSION_COOKIE, { prefix: "host" }); return c.json({ error: "sign in required" }, 401); }
+    const me = await meRow(c.env.DB, c.get("userId"));
+    if (!me) { signOutCookies(c); return c.json({ error: "sign in required" }, 401); }
     return c.json(me);
+  });
+
+  // Edit the profile. Only the display name is ours to change: email and picture come from the Google account.
+  //   { displayName: "Ada" } sets it; { displayName: null } goes back to the Google name.
+  app.patch("/api/me", requireUser, async (c) => {
+    if (!sameOrigin(c)) return c.json({ error: "cross-site request refused" }, 403);
+    const body = await c.req.json<{ displayName?: unknown }>().catch(() => null);
+    if (!body || !("displayName" in body)) return c.json({ error: "expected { displayName }" }, 400);
+    const v = body.displayName;
+    const name = v === null ? null : typeof v === "string" ? v.replace(/\s+/g, " ").trim() : undefined;
+    if (name === undefined || (name !== null && (name.length < 1 || name.length > 60))) return c.json({ error: "a display name is 1 to 60 characters" }, 400);
+    await c.env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(name, c.get("userId")).run();
+    const me = await meRow(c.env.DB, c.get("userId"));
+    if (!me) { signOutCookies(c); return c.json({ error: "sign in required" }, 401); }
+    return c.json(me);
+  });
+
+  // Delete the account for good: the user row goes, and its progress with it (ON DELETE CASCADE).
+  // The body must repeat the account's email, so a stray request can't do it. Signing in again starts a new account.
+  app.delete("/api/me", requireUser, async (c) => {
+    if (!sameOrigin(c)) return c.json({ error: "cross-site request refused" }, 403);
+    const me = await meRow(c.env.DB, c.get("userId"));
+    if (!me) { signOutCookies(c); return c.json({ error: "sign in required" }, 401); }
+    const body = await c.req.json<{ confirm?: unknown }>().catch(() => null);
+    if (typeof body?.confirm !== "string" || body.confirm.trim().toLowerCase() !== me.email.toLowerCase()) return c.json({ error: "type your email to confirm" }, 400);
+    await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(me.id),
+      c.env.DB.prepare("INSERT INTO audit_log (at, actor, action, detail) VALUES (?, NULL, 'user.delete', ?)").bind(Date.now(), JSON.stringify({ id: me.id })),
+    ]);
+    signOutCookies(c);
+    return c.body(null, 204);
   });
 }

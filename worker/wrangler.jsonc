@@ -1,26 +1,28 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "kubedojo",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-10-01",
-  // https://kubedojo.pantho-haque-dev.workers.dev: dedicated auth + progress API that Vercel proxies /api and /auth to.
-  "workers_dev": true,
-  "preview_urls": false,
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "kubedojo",
-      // Replace with the id printed by `pnpm wrangler d1 create kubedojo`. Local dev and tests use a local copy instead.
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "observability": { "enabled": true },
-  "vars": {
-    "DEV_LOGIN": "false",
-    // Public OAuth client id (Google Cloud console -> Credentials). Secret goes in with `pnpm wrangler secret put GOOGLE_CLIENT_SECRET`.
-    "GOOGLE_CLIENT_ID": "",
-    // The website people open (e.g. Vercel). It proxies /api and /auth to this Worker; OAuth redirects back to it.
-    "PUBLIC_URL": ""
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "kubedojo",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-01",
+	// https://kubedojo.pantho-haque-dev.workers.dev: dedicated auth + progress API that Vercel proxies /api and /auth to.
+	"workers_dev": true,
+	"preview_urls": false,
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "kubedojo",
+			// Local dev and tests use a local copy; only --remote commands and the deployed Worker touch this one.
+			"database_id": "c5c584a3-7f48-4f28-81d3-25b132c4ef8e",
+			"migrations_dir": "migrations"
+		}
+	],
+	"observability": {
+		"enabled": true
+	},
+	"vars": {
+		"DEV_LOGIN": "false",
+		// Public OAuth client id (Google Cloud console -> Credentials). Secret goes in with `pnpm wrangler secret put GOOGLE_CLIENT_SECRET`.
+		"GOOGLE_CLIENT_ID": "641450683216-r26jq7bp9r4n4r773g1n1bph9d2o4mdj.apps.googleusercontent.com",
+		// The website people open (e.g. Vercel). It proxies /api and /auth to this Worker; OAuth redirects back to it.
+		"PUBLIC_URL": "https://kubedojo.vercel.app"
+	}
 }

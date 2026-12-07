@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-import { event } from "@pantho075/trackima";
 var generated_default = {
 	categories: [
 		{
@@ -243,8 +241,9 @@ var generated_default = {
 			"slug": "docker",
 			"order": 2,
 			"category": "devops",
-			"engine": "md",
+			"engine": "dojo",
 			"simulate": "docker",
+			"playground": "app",
 			"title": "Docker & Compose",
 			"subtitle": "From your first container to a reliable Compose app",
 			"description": "Images, containers, builds, networks, volumes, and a two-service Compose app that starts reliably.",
@@ -265,7 +264,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-model",
@@ -275,7 +275,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-life",
@@ -284,8 +285,9 @@ var generated_default = {
 					"emoji": "▶️",
 					"stage": 0,
 					"quiz": 1,
-					"practice": "docker",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
 				},
 				{
 					"id": "d-file",
@@ -295,7 +297,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-cache",
@@ -304,8 +307,9 @@ var generated_default = {
 					"emoji": "⚡",
 					"stage": 1,
 					"quiz": 1,
-					"practice": "docker",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-stages",
@@ -315,7 +319,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-registry",
@@ -325,7 +330,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-network",
@@ -334,8 +340,9 @@ var generated_default = {
 					"emoji": "🔌",
 					"stage": 2,
 					"quiz": 1,
-					"practice": "docker",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
 				},
 				{
 					"id": "d-storage",
@@ -344,8 +351,9 @@ var generated_default = {
 					"emoji": "💾",
 					"stage": 2,
 					"quiz": 1,
-					"practice": "docker",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
 				},
 				{
 					"id": "d-config",
@@ -355,7 +363,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "d-process",
@@ -365,7 +374,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-security",
@@ -375,7 +385,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "d-debug",
@@ -385,7 +396,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "d-compose",
@@ -395,7 +407,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-startup",
@@ -404,8 +417,9 @@ var generated_default = {
 					"emoji": "⏳",
 					"stage": 3,
 					"quiz": 1,
-					"practice": "docker",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "d-compose-config",
@@ -415,7 +429,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-compose-life",
@@ -425,7 +440,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-compose-scale",
@@ -435,7 +451,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 2
 				},
 				{
 					"id": "d-real",
@@ -445,7 +462,8 @@ var generated_default = {
 					"stage": 4,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-backup",
@@ -455,7 +473,8 @@ var generated_default = {
 					"stage": 4,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-integration",
@@ -465,7 +484,8 @@ var generated_default = {
 					"stage": 4,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "d-grad",
@@ -475,7 +495,8 @@ var generated_default = {
 					"stage": 4,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				}
 			]
 		},
@@ -483,8 +504,9 @@ var generated_default = {
 			"slug": "helm-3",
 			"order": 3,
 			"category": "devops",
-			"engine": "md",
+			"engine": "dojo",
 			"simulate": "helm",
+			"playground": "explorer",
 			"title": "Helm 3",
 			"subtitle": "From your first chart to a release on Kubernetes",
 			"description": "Charts, values, releases, upgrades, failures, and rollbacks with today’s Helm.",
@@ -504,7 +526,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-idea",
@@ -514,7 +537,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-bridge",
@@ -524,7 +548,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 2
 				},
 				{
 					"id": "h-files",
@@ -534,7 +559,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-values",
@@ -543,8 +569,9 @@ var generated_default = {
 					"emoji": "🎛️",
 					"stage": 1,
 					"quiz": 2,
-					"practice": "helm",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 1
 				},
 				{
 					"id": "h-install",
@@ -553,8 +580,9 @@ var generated_default = {
 					"emoji": "🚀",
 					"stage": 1,
 					"quiz": 1,
-					"practice": "helm",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "h-upgrade",
@@ -563,8 +591,9 @@ var generated_default = {
 					"emoji": "↩️",
 					"stage": 2,
 					"quiz": 1,
-					"practice": "helm",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
 				},
 				{
 					"id": "h-debug",
@@ -574,7 +603,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-team",
@@ -584,7 +614,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 1,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-real",
@@ -594,7 +625,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h-grad",
@@ -604,7 +636,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				}
 			]
 		},
@@ -612,8 +645,9 @@ var generated_default = {
 			"slug": "helm-2",
 			"order": 4,
 			"category": "devops",
-			"engine": "md",
+			"engine": "dojo",
 			"simulate": "helm2",
+			"playground": "app",
 			"title": "Helm 2",
 			"subtitle": "The Helm with Tiller, the one the playground runs",
 			"description": "Install Tiller, release with --name, roll back, purge, lock Tiller down, and move your releases to Helm 3.",
@@ -632,7 +666,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h2-tiller",
@@ -642,7 +677,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "h2-install",
@@ -651,8 +687,9 @@ var generated_default = {
 					"emoji": "📦",
 					"stage": 1,
 					"quiz": 2,
-					"practice": "helm2",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "h2-upgrade",
@@ -661,8 +698,9 @@ var generated_default = {
 					"emoji": "🔁",
 					"stage": 1,
 					"quiz": 2,
-					"practice": "helm2",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "h2-delete",
@@ -672,7 +710,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "h2-security",
@@ -682,7 +721,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h2-migrate",
@@ -692,7 +732,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "h2-grad",
@@ -702,7 +743,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				}
 			]
 		},
@@ -710,8 +752,9 @@ var generated_default = {
 			"slug": "terraform",
 			"order": 5,
 			"category": "devops",
-			"engine": "md",
+			"engine": "dojo",
 			"simulate": "terraform",
+			"playground": "explorer",
 			"title": "Terraform",
 			"subtitle": "From your first plan to infrastructure you can change safely",
 			"description": "Write infrastructure as code, read every plan, catch drift, and clean up without surprises.",
@@ -731,7 +774,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-idea",
@@ -741,7 +785,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-bridge",
@@ -751,7 +796,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-files",
@@ -761,7 +807,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-workflow",
@@ -770,8 +817,9 @@ var generated_default = {
 					"emoji": "🔁",
 					"stage": 1,
 					"quiz": 2,
-					"practice": "terraform",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "tf-state",
@@ -781,7 +829,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 2
 				},
 				{
 					"id": "tf-vars",
@@ -791,7 +840,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 1
 				},
 				{
 					"id": "tf-plan",
@@ -800,8 +850,9 @@ var generated_default = {
 					"emoji": "🧾",
 					"stage": 2,
 					"quiz": 3,
-					"practice": "terraform",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 6
 				},
 				{
 					"id": "tf-drift",
@@ -810,8 +861,9 @@ var generated_default = {
 					"emoji": "🕵️",
 					"stage": 2,
 					"quiz": 3,
-					"practice": "terraform",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "tf-modules",
@@ -821,7 +873,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-debug",
@@ -831,7 +884,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-team",
@@ -841,7 +895,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-real",
@@ -851,7 +906,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "tf-grad",
@@ -861,7 +917,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				}
 			]
 		},
@@ -869,8 +926,9 @@ var generated_default = {
 			"slug": "cicd",
 			"order": 6,
 			"category": "devops",
-			"engine": "md",
+			"engine": "dojo",
 			"simulate": "gitops",
+			"playground": "explorer",
 			"title": "CI/CD & GitOps",
 			"subtitle": "From a commit to a running app, automatically",
 			"description": "Pipelines that test, build, scan, and promote, and Argo CD keeping the cluster in step with git.",
@@ -890,7 +948,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-why",
@@ -900,7 +959,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-bridge",
@@ -910,7 +970,8 @@ var generated_default = {
 					"stage": 0,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-workflow",
@@ -920,7 +981,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-pipeline",
@@ -929,8 +991,9 @@ var generated_default = {
 					"emoji": "🧪",
 					"stage": 1,
 					"quiz": 2,
-					"practice": "pipeline",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
 				},
 				{
 					"id": "ci-tags",
@@ -940,7 +1003,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-secrets",
@@ -950,7 +1014,8 @@ var generated_default = {
 					"stage": 1,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-gitops",
@@ -959,8 +1024,9 @@ var generated_default = {
 					"emoji": "🐙",
 					"stage": 2,
 					"quiz": 2,
-					"practice": "pipeline",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
 				},
 				{
 					"id": "ci-repos",
@@ -970,7 +1036,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-drift",
@@ -979,8 +1046,9 @@ var generated_default = {
 					"emoji": "🩹",
 					"stage": 2,
 					"quiz": 2,
-					"practice": "pipeline",
-					"tries": 0
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "ci-rollback",
@@ -990,7 +1058,8 @@ var generated_default = {
 					"stage": 2,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 3
 				},
 				{
 					"id": "ci-team",
@@ -1000,7 +1069,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 2,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-real",
@@ -1010,7 +1080,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				},
 				{
 					"id": "ci-grad",
@@ -1020,7 +1091,8 @@ var generated_default = {
 					"stage": 3,
 					"quiz": 0,
 					"practice": null,
-					"tries": 0
+					"tries": 0,
+					"tasks": 0
 				}
 			]
 		},
@@ -2125,107 +2197,4 @@ var generated_default = {
 	]
 };
 //#endregion
-//#region src/academy/progress.js
-var KEY = "kd.academy.v1";
-var EMPTY = Object.freeze({
-	done: {},
-	quiz: {},
-	tasks: {},
-	ch: {},
-	last: null
-});
-var state = null;
-var subs = /* @__PURE__ */ new Set();
-var read = () => {
-	try {
-		const d = JSON.parse(localStorage.getItem(KEY) || "null");
-		return d && d.v === 1 ? {
-			...EMPTY,
-			...d
-		} : { ...EMPTY };
-	} catch {
-		return { ...EMPTY };
-	}
-};
-var write = () => {
-	try {
-		localStorage.setItem(KEY, JSON.stringify({
-			v: 1,
-			...state
-		}));
-	} catch {}
-};
-var get = () => state || (state = read());
-function update(fn) {
-	const next = structuredClone(get());
-	fn(next);
-	state = next;
-	write();
-	subs.forEach((f) => f());
-}
-var subscribe = (f) => {
-	subs.add(f);
-	return () => subs.delete(f);
-};
-var useProgress = () => useSyncExternalStore(subscribe, get, () => EMPTY);
-var markDone = (id) => {
-	if (!get().done[id]) {
-		event("lesson_complete", { lesson: id });
-		update((s) => {
-			s.done[id] = 1;
-		});
-	}
-};
-var answer = (id, qi, opt) => update((s) => {
-	var _s$quiz;
-	((_s$quiz = s.quiz)[id] || (_s$quiz[id] = {}))[qi] = opt;
-});
-var setTask = (lessonId, key, on) => update((s) => {
-	const k = lessonId + ":" + key;
-	if (on) s.tasks[k] = 1;
-	else delete s.tasks[k];
-});
-var winChallenge = (id) => {
-	if (!get().ch[id]) {
-		event("challenge_won", { lesson: id });
-		update((s) => {
-			s.ch[id] = 1;
-		});
-	}
-};
-var setLast = (last) => update((s) => {
-	s.last = {
-		...last,
-		at: Date.now()
-	};
-});
-var simKey = (course) => `kd.academy.sim.v1.${course}`;
-var tryKey = (course, lesson) => `kd.academy.try.v1.${course}.${lesson}`;
-var tourKey = (course) => `kd.academy.tour.v1.${course}`;
-function removeKeys(match) {
-	try {
-		for (const k of Object.keys(localStorage)) if (match(k)) localStorage.removeItem(k);
-	} catch {}
-}
-function resetCourse(course) {
-	event("academy_reset", { course: course.slug });
-	update((s) => {
-		const ids = new Set(course.lessons.map((l) => l.id));
-		for (const id of ids) {
-			delete s.done[id];
-			delete s.quiz[id];
-			delete s.ch[id];
-		}
-		for (const k of Object.keys(s.tasks)) if (ids.has(k.split(":")[0])) delete s.tasks[k];
-		if (s.last?.course === course.slug) s.last = null;
-	});
-	removeKeys((k) => k === simKey(course.slug) || k.startsWith(simKey(course.slug) + ".") || k.startsWith(`kd.academy.try.v1.${course.slug}.`) || k === tourKey(course.slug));
-}
-function resetAcademy() {
-	event("academy_reset", { course: "all" });
-	state = { ...EMPTY };
-	removeKeys((k) => k.startsWith("kd.academy."));
-	subs.forEach((f) => f());
-}
-//#endregion
-export { setLast as a, tryKey as c, generated_default as d, resetCourse as i, useProgress as l, markDone as n, setTask as o, resetAcademy as r, simKey as s, answer as t, winChallenge as u };
+export { generated_default as t };

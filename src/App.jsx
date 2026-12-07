@@ -10,6 +10,7 @@ import Hub from './pages/Hub.jsx';
 import Blog from './pages/Blog.jsx';
 import Post from './pages/Post.jsx';
 import Privacy from './pages/Privacy.jsx';
+import Profile from './pages/Profile.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 // The playground (simulator + UI, ~160 KB gzipped) is its own chunk: the home page and the blog never download it.
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="blog" element={<Blog />} />
         <Route path="blog/:slug" element={<Post />} />
         <Route path="privacy" element={<Privacy />} />
+        <Route path="profile" element={<Profile />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

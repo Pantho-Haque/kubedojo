@@ -8,6 +8,9 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/academy/progress", "destination": "/profile", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

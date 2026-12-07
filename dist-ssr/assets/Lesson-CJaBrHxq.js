@@ -1,7 +1,6 @@
-import { a as setLast, c as tryKey, l as useProgress, n as markDone, o as setTask, t as answer, u as winChallenge } from "./progress-BCv2lbWf.js";
-import { C as lessonHref, O as require_dist, S as lessonById, b as courseBySlug, d as academyMeta, f as NotFound, p as usePageMeta, w as useCourseLessons } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-dRZMEX3n.js";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { A as courseBySlug, C as setStep, D as useProgress, E as tryKey, L as require_dist, M as lessonHref, N as useCourseLessons, O as winChallenge, S as setLast, b as getProgress, d as academyMeta, f as NotFound, j as lessonById, p as usePageMeta, w as setTask, x as markDone, y as answer } from "../entry-server.js";
+import { n as TOOLS, r as useStudio } from "./Academy-BaJoiIrK.js";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { event } from "@pantho075/trackima";
 //#region src/academy/CourseNav.jsx
@@ -208,8 +207,548 @@ function StudioLesson({ course, slug }) {
 	});
 }
 //#endregion
+//#region src/academy/Quiz.jsx
+function Quiz({ lesson, picked, only }) {
+	if (!lesson.quiz.length) return null;
+	const list = lesson.quiz.map((q, qi) => [q, qi]).filter(([, qi]) => only == null || qi === only).map(([q, qi]) => {
+		const got = picked?.[qi];
+		const right = got === q.answer;
+		return /* @__PURE__ */ jsxs("div", {
+			className: "ac-q" + (right ? " ok" : ""),
+			children: [
+				/* @__PURE__ */ jsx("p", { dangerouslySetInnerHTML: { __html: q.q } }),
+				/* @__PURE__ */ jsx("div", {
+					className: "ac-opts",
+					role: "group",
+					"aria-label": `Question ${qi + 1}`,
+					children: q.options.map((o, oi) => /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: got === oi ? oi === q.answer ? "right" : "wrong" : "",
+						"aria-pressed": got === oi,
+						onClick: () => {
+							event("quiz_answer", {
+								lesson: lesson.id,
+								q: qi + 1,
+								correct: oi === q.answer
+							});
+							answer(lesson.id, qi, oi);
+						},
+						dangerouslySetInnerHTML: { __html: o }
+					}, oi))
+				}),
+				/* @__PURE__ */ jsx("p", {
+					className: "ac-why",
+					"aria-live": "polite",
+					children: got == null ? "" : right ? /* @__PURE__ */ jsxs(Fragment$1, { children: [
+						/* @__PURE__ */ jsx("b", { children: "Right." }),
+						" ",
+						/* @__PURE__ */ jsx("span", { dangerouslySetInnerHTML: { __html: q.why } })
+					] }) : "Not quite. Try another answer."
+				})
+			]
+		}, qi);
+	});
+	if (only != null) return list;
+	return /* @__PURE__ */ jsxs("section", {
+		className: "ac-quiz",
+		id: "quiz",
+		"aria-labelledby": "quiz-h",
+		children: [/* @__PURE__ */ jsx("h2", {
+			id: "quiz-h",
+			children: "Check yourself"
+		}), list]
+	});
+}
+//#endregion
+//#region src/academy/dojo/checks.js
+var matches = (check, e) => (check.ran == null || new RegExp(check.ran).test(e.line)) && (check.ok == null || e.ok === check.ok) && (check.out == null || new RegExp(check.out).test(e.out));
+var tickNext = (tasks, done, e) => {
+	const j = tasks.findIndex((_, k) => !done(k));
+	return j >= 0 && matches(tasks[j].check, e) ? j : -1;
+};
+//#endregion
+//#region src/academy/dojo/DojoLesson.jsx
+var AppPlayground = lazy(() => import("./AppPlayground-CxCb4HG_.js"));
+var ExplorerPlayground = lazy(() => import("./ExplorerPlayground-DjrsjWIe.js"));
+var SPLIT = "kd.dojo.split.v1";
+var [MIN, MAX] = [25, 70];
+var KICKER = {
+	idea: "The idea",
+	turn: "Your turn · in the terminal",
+	check: "Quick check",
+	recap: "Recap"
+};
+var code = (s) => s.split("`").map((t, i) => i % 2 ? /* @__PURE__ */ jsx("code", { children: t }, i) : t);
+function DojoLesson({ course, slug }) {
+	const lesson = useCourseLessons(course.slug)?.lessons[slug];
+	const i = course.lessons.findIndex((l) => l.slug === slug);
+	const p = useProgress();
+	const navigate = (0, import_dist.useNavigate)();
+	const { hash } = (0, import_dist.useLocation)();
+	const [mounted, setMounted] = useState(false);
+	const [pane, setPane] = useState("lesson");
+	const [left, setLeft] = useState(44);
+	const [sure, setSure] = useState(false);
+	const api = useRef(null);
+	const nav = useRef(null);
+	const root = useRef(null);
+	const body = useRef(null);
+	const scroll = useRef(null);
+	usePageMeta(academyMeta(`/academy/${course.slug}/${slug}`));
+	const tasks = lesson?.tasks || [], quiz = lesson?.quiz || [];
+	const dataKeys = lesson ? [...lesson.html.matchAll(/data-task="([^"]+)"/g)].map((m) => m[1]) : [];
+	const steps = lesson ? [
+		{ k: "idea" },
+		...tasks.length ? [{ k: "turn" }] : [],
+		...quiz.map((_, qi) => ({
+			k: "check",
+			qi
+		})),
+		...lesson.recap || tasks.length ? [{ k: "recap" }] : []
+	] : [];
+	const at = (() => {
+		const m = /^#s(\d+)$/.exec(hash);
+		return m ? +m[1] - 1 : steps.findIndex((s) => s.k === (hash === "#quiz" ? "check" : hash === "#practice" ? "turn" : ""));
+	})();
+	const step = !mounted ? 0 : Math.max(0, Math.min(steps.length - 1, at >= 0 ? at : p.step?.[lesson?.id] ?? 0));
+	const tick = (j) => !!p.tasks[lesson.id + ":t" + j];
+	useEffect(() => {
+		setMounted(true);
+		try {
+			const v = Number(localStorage.getItem(SPLIT));
+			if (v >= MIN && v <= MAX) setLeft(v);
+		} catch {}
+	}, []);
+	useEffect(() => {
+		if (lesson) setLast({
+			course: course.slug,
+			slug,
+			href: lessonHref(course.slug, slug),
+			title: lesson.title,
+			courseTitle: course.title,
+			n: i + 1,
+			total: course.lessons.length
+		});
+	}, [
+		course,
+		slug,
+		lesson
+	]);
+	useEffect(() => {
+		setSure(false);
+		setPane("lesson");
+		scroll.current?.scrollTo(0, 0);
+	}, [slug]);
+	useEffect(() => {
+		if (!lesson || p.done[lesson.id]) return;
+		const q = lesson.quiz.every((x, qi) => p.quiz[lesson.id]?.[qi] === x.answer), t = (lesson.tasks || []).every((_, j) => p.tasks[lesson.id + ":t" + j]);
+		if (lesson.quiz.length || lesson.tasks?.length ? q && t : dataKeys.length && dataKeys.every((k) => p.tasks[lesson.id + ":" + k])) markDone(lesson.id);
+	}, [p, lesson]);
+	useEffect(() => {
+		const el = body.current;
+		if (!el) return;
+		el.querySelectorAll("[data-task]").forEach((x) => {
+			x.checked = !!p.tasks[lesson.id + ":" + x.dataset.task];
+		});
+		el.querySelectorAll(".cmd pre").forEach((pre) => {
+			if (pre.dataset.lines) return;
+			pre.dataset.lines = "1";
+			const lines = pre.textContent.split("\n");
+			pre.textContent = "";
+			lines.forEach((l, k) => {
+				if (k) pre.append("\n");
+				if (!l.trim()) {
+					pre.append(l);
+					return;
+				}
+				const s = document.createElement("span");
+				s.className = "dj-l";
+				s.tabIndex = 0;
+				s.setAttribute("role", "button");
+				s.title = "Put this line on the terminal prompt";
+				s.textContent = l;
+				pre.append(s);
+			});
+		});
+	}, [
+		p.tasks,
+		lesson,
+		step
+	]);
+	const onCommand = useCallback((e) => {
+		if (!lesson?.tasks) return;
+		const j = tickNext(lesson.tasks, (k) => !!getProgress().tasks[lesson.id + ":t" + k], e);
+		if (j >= 0) setTask(lesson.id, "t" + j, true);
+	}, [lesson]);
+	const put = (text) => {
+		api.current?.setValue(text);
+		setPane("term");
+		setTimeout(() => api.current?.focus(), 0);
+	};
+	const go = (n) => {
+		const k = Math.max(0, Math.min(steps.length - 1, n));
+		setStep(lesson.id, k);
+		navigate({ hash: "#s" + (k + 1) }, { replace: true });
+	};
+	const setSplit = (v) => {
+		const n = Math.max(MIN, Math.min(MAX, Math.round(v)));
+		setLeft(n);
+		try {
+			localStorage.setItem(SPLIT, String(n));
+		} catch {}
+	};
+	const reset = () => {
+		if (!sure) {
+			setSure(true);
+			setTimeout(() => setSure(false), 3e3);
+		} else {
+			setSure(false);
+			event("dojo_reset", { course: course.slug });
+			api.current?.reset();
+		}
+	};
+	const drag = (e) => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const g = e.currentTarget, box = root.current.getBoundingClientRect();
+		g.setPointerCapture(e.pointerId);
+		document.body.style.userSelect = "none";
+		const move = (ev) => setSplit((ev.clientX - box.left) / box.width * 100);
+		const up = () => {
+			g.removeEventListener("pointermove", move);
+			g.removeEventListener("pointerup", up);
+			document.body.style.userSelect = "";
+		};
+		g.addEventListener("pointermove", move);
+		g.addEventListener("pointerup", up);
+	};
+	const splitKey = (e) => {
+		const d = e.shiftKey ? 8 : 2;
+		if (e.key === "ArrowLeft") setSplit(left - d);
+		else if (e.key === "ArrowRight") setSplit(left + d);
+		else if (e.key === "Home") setSplit(MIN);
+		else if (e.key === "End") setSplit(MAX);
+		else return;
+		e.preventDefault();
+	};
+	if (!lesson) return /* @__PURE__ */ jsx(NotFound, {});
+	const prev = course.lessons[i - 1], next = course.lessons[i + 1];
+	const cur = steps[step];
+	const last = step === steps.length - 1;
+	const onNext = () => {
+		if (!last) return go(step + 1);
+		if (!quiz.length && !tasks.length && !dataKeys.length) markDone(lesson.id);
+		navigate(next ? lessonHref(course.slug, next.slug) + "#s1" : `/academy/${course.slug}`);
+	};
+	const onBack = () => {
+		if (step > 0) go(step - 1);
+		else if (prev) navigate(lessonHref(course.slug, prev.slug) + "#s999");
+	};
+	const dotDone = (s) => s.k === "turn" ? tasks.every((_, j) => tick(j)) : s.k === "check" && p.quiz[lesson.id]?.[s.qi] === quiz[s.qi].answer;
+	const doneN = course.lessons.filter((l) => p.done[l.id]).length;
+	const allTicked = tasks.length > 0 && tasks.every((_, j) => tick(j));
+	const onClick = (e) => {
+		const t = e.target;
+		const line = t.closest(".dj-l");
+		if (line) {
+			put(line.textContent);
+			return;
+		}
+		const copy = t.closest(".copy");
+		if (copy) {
+			event("code_copy", { page: lesson.id });
+			const text = copy.parentElement.querySelector("pre").textContent;
+			const done = () => {
+				copy.textContent = "Copied";
+				setTimeout(() => {
+					copy.textContent = "Copy";
+				}, 1500);
+			};
+			if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done);
+			return;
+		}
+		const ref = t.closest("[data-go]");
+		if (ref) {
+			const hit = lessonById(ref.dataset.go);
+			if (hit) navigate(lessonHref(hit.course.slug, hit.lesson.slug));
+			return;
+		}
+		const a = t.closest("a");
+		if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		const href = a.getAttribute("href") || "";
+		if (href.startsWith("/") && !href.startsWith("//")) {
+			e.preventDefault();
+			navigate(href);
+		}
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		className: "dojo",
+		ref: root,
+		"data-pane": pane,
+		style: { "--dj-left": left + "%" },
+		children: [
+			/* @__PURE__ */ jsxs("header", {
+				className: "dj-bar",
+				children: [
+					/* @__PURE__ */ jsxs("p", {
+						className: "dj-crumb",
+						children: [
+							/* @__PURE__ */ jsx(import_dist.Link, {
+								to: `/academy/${course.slug}`,
+								children: course.title
+							}),
+							/* @__PURE__ */ jsx("span", {
+								"aria-hidden": "true",
+								children: " ▸ "
+							}),
+							/* @__PURE__ */ jsx("b", { children: lesson.title }),
+							p.done[lesson.id] ? /* @__PURE__ */ jsx("span", {
+								className: "ac-done",
+								children: " ✓ Done"
+							}) : null
+						]
+					}),
+					/* @__PURE__ */ jsxs("span", {
+						className: "dj-prog",
+						children: [/* @__PURE__ */ jsx("span", {
+							className: "cnav-bar",
+							"aria-hidden": "true",
+							children: /* @__PURE__ */ jsx("i", { style: { width: `${100 * doneN / course.lessons.length}%` } })
+						}), /* @__PURE__ */ jsxs("span", {
+							className: "cnav-count",
+							children: [
+								doneN,
+								" / ",
+								course.lessons.length
+							]
+						})]
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "dj-btn",
+						onClick: () => nav.current.showModal(),
+						children: "☰ Lessons"
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "dj-btn",
+						onClick: reset,
+						title: "Start the playground over. Your progress stays.",
+						children: sure ? "Click again to reset" : "↺ Reset"
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("section", {
+				className: "dj-left",
+				"aria-label": "Lesson",
+				children: [/* @__PURE__ */ jsxs("div", {
+					className: "dj-scroll",
+					ref: scroll,
+					children: [
+						/* @__PURE__ */ jsxs("p", {
+							className: "ac-label",
+							children: [
+								"Stage ",
+								lesson.stage + 1,
+								" · ",
+								course.stages[lesson.stage]
+							]
+						}),
+						/* @__PURE__ */ jsxs("h1", { children: [/* @__PURE__ */ jsxs("span", {
+							"aria-hidden": "true",
+							children: [lesson.emoji, " "]
+						}), lesson.title] }),
+						/* @__PURE__ */ jsx("div", {
+							className: "dj-dots",
+							role: "group",
+							"aria-label": "Steps",
+							children: steps.map((s, k) => /* @__PURE__ */ jsx("button", {
+								type: "button",
+								"aria-current": k === step ? "step" : void 0,
+								"aria-label": `${k + 1}: ${KICKER[s.k]}${dotDone(s) ? " (done)" : ""}`,
+								className: dotDone(s) ? "done" : "",
+								onClick: () => go(k)
+							}, k))
+						}),
+						/* @__PURE__ */ jsxs("article", {
+							className: "dj-card",
+							"aria-label": KICKER[cur.k],
+							children: [
+								/* @__PURE__ */ jsx("p", {
+									className: "ac-label",
+									children: KICKER[cur.k]
+								}),
+								cur.k === "idea" && /* @__PURE__ */ jsx("div", {
+									className: "prose ac-prose",
+									ref: body,
+									onClick,
+									onKeyDown: (e) => {
+										if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("dj-l")) {
+											e.preventDefault();
+											put(e.target.textContent);
+										}
+									},
+									onChange: (e) => {
+										const k = e.target.dataset?.task;
+										if (k) setTask(lesson.id, k, e.target.checked);
+									},
+									dangerouslySetInnerHTML: { __html: lesson.html }
+								}),
+								cur.k === "turn" && /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsx("ul", {
+									className: "dj-tasks",
+									children: tasks.map((t, j) => /* @__PURE__ */ jsxs("li", {
+										className: tick(j) ? "on" : "",
+										children: [/* @__PURE__ */ jsx("span", {
+											className: "dj-box",
+											"aria-hidden": "true",
+											children: tick(j) ? "☑" : "☐"
+										}), /* @__PURE__ */ jsxs("div", { children: [
+											/* @__PURE__ */ jsxs("p", { children: [code(t.text), tick(j) ? /* @__PURE__ */ jsx("span", {
+												className: "sr-only",
+												children: " (done)"
+											}) : null] }),
+											/* @__PURE__ */ jsx("button", {
+												type: "button",
+												className: "dj-btn",
+												onClick: () => put(t.cmd),
+												children: "Show me"
+											}),
+											t.hint && /* @__PURE__ */ jsxs("details", { children: [/* @__PURE__ */ jsx("summary", { children: "Hint" }), /* @__PURE__ */ jsx("p", { children: code(t.hint) })] })
+										] })]
+									}, j))
+								}), /* @__PURE__ */ jsx("p", {
+									className: "dj-all",
+									"aria-live": "polite",
+									children: allTicked ? "✓ All done. Press Next when you are ready." : ""
+								})] }),
+								cur.k === "check" && /* @__PURE__ */ jsx(Quiz, {
+									lesson,
+									picked: p.quiz[lesson.id],
+									only: cur.qi
+								}),
+								cur.k === "recap" && /* @__PURE__ */ jsxs(Fragment$1, { children: [lesson.recap && /* @__PURE__ */ jsx("div", {
+									className: "prose ac-prose",
+									dangerouslySetInnerHTML: { __html: lesson.recap }
+								}), tasks.length > 0 && /* @__PURE__ */ jsx("table", {
+									className: "dj-cheat",
+									children: /* @__PURE__ */ jsx("tbody", { children: tasks.map((t, j) => /* @__PURE__ */ jsxs("tr", { children: [/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("button", {
+										type: "button",
+										className: "dj-cmd",
+										onClick: () => put(t.cmd),
+										children: /* @__PURE__ */ jsx("code", { children: t.cmd })
+									}) }), /* @__PURE__ */ jsx("td", { children: code(t.text) })] }, j)) })
+								})] })
+							]
+						})
+					]
+				}), /* @__PURE__ */ jsxs("footer", {
+					className: "dj-foot",
+					children: [
+						/* @__PURE__ */ jsx("button", {
+							type: "button",
+							className: "dj-btn",
+							onClick: onBack,
+							disabled: step === 0 && !prev,
+							children: "‹ Back"
+						}),
+						/* @__PURE__ */ jsxs("span", {
+							className: "cnav-count",
+							children: [
+								step + 1,
+								" of ",
+								steps.length,
+								" · ",
+								KICKER[cur.k].split(" · ")[0]
+							]
+						}),
+						/* @__PURE__ */ jsx("button", {
+							type: "button",
+							className: "dj-btn dj-next",
+							onClick: onNext,
+							children: last ? next ? "Next lesson ›" : "Finish" : "Next ›"
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ jsx("div", {
+				className: "dj-gutter",
+				role: "separator",
+				"aria-orientation": "vertical",
+				"aria-label": "Resize the lesson",
+				"aria-valuemin": MIN,
+				"aria-valuemax": MAX,
+				"aria-valuenow": left,
+				tabIndex: 0,
+				title: "Drag to resize",
+				onPointerDown: drag,
+				onKeyDown: splitKey
+			}),
+			/* @__PURE__ */ jsx("section", {
+				className: "dj-right",
+				"aria-label": "Playground",
+				children: mounted ? /* @__PURE__ */ jsx(Suspense, {
+					fallback: /* @__PURE__ */ jsx("div", {
+						className: "dj-boot",
+						role: "status",
+						children: "Loading the playground…"
+					}),
+					children: course.playground === "app" ? /* @__PURE__ */ jsx(AppPlayground, {
+						course: course.slug,
+						onCommand,
+						apiRef: api,
+						pane
+					}) : /* @__PURE__ */ jsx(ExplorerPlayground, {
+						course: course.slug,
+						onCommand,
+						apiRef: api
+					})
+				}) : /* @__PURE__ */ jsx("div", {
+					className: "dj-boot",
+					role: "status",
+					children: "Loading the playground…"
+				})
+			}),
+			/* @__PURE__ */ jsx("nav", {
+				className: "dj-tabs",
+				"aria-label": "Panes",
+				children: [
+					["lesson", "Lesson"],
+					["term", "Terminal"],
+					["viz", "Visual"]
+				].map(([id, label]) => /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: pane === id ? "on" : "",
+					"aria-current": pane === id ? "page" : void 0,
+					onClick: () => setPane(id),
+					children: label
+				}, id))
+			}),
+			/* @__PURE__ */ jsxs("dialog", {
+				ref: nav,
+				className: "dj-nav",
+				"aria-label": "Lessons",
+				onClick: (e) => {
+					if (e.target === nav.current || e.target.closest("a")) nav.current.close();
+				},
+				children: [/* @__PURE__ */ jsx(CourseNav, {
+					course,
+					slug,
+					done: p.done
+				}), /* @__PURE__ */ jsx("form", {
+					method: "dialog",
+					children: /* @__PURE__ */ jsx("button", {
+						type: "submit",
+						className: "dj-btn",
+						children: "Close"
+					})
+				})]
+			})
+		]
+	});
+}
+//#endregion
 //#region src/go/GoLesson.jsx
-var Bench = lazy(() => import("./GoLessonBench-Dt6o6oRa.js"));
+var Bench = lazy(() => import("./GoLessonBench-Gx6AVvqr.js"));
 function GoLesson({ course, slug }) {
 	const lesson = useCourseLessons(course.slug)?.lessons[slug];
 	const i = course.lessons.findIndex((l) => l.slug === slug), meta = course.lessons[i];
@@ -281,67 +820,12 @@ function GoLesson({ course, slug }) {
 }
 //#endregion
 //#region src/academy/Lesson.jsx
-var SLOT = "[data-sim],[data-helm-sim],[data-docker-sim],[data-tf-sim],[data-ci-sim]";
 async function mountPractice(slot, lesson, onWin) {
-	const S = await import("./sims-DVf--Ivf.js");
-	const p = lesson.practice;
-	if (p.kind === "k8s") return S.Sim(slot, {
-		...p.config,
+	const { Sim } = await import("./sims-NVVpThQu.js").then((n) => n.a);
+	return Sim(slot, {
+		...lesson.practice.config,
 		id: lesson.id
 	}, onWin);
-	if (p.kind === "docker") return S.DockerSim(slot, p.mission, onWin);
-	if (p.kind === "helm" || p.kind === "helm2") return S.HelmSim(slot, p.mission, onWin, { v2: p.kind === "helm2" });
-	if (p.kind === "terraform") return S.TerraformSim(slot, p.mission, onWin);
-	return S.PipelineSim(slot, p.mission, onWin);
-}
-function Quiz({ lesson, picked }) {
-	if (!lesson.quiz.length) return null;
-	return /* @__PURE__ */ jsxs("section", {
-		className: "ac-quiz",
-		id: "quiz",
-		"aria-labelledby": "quiz-h",
-		children: [/* @__PURE__ */ jsx("h2", {
-			id: "quiz-h",
-			children: "Check yourself"
-		}), lesson.quiz.map((q, qi) => {
-			const got = picked?.[qi];
-			const right = got === q.answer;
-			return /* @__PURE__ */ jsxs("div", {
-				className: "ac-q" + (right ? " ok" : ""),
-				children: [
-					/* @__PURE__ */ jsx("p", { dangerouslySetInnerHTML: { __html: q.q } }),
-					/* @__PURE__ */ jsx("div", {
-						className: "ac-opts",
-						role: "group",
-						"aria-label": `Question ${qi + 1}`,
-						children: q.options.map((o, oi) => /* @__PURE__ */ jsx("button", {
-							type: "button",
-							className: got === oi ? oi === q.answer ? "right" : "wrong" : "",
-							"aria-pressed": got === oi,
-							onClick: () => {
-								event("quiz_answer", {
-									lesson: lesson.id,
-									q: qi + 1,
-									correct: oi === q.answer
-								});
-								answer(lesson.id, qi, oi);
-							},
-							dangerouslySetInnerHTML: { __html: o }
-						}, oi))
-					}),
-					/* @__PURE__ */ jsx("p", {
-						className: "ac-why",
-						"aria-live": "polite",
-						children: got == null ? "" : right ? /* @__PURE__ */ jsxs(Fragment$1, { children: [
-							/* @__PURE__ */ jsx("b", { children: "Right." }),
-							" ",
-							/* @__PURE__ */ jsx("span", { dangerouslySetInnerHTML: { __html: q.why } })
-						] }) : "Not quite. Try another answer."
-					})
-				]
-			}, qi);
-		})]
-	});
 }
 function TryDrawer({ course, lesson, request, onClose }) {
 	const host = useRef(null);
@@ -359,7 +843,7 @@ function TryDrawer({ course, lesson, request, onClose }) {
 	};
 	useEffect(() => {
 		let alive = true;
-		import("./k8slab-CiPTFMMO.js").then(({ mountK8sLab }) => {
+		import("./k8slab-DM4qsWcZ.js").then(({ mountK8sLab }) => {
 			if (alive) api.current = mountK8sLab(host.current, {
 				storageKey: key,
 				hash: "#play",
@@ -453,7 +937,7 @@ function LessonBody({ course, slug }) {
 		const el = body.current;
 		if (!el || !lesson) return;
 		let sim = null, alive = true;
-		const slot = lesson.practice && el.querySelector(SLOT);
+		const slot = lesson.practice && el.querySelector("[data-sim]");
 		if (slot) {
 			slot.classList.add("ac-product", "ac-practice");
 			slot.id = "practice";
@@ -661,6 +1145,7 @@ function Skeleton() {
 }
 var BODY = {
 	md: LessonBody,
+	dojo: DojoLesson,
 	studio: StudioLesson,
 	go: GoLesson
 };
@@ -674,7 +1159,7 @@ function Lesson() {
 		children: /* @__PURE__ */ jsx(Body, {
 			course,
 			slug: lesson
-		}, slug + "/" + lesson)
+		}, course.engine === "dojo" ? slug : slug + "/" + lesson)
 	});
 }
 //#endregion

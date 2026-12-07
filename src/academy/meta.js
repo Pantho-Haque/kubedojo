@@ -9,7 +9,7 @@ export function academyMeta(path) {
   const p = path.replace(/\/+$/, '');
   const base = { path: p, type: 'website' };
   if (p === '/academy') return { ...base, title: `Academy · ${NAME}`, description: `Learn ${categories.map(c => c.title).join(', ').replace(/, ([^,]+)$/, ' and $1')} step by step: ${courses.length} courses, ${lessonCount()} short lessons, quizzes, and simulators that run in your browser.` };
-  if (p === '/academy/progress') return { ...base, title: `My progress · Academy · ${NAME}`, description: 'What you finished in the Tinkerlab Academy, kept only in this browser, and how to reset it.', noindex: true };
+  if (p === '/academy/progress') return { ...base, title: `Your profile · ${NAME}`, description: 'Moved to your profile page.', noindex: true };
   const [, slug, rest] = /^\/academy\/([\w-]+)(?:\/([\w-]+))?$/.exec(p) || [];
   const c = slug && courseBySlug(slug);
   if (c && !rest) return { ...base, title: `${c.title} · Academy · ${NAME}`, description: `${c.subtitle}. ${c.description}` };

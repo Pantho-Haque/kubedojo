@@ -50,7 +50,7 @@ if (SITE_URL) {
 // ---- security headers. The only network requests are Trackima analytics, so connect-src allows just that Worker; the one inline script (theme, applied before first paint) is allowed by hash.
 const inline = /<script>([\s\S]*?)<\/script>/.exec(template); if (!inline) throw new Error('theme script not found in index.html');
 const hash = 'sha256-' + createHash('sha256').update(inline[1]).digest('base64');
-const CSP = `default-src 'self'; script-src 'self' '${hash}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://trackima.pantho-haque-dev.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`;
+const CSP = `default-src 'self'; script-src 'self' '${hash}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://trackima.pantho-haque-dev.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`;
 // The AI courses' code exercises compile learner code in a hidden same-origin frame, /studio-eval.html, the one page whose
 // policy allows eval (and nothing else: no network, no frames). The rest of the site keeps a CSP without 'unsafe-eval'.
 const EVAL = '/studio-eval.html';

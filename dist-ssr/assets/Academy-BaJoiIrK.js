@@ -1,5 +1,5 @@
-import { l as useProgress, n as markDone } from "./progress-BCv2lbWf.js";
-import { D as lazySync, O as require_dist, b as courseBySlug, d as academyMeta, f as NotFound, g as Footer, k as __exportAll, p as usePageMeta, v as TopBar, y as tracks } from "../entry-server.js";
+import { r as __exportAll } from "./rolldown-runtime-D54tKNsQ.js";
+import { A as courseBySlug, D as useProgress, I as lazySync, L as require_dist, d as academyMeta, f as NotFound, g as Footer, k as tracks, p as usePageMeta, v as TopBar, x as markDone } from "../entry-server.js";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/studio/useStudio.js
@@ -55,7 +55,7 @@ var GUIDES = [
 ];
 function Side({ c }) {
 	const t = tracks.find((x) => x.id === c.category);
-	const play = c.simulate ? `/academy/${c.slug}/simulate` : c.engine === "go" ? t.playgrounds[0].href : null;
+	const play = c.simulate && c.engine !== "dojo" ? `/academy/${c.slug}/simulate` : c.engine === "go" ? t.playgrounds[0].href : null;
 	const more = c.engine === "go" ? [
 		...t.playgrounds.slice(1),
 		...t.practice,
@@ -202,7 +202,7 @@ function Course() {
 													" question",
 													l.quiz === 1 ? "" : "s"
 												] }) : null,
-												l.tries ? /* @__PURE__ */ jsx("i", { children: "try it" }) : null
+												l.tries || l.tasks ? /* @__PURE__ */ jsx("i", { children: "try it" }) : null
 											]
 										})
 									]
@@ -223,18 +223,16 @@ var Academy_exports = /* @__PURE__ */ __exportAll({
 	preloadAll: () => preloadAll,
 	preloadRoute: () => preloadRoute
 });
-var [Lesson, loadLesson] = lazySync(() => import("./Lesson-BcvUNqaT.js"));
-var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-Boio9iUe.js"));
-var [Progress, loadProgress] = lazySync(() => import("./Progress-DXqc_Qt9.js"));
-var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-CSbjiPc5.js"));
+var [Lesson, loadLesson] = lazySync(() => import("./Lesson-CJaBrHxq.js"));
+var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-DUxzRibR.js"));
+var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-C1VxsYOv.js"));
 function preloadRoute(path) {
 	const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
-	return m[1] === "progress" ? loadProgress() : m[2] === "simulate" ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
+	return m[1] === "progress" ? Promise.resolve() : m[2] === "simulate" ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
 }
 var preloadAll = () => Promise.all([
 	loadLesson(),
 	loadSimulate(),
-	loadProgress(),
 	loadStudioTools()
 ]);
 var STUDIO_TOOLS = [
@@ -246,7 +244,7 @@ var STUDIO_TOOLS = [
 ];
 function AcademyLayout() {
 	const [, c, rest] = /^\/academy\/([\w-]+)\/([\w-]+)/.exec((0, import_dist.useLocation)().pathname) || [];
-	const full = rest === "simulate" || courseBySlug(c)?.engine === "go" && !STUDIO_TOOLS.includes(rest);
+	const full = rest === "simulate" || ["go", "dojo"].includes(courseBySlug(c)?.engine) && !STUDIO_TOOLS.includes(rest);
 	return /* @__PURE__ */ jsxs("div", {
 		className: "site academy" + (full ? " ac-full" : ""),
 		children: [
@@ -278,8 +276,12 @@ function Academy() {
 		children: [
 			/* @__PURE__ */ jsx(import_dist.Route, {
 				path: "progress",
-				element: /* @__PURE__ */ jsx(Progress, {})
+				element: /* @__PURE__ */ jsx(import_dist.Navigate, {
+					to: "/profile",
+					replace: true
+				})
 			}),
+			" ",
 			/* @__PURE__ */ jsx(import_dist.Route, {
 				path: ":course",
 				element: /* @__PURE__ */ jsx(Course, {})

@@ -4,9 +4,11 @@ import { BrowserRouter, HashRouter } from 'react-router-dom';
 import App, { loadAcademy, loadGo } from './App.jsx';
 import { loadPost } from './blog/data.js';
 import { init } from '@pantho075/trackima';
+import { startSync } from './account/sync.js';
 import './styles/base.css';
 import './styles/home.css';
 import './styles/blog.css';
+import './styles/profile.css';
 
 // Production builds are prerendered to static HTML per route and hydrated here. The single-file build (VITE_ROUTER=hash) is
 // rendered from scratch with hash routing so it works from file://.
@@ -25,5 +27,6 @@ async function start() {
     if (/^\/go(\/|$)/.test(path)) await loadGo(); // gothik's chunk too
     hydrateRoot(root, tree);
   } else createRoot(root).render(tree);
+  if (!hash) startSync(); // signed-in people: one sync now, then only when something changed (src/account/sync.js)
 }
 start();

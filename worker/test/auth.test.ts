@@ -105,7 +105,7 @@ describe("redirect flow", () => {
   it("rejects a callback whose state doesn't match", async () => {
     const start = await call("/auth/google");
     const back = await call("/auth/google/callback?code=abc&state=wrong", { headers: { Cookie: cookieFrom(start, "__Host-oauth")! } });
-    expect(back.headers.get("Location")).toBe("/?signin=expired");
+    expect(back.headers.get("Location")).toBe("/profile?signin=expired");
     expect(cookieFrom(back, "__Host-session")).toBeUndefined();
   });
 
@@ -120,7 +120,7 @@ describe("redirect flow", () => {
 describe("sessions and dev login", () => {
   it("rejects missing, tampered and logged-out sessions", async () => {
     expect((await call("/api/me")).status).toBe(401);
-    const login = await exports.default.fetch(new Request("http://localhost/auth/dev?email=tamper@example.com&next=/app", { redirect: "manual" }));
+    const login = await exports.default.fetch(new Request("https://localhost/auth/dev?email=tamper@example.com&next=/app", { redirect: "manual" }));
     expect(login.headers.get("Location")).toBe("/app");
     const cookie = cookieFrom(login, "__Host-session")!;
     const [name, value] = cookie.split("=");

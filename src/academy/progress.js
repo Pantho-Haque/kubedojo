@@ -1,5 +1,6 @@
-// Academy progress, kept in this browser only (one key, kd.academy.v1): finished lessons, quiz answers, checklist ticks,
-// practice challenges, and where you stopped. Simulate sessions and lesson terminals keep their own keys (see storage list).
+// Academy progress in this browser (one key, kd.academy.v1): finished lessons, quiz answers, checklist ticks,
+// practice challenges, and where you stopped. Signed-in people also keep a copy in their account (src/account/sync.js).
+// Simulate sessions and lesson terminals keep their own keys (see the storage list on the profile page); they are not synced.
 import { useSyncExternalStore } from 'react';
 import { event } from '@pantho075/trackima';
 
@@ -11,6 +12,14 @@ const write = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...
 const get = () => (state ||= read());
 function update(fn) { const next = structuredClone(get()); fn(next); state = next; write(); subs.forEach(f => f()); }
 const subscribe = f => { subs.add(f); return () => subs.delete(f); };
+/** Read the key again: after an account sync wrote it, or another tab changed it. */
+export function reloadProgress() { state = read(); subs.forEach(f => f()); }
+if (typeof window !== 'undefined') addEventListener('storage', e => { if (e.key === KEY || e.key === null) reloadProgress(); });
+
+// A reset while signed in is recorded, so the account (and your other browsers) drop the same lessons; see worker/src/merge.ts.
+const signedIn = () => typeof document !== 'undefined' && /(?:^|;\s*)kd_in=1(?:;|$)/.test(document.cookie);
+const resetRecord = ids => ({ id: Math.random().toString(36).slice(2) + Date.now().toString(36), ids });
+const announceReset = () => { if (typeof window !== 'undefined') dispatchEvent(new Event('kd:progress-reset')); };
 
 // Empty on the server and during hydration (so the HTML matches), the saved progress right after.
 export const useProgress = () => useSyncExternalStore(subscribe, get, () => EMPTY);
@@ -39,7 +48,14 @@ export function resetCourse(course) {
     for (const id of ids) { delete s.done[id]; delete s.quiz[id]; delete s.ch[id]; delete s.step?.[id]; }
     for (const k of Object.keys(s.tasks)) if (ids.has(k.split(':')[0])) delete s.tasks[k];
     if (s.last?.course === course.slug) s.last = null;
+    if (signedIn()) s.resets = { ...s.resets, [course.slug]: resetRecord([...ids]) };
   });
   removeKeys(k => k === simKey(course.slug) || k.startsWith(simKey(course.slug) + '.') || k.startsWith(`kd.academy.try.v1.${course.slug}.`) || k === tourKey(course.slug));
+  announceReset();
 }
-export function resetAcademy() { event('academy_reset', { course: 'all' }); state = { ...EMPTY }; removeKeys(k => k.startsWith('kd.academy.')); subs.forEach(f => f()); }
+export function resetAcademy() {
+  event('academy_reset', { course: 'all' });
+  removeKeys(k => k.startsWith('kd.academy.'));
+  state = signedIn() ? { ...EMPTY, resets: { '*': resetRecord('*') } } : { ...EMPTY }; write(); subs.forEach(f => f());
+  announceReset();
+}

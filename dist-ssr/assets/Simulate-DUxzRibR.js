@@ -1,43 +1,15 @@
-import { s as simKey } from "./progress-BCv2lbWf.js";
-import { C as lessonHref, O as require_dist, b as courseBySlug, d as academyMeta, f as NotFound, p as usePageMeta } from "../entry-server.js";
+import { A as courseBySlug, D as useProgress, L as require_dist, M as lessonHref, T as simKey, d as academyMeta, f as NotFound, p as usePageMeta } from "../entry-server.js";
 import { useEffect, useRef, useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/Simulate.jsx
 var import_dist = require_dist();
-function ExplorerSimulate({ course }) {
-	const host = useRef(null);
-	const navigate = (0, import_dist.useNavigate)();
-	useEffect(() => {
-		let api = null, alive = true;
-		const el = host.current;
-		import("./explorer-CPwj6b0A.js").then(({ Explorer }) => {
-			if (!alive) return;
-			const practice = course.lessons.find((l) => l.slug === course.practice);
-			api = Explorer(el, course.simulate, {
-				name: course.title,
-				practiceTitle: practice.title,
-				storageKey: simKey(course.slug),
-				onLesson: () => navigate(lessonHref(course.slug, practice.slug))
-			});
-		});
-		return () => {
-			alive = false;
-			api?.stop();
-			el.innerHTML = "";
-		};
-	}, [course.slug]);
-	return /* @__PURE__ */ jsx("div", {
-		className: "ac-product ac-sim-root",
-		ref: host
-	});
-}
 function K8sSimulate() {
 	const host = useRef(null);
 	const api = useRef(null);
 	const [restored, setRestored] = useState(null);
 	useEffect(() => {
 		let alive = true;
-		import("./k8slab-CiPTFMMO.js").then(({ mountK8sLab }) => {
+		import("./k8slab-DM4qsWcZ.js").then(({ mountK8sLab }) => {
 			if (!alive) return;
 			api.current = mountK8sLab(host.current, { storageKey: simKey("kubernetes") + ".lab" });
 			if (api.current.restored) setRestored(api.current.savedAt);
@@ -84,9 +56,17 @@ function K8sSimulate() {
 function Simulate() {
 	const { course: slug } = (0, import_dist.useParams)();
 	const course = courseBySlug(slug);
+	const p = useProgress();
 	usePageMeta(academyMeta(`/academy/${slug}/simulate`));
 	if (!course) return /* @__PURE__ */ jsx(NotFound, {});
-	return course.simulate === "k8s" ? /* @__PURE__ */ jsx(K8sSimulate, {}) : /* @__PURE__ */ jsx(ExplorerSimulate, { course }, course.slug);
+	if (course.engine === "dojo") {
+		const next = course.lessons.find((l) => !p.done[l.id]) || course.lessons[0];
+		return /* @__PURE__ */ jsx(import_dist.Navigate, {
+			to: lessonHref(course.slug, next.slug) + "#s1",
+			replace: true
+		});
+	}
+	return course.simulate === "k8s" ? /* @__PURE__ */ jsx(K8sSimulate, {}) : /* @__PURE__ */ jsx(NotFound, {});
 }
 //#endregion
 export { Simulate as default };

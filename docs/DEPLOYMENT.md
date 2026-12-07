@@ -51,7 +51,7 @@ Default values in `worker/.dev.vars`:
 
 - `DEV_LOGIN=true` — enables `GET /auth/dev?email=you@example.com` on `localhost` / `127.0.0.1` without Google credentials.
 - `SESSION_SECRET=...` — any 32+ character string for local cookie signing.
-- `PUBLIC_URL=` — leave empty locally so redirects use `http://localhost:5173`.
+- `PUBLIC_URL=http://localhost:5173` — the site you open locally. Vite proxies `/api` and `/auth` to the Worker, so the Worker sees another host; this tells it which origin to trust (same-site check on `/api/sync`, `/api/me`) and where Google sends you back. Over plain http the session cookie is `session` (no `__Host-`, no `Secure`), because Safari drops Secure cookies on `http://localhost`.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — optional locally; fill in if testing real Google OAuth on `http://localhost:5173`.
 
 ### Initialize the local D1 database
@@ -60,7 +60,7 @@ Default values in `worker/.dev.vars`:
 pnpm run worker:seed
 ```
 
-This applies [`worker/migrations/0001_init.sql`](../worker/migrations/0001_init.sql) to the local `.wrangler/` D1 state and inserts a `dev@localhost` user (`u_dev`).
+This applies every file in [`worker/migrations/`](../worker/migrations/) (`0001_init.sql`, `0002_profile.sql`) to the local `.wrangler/` D1 state and inserts a `dev@localhost` user (`u_dev`). Then open `http://localhost:5173/profile` and press **Dev sign-in (no Google)**.
 
 ### Run both servers
 
@@ -255,7 +255,22 @@ If you are deploying the Vite frontend without Vercel:
 
 ---
 
-## 8. Post-Deploy Verification & Troubleshooting
+## 8. Accounts and progress sync (how it works)
+
+Signing in is optional. Without it, progress stays in the browser's local storage exactly as before, and the page makes **no** requests to the Worker.
+
+- **Sign-in:** `/profile` → *Continue with Google* (`/auth/google?next=/profile`). The Worker sets `__Host-session` (httpOnly, 30 days) and `kd_in=1` (readable, same lifetime). `kd_in` only tells the page "this browser is signed in, so sync".
+- **On page load (signed in):** one `POST /api/sync` sends this browser's copy of every scope and gets back the merged copy plus the profile. The merged copy is written to local storage, so anything done before signing in, or on another device, ends up in both places.
+- **While you use the site:** changes go to local storage only.
+- **When the tab is hidden or closed, and every 15 minutes:** one `POST /api/sync` (fetch `keepalive`) with only the scopes that changed since the last send. Nothing changed → no request.
+- **Merging is done by the Worker** ([`worker/src/merge.ts`](../worker/src/merge.ts)): progress only grows (union of finished lessons and ticks, larger counters, newer `last`, latest quiz answer), so two browsers never overwrite each other. Resets made while signed in are recorded (`resets` in the academy scope) so the account and other browsers drop the same lessons. The Worker writes a row only when the merged copy differs.
+- **What is synced** ([`src/account/sync.js`](../src/account/sync.js)): `academy` = `kd.academy.v1` + the AI/ML courses' `ls:<course>`; `blog` = `kubedojo:read`, `kubedojo:last`; `go` = `gothik-name`, `gothik-stats-v1`. Playground worlds and UI settings stay in the browser.
+- **Profile** (`/profile`): name (editable display name; email and picture come from Google), member since, last sign-in, sync status and *Sync now*, progress per course with reset, guides read, *Download your data*, *Sign out* (optionally clearing this browser), *Delete account* (type your email; removes the user row and its progress).
+- **Endpoints:** `POST /api/sync`, `GET /api/progress`, `DELETE /api/progress/:scope`, `GET|PATCH|DELETE /api/me`, `POST /auth/logout`.
+
+Free-plan budget: roughly 3–4 requests and a few row writes per signed-in visit, so about 4,000 daily active signed-in learners fit in Workers Free (100k requests/day) and D1 Free (100k rows written/day). The tightest limit is D1's 500 MB per database on the free plan, about 17,000 accounts at ~30 KB each.
+
+## 9. Post-Deploy Verification & Troubleshooting
 
 1. **Check the Worker directly:**
    ```sh
@@ -267,7 +282,11 @@ If you are deploying the Vite frontend without Vercel:
    curl https://<your-production-domain>/api/config
    # {"googleClientId":"...","devLogin":false}
    ```
-3. **Inspect remote D1 tables:**
+3. **Sign in for real:** open `https://<your-production-domain>/profile`, press *Continue with Google*, and check that you come back signed in with your name and picture. Tick a task in any lesson, switch tabs, then:
+   ```sh
+   pnpm run wrangler -- d1 execute kubedojo --remote --command "SELECT user_id, scope, length(data), updated_at FROM user_progress;"
+   ```
+4. **Inspect remote D1 tables:**
    ```sh
    pnpm run wrangler -- d1 execute kubedojo --remote --command "SELECT count(*) AS users FROM users;"
    ```

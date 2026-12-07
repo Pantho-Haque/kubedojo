@@ -21,3 +21,4 @@ src/go/generated/
 .vercel
 worker/.dev.vars
 worker/.wrangler
+.env*

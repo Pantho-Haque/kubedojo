@@ -6,8 +6,9 @@ DEV_LOGIN=true
 # Any 32+ random characters locally; production: pnpm wrangler secret put SESSION_SECRET
 SESSION_SECRET=dev-only-session-secret-change-me-0123456789
 
-# Real Google sign-in locally: http://localhost:5173/auth/google/callback must be an authorized redirect URI
-# Empty locally: Vite dev server proxies /api and /auth to this Worker on one origin
-PUBLIC_URL=
+# The site you open locally. Vite's dev server proxies /api and /auth here, so the Worker sees a different host:
+# PUBLIC_URL tells it which origin to trust (same-site check) and where Google sends you back.
+# Real Google sign-in locally: http://localhost:5173/auth/google/callback must be an authorized redirect URI.
+PUBLIC_URL=http://localhost:5173
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
