@@ -19,6 +19,14 @@ quiz:
       - 'No: it can hold secrets, so use a remote backend'
     answer: 1
     why: Remote backends share state safely and add locking.
+tasks:
+  - text: List every resource address currently recorded in `terraform.tfstate`.
+    cmd: terraform state list
+    hint: 'No state yet? Run `terraform init`, `terraform plan -out=tfplan`, and `terraform apply tfplan` first.'
+    check: { ran: '^terraform state list$', out: 'server\.web', ok: true }
+  - text: Inspect the attributes recorded for `server.web`.
+    cmd: terraform state show server.web
+    check: { ran: '^terraform state show server\.web$', out: 'region', ok: true }
 ---
 <div class="box story"><div class="tag">The problem</div>Terraform created a server. Next week you run plan again. How does it know that server is “its” server, and not something new to create?</div>
 <div class="box idea"><div class="tag">The big idea</div>Terraform keeps a state file, terraform.tfstate. It maps each resource address in your code to the real object it created, with that object’s ID and settings.</div>

@@ -1,25 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { usePageMeta } from '../components/usePageMeta.js';
 import NotFound from '../pages/NotFound.jsx';
 import { courseBySlug, lessonHref } from './data.js';
 import { academyMeta } from './meta.js';
-import { simKey } from './progress.js';
-
-// Docker, Helm 3, Helm 2, Terraform, CI/CD: the one-window explorer (guided steps, free play, real files).
-function ExplorerSimulate({ course }) {
-  const host = useRef(null); const navigate = useNavigate();
-  useEffect(() => {
-    let api = null, alive = true; const el = host.current;
-    import('./engine/explorer.js').then(({ Explorer }) => {
-      if (!alive) return;
-      const practice = course.lessons.find(l => l.slug === course.practice);
-      api = Explorer(el, course.simulate, { name: course.title, practiceTitle: practice.title, storageKey: simKey(course.slug), onLesson: () => navigate(lessonHref(course.slug, practice.slug)) });
-    });
-    return () => { alive = false; api?.stop(); el.innerHTML = ''; };
-  }, [course.slug]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="ac-product ac-sim-root" ref={host} />;
-}
+import { simKey, useProgress } from './progress.js';
 
 // Kubernetes: the Academy's own cluster lab (tutorial, playground, manifests), in its own shadow root.
 function K8sSimulate() {
@@ -47,8 +32,12 @@ function K8sSimulate() {
 }
 
 export default function Simulate() {
-  const { course: slug } = useParams(); const course = courseBySlug(slug);
+  const { course: slug } = useParams(); const course = courseBySlug(slug); const p = useProgress();
   usePageMeta(academyMeta(`/academy/${slug}/simulate`));
   if (!course) return <NotFound />;
-  return course.simulate === 'k8s' ? <K8sSimulate /> : <ExplorerSimulate key={course.slug} course={course} />;
+  if (course.engine === 'dojo') {
+    const next = course.lessons.find(l => !p.done[l.id]) || course.lessons[0];
+    return <Navigate to={lessonHref(course.slug, next.slug) + '#s1'} replace />;
+  }
+  return course.simulate === 'k8s' ? <K8sSimulate /> : <NotFound />;
 }

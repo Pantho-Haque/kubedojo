@@ -18,6 +18,20 @@ quiz:
       - Your values file
     answer: 1
     why: Every Helm 2 command that touches releases goes through Tiller, so install it first with helm2 init.
+tasks:
+  - text: Create a simulated cluster named `h2` so Tiller has somewhere to run.
+    cmd: kind create cluster --name h2
+    hint: 'Already have a cluster? You can use it or remove an old `h2` cluster with `kind delete cluster --name h2`.'
+    check: { ran: '^kind create cluster\b.*--name h2', ok: true }
+  - text: Create the `tiller` service account in `kube-system` and bind it to `cluster-admin`.
+    cmd: kubectl -n kube-system create serviceaccount tiller && kubectl create clusterrolebinding tiller --clusterrole=cluster-admin --serviceaccount=kube-system:tiller
+    check: { ran: 'create clusterrolebinding tiller', ok: true }
+  - text: Install Tiller with `helm2 init` and wait for `tiller-deploy` to become ready.
+    cmd: helm2 init --service-account tiller --wait && kubectl -n kube-system rollout status deploy/tiller-deploy
+    check: { ran: 'helm2 init\b.*--service-account tiller', ok: true }
+  - text: Check both client and server versions with `helm2 version --short`.
+    cmd: helm2 version --short
+    check: { ran: '^helm2 version', out: 'Server:', ok: true }
 ---
 
 <div class="box story"><div class="tag">The problem</div>You type <code>helm2 install</code> and get <i>Error: could not find tiller</i>. Your chart is fine. Helm 2 just has nobody in the cluster to send it to.</div>

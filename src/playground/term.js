@@ -19,6 +19,8 @@ export function suggestFor(v) {
 
 const BANNER = 'KubeDojo — everything here is simulated: no Docker, no real cluster.\nType "help", click commands in the left panel, search them all with Ctrl/⌘ Shift P, or press ▶ (top right) for a walkthrough. You start inside a fake PRODUCTION cluster: look before you type!\n';
 
+const DOJO_BANNER = 'KubeDojo — everything here is simulated: no Docker, no real cluster.\nOne saved world for every Docker and Helm 2 lesson: what you build stays as you move on. Type "help", or press Show me on a task. ↺ Reset starts the world over.\n';
+
 let UID = 0;
 export class TermModel {
   constructor(store, id, label) {
@@ -27,7 +29,7 @@ export class TermModel {
     this.hist = []; this.hi = 0; this.running = false; this.value = ''; this.lines = []; this.seq = 0; this.vi = null;
     this.inputEl = null; this.viEl = null; this.getCols = null; this.forceScroll = false;
     this.version = 0; this.listeners = new Set(); this.queued = false; this.saveT = null;
-    if (id === 1) this.print(BANNER, 'dim');
+    if (id === 1) this.print(store.dojo ? DOJO_BANNER : BANNER, 'dim');
   }
   /* ---- external-store plumbing (useSyncExternalStore) ---- */
   subscribe = l => { this.listeners.add(l); return () => this.listeners.delete(l); };
@@ -54,7 +56,9 @@ export class TermModel {
     if (this.running) return; noteTool(text); const p = this.shell.prompt(); this.printCmd(p, text);
     if (text.trim() && this.hist[this.hist.length - 1] !== text) this.hist.push(text); if (text.trim() && HIST[HIST.length - 1] !== text) HIST.push(text); this.hi = this.hist.length; this.forceScroll = true;
     this.running = true; this.emit();
+    const seen = this.seq; // lines printed from here on are this command's output
     try { await this.shell.submit(text); } catch (e) { this.print('internal error: ' + e, 'err'); }
+    const out = this.lines.filter(l => l.id > seen && !l.cmd); this.store.onCommand?.({ line: text, ok: !out.some(l => l.cls === 'err'), out: out.map(l => l.text).join('\n') }); // set by the Academy dojo; undefined in /app
     this.running = false; this.forceScroll = true; this.emit(); if (this.store.active === this) this.focus(); this.store.bump();
   }
   async pasteLines(text) { const lines = text.replace(/\r/g, '').split('\n'); if (lines[lines.length - 1] === '') lines.pop(); const first = this.value + lines[0]; this.setValue(''); await this.enter(first); for (const l of lines.slice(1)) await this.enter(l); }

@@ -5,7 +5,7 @@ emoji: 🎓
 stage: 2
 ---
 
-<p class="lead">You are ready to work with Helm 2 when you can do these without copying earlier commands. Try them in <b>Simulate</b> or in the KubeDojo playground (guide section <i>9 · Helm 2 + Tiller</i>).</p>
+<p class="lead">You are ready to work with Helm 2 when you can do these without copying earlier commands. Try them in the playground beside any lesson or at <code>/app</code> (guide section <i>9 · Helm 2 + Tiller</i>).</p>
 
 <label class="task"><input type="checkbox" data-task="h2-g-tiller"><span>Install Tiller with its own service account and check that the client and server versions match.</span></label>
 <label class="task"><input type="checkbox" data-task="h2-g-install"><span>Install a chart with --name, wait for it, and find it with helm2 ls.</span></label>

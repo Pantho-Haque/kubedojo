@@ -60,7 +60,7 @@ This repo is **Tinkerlab**: KubeDojo, gothik (Go) and the Full-Stack AI courses 
 - 📚 **Short, honest course** — 9 posts cover concepts, kind, k3d, deployments, images, Helm 2, RBAC and clean-up. A `bash` block that the simulator recognises automatically gets a **Try in playground** button.
 - ⌨️ **Power-user friendly** — command palette (`Ctrl/⌘ Shift P`), resizable panes, tabs, history, fish-style suggestions, `vi`, keyboard tour, dark/light theme.
 - 📱 **Mobile and phones** — one pane at a time on narrow viewports, with a bottom bar to switch between Guide, Terminal and Cluster.
-- 🎓 **The Academy** (`/academy`) — six step-by-step courses (Kubernetes, Docker & Compose, Helm 3, Helm 2, Terraform, CI/CD & GitOps) with quizzes, inline practice simulators, **Simulate** (one-window experiments with guided steps, a practice terminal and challenges), and **Set up and try** on runnable Kubernetes commands. It has its own simulators and saved state, separate from the playground.
+- 🎓 **The Academy** (`/academy`) — six step-by-step courses (Kubernetes, Docker & Compose, Helm 3, Helm 2, Terraform, CI/CD & GitOps) with quizzes. Kubernetes has its own cluster lab (**Simulate**) and **Set up and try** on runnable commands. Docker, Helm, Terraform and CI/CD lessons are **dojo** lessons: the lesson is a stepper (idea → your turn → check → recap) on the left, and one persistent playground is on the right, where tasks tick themselves when you run the right command (`docs/PLAN-dojo-single-playground.md`).
 - 💾 **Sessions survive a reload** — the playground saves its simulated world and each terminal's history in the browser (Reset deletes them, `clear` deletes a terminal's); the Academy saves progress and every simulator session.
 - 🧰 **Five build modes** — `dev` (HMR), `build` (prerendered static site), `build:single` (one offline HTML file with hash routing), `preview` (production-like server with CSP), and a Docker image.
 
@@ -153,7 +153,8 @@ src/
   landing/, pages/, components/, styles/   the site: home sections, blog index and post, layout, design tokens
   blog/, site/             post loading, reading progress, per-route metadata and JSON-LD
   academy/                 the Academy (its own lazy chunk): shelf, course, lesson, Simulate, progress pages
-  academy/engine/          the Academy's own simulators: lesson sims, the Simulate explorer, and the Kubernetes lab (in a shadow root)
+  academy/engine/          the Academy's own simulators: the Kubernetes lesson sim and lab (in a shadow root), and the Explorer the Helm 3, Terraform and CI/CD dojo lessons use
+  academy/dojo/            dojo lessons: the stepper page, the two playground adapters (/app engine, Explorer) and the task check
 ```
 
 ### Design notes
@@ -179,7 +180,7 @@ The course text in `content/blog/` is yours to relicense as you see fit; only th
 
 ## 🎓 Adding or editing an Academy lesson
 
-1. Add `content/academy/<course>/NN-slug.md` with front matter: `id` (unique across the Academy), `title`, `emoji`, `stage` (index into the course's `stages`), and optionally `quiz` (`q`, `options`, `answer`, `why`), `practice` (`kind` + `mission`, with a matching `<div data-…-sim></div>` slot in the body), and `setup` (Kubernetes commands to replay before the lesson's first **Set up and try**).
+1. Add `content/academy/<course>/NN-slug.md` with front matter: `id` (unique across the Academy), `title`, `emoji`, `stage` (index into the course's `stages`), and optionally `quiz` (`q`, `options`, `answer`, `why`), `practice` (Kubernetes only: `kind: k8s` + `config`, with a `<div data-sim></div>` slot in the body), `tasks` (dojo courses only: `text`, `cmd`, `check` of `ran` / `ok` / `out`, optional `hint`; `tests/tdojo.js` replays them) and `setup` (Kubernetes commands to replay before the lesson's first **Set up and try**).
 2. Write the body in Markdown. `bash` blocks become command blocks with a Copy button; in the Kubernetes course, blocks whose lines the Academy's lab can run (`src/academy/engine/canrun.js`) also get **Set up and try**. Ported lessons keep `format: html` bodies.
 3. Link to another lesson with `<button class="map-button" data-go="LESSON_ID">`. Run `npm run build`: unknown ids, bad quizzes, scripts or inline handlers, and playground hints (`src/playground/academyHints.js`) pointing at missing lessons all fail the build.
 

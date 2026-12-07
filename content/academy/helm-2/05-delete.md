@@ -18,6 +18,20 @@ quiz:
       - helm2 history --all
     answer: 0
     why: Deleted releases are hidden from a plain helm2 ls.
+tasks:
+  - text: Delete `pizza` without purging so its history remains in Tiller.
+    cmd: helm2 delete pizza
+    hint: 'No `pizza` release? Install it first with `helm2 install ~/myapp --name pizza --wait`.'
+    check: { ran: '^helm2 delete pizza$', ok: true }
+  - text: List all releases including deleted ones with `helm2 ls --all`.
+    cmd: helm2 ls --all
+    check: { ran: '^helm2 ls --all', out: 'DELETED', ok: true }
+  - text: Purge `pizza` so its history is removed and the name is free again.
+    cmd: helm2 delete --purge pizza
+    check: { ran: '^helm2 delete --purge pizza', ok: true }
+  - text: Clean up the `h2` practice cluster.
+    cmd: kind delete cluster --name h2
+    check: { ran: '^kind delete cluster\b.*--name h2', ok: true }
 ---
 
 <div class="box idea"><div class="tag">The big idea</div><code>helm2 delete pizza</code> removes the app’s Kubernetes objects but <b>keeps the release history</b> in Tiller. The name stays taken, and you could even roll the deleted release back. <code>helm2 delete --purge pizza</code> removes the history too. Helm 3’s <code>uninstall</code> behaves like <code>--purge</code> by default.</div>

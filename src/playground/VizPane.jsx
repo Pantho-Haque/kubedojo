@@ -23,14 +23,17 @@ function useFrozenWhileSelecting(id, element, view) {
   last.current = element; return element;
 }
 
-export default function VizPane({ only = null }) { // only: show a single view without the tab bar (used by the home page demo)
+// only: show a single view without the tab bar (the home page demo). tabs: offer just these views (a dojo course shows only its own).
+export default function VizPane({ only = null, tabs = null }) {
   useStore();
-  const View = VIEWS[only || store.vizTab];
-  const body = useFrozenWhileSelecting('vizbody', <View />, only || store.vizTab);
+  const shown = tabs ? TABS.filter(([t]) => tabs.includes(t)) : TABS;
+  const tab = only || (shown.some(([t]) => t === store.vizTab) ? store.vizTab : shown[0][0]);
+  const View = VIEWS[tab];
+  const body = useFrozenWhileSelecting('vizbody', <View />, tab);
   const insp = useFrozenWhileSelecting('insp', <Inspector />, 'insp');
   return (
     <section id="vizpane">
-      <div id="viztabs" role="tablist" aria-label="Views" hidden={!!only} onKeyDown={tabKeys}>{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={store.vizTab === t} tabIndex={store.vizTab === t ? 0 : -1} className={'vtab' + (store.vizTab === t ? ' on' : '')} onClick={() => store.setViz(t)}>{label}</button>)}</div>
+      <div id="viztabs" role="tablist" aria-label="Views" hidden={!!only} onKeyDown={tabKeys}>{shown.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className={'vtab' + (tab === t ? ' on' : '')} onClick={() => store.setViz(t)}>{label}</button>)}</div>
       <div id="vizbody">{body}</div>
       <div id="insp">{insp}</div>
     </section>

@@ -23,7 +23,7 @@ export default function Playground() {
   const noside = useStoreSel(s => s.noside), exportOpen = useStoreSel(s => s.exportOpen), paletteOpen = useStoreSel(s => s.paletteOpen), pane = useStoreSel(s => s.mobilePane), side = useStoreSel(s => s.layout.side), viz = useStoreSel(s => s.layout.viz);
   const [params] = useSearchParams();
   useEffect(() => {
-    store.mount(); if (store.active) store.active.focus();
+    store.dojo = false; store.mount(); if (store.active) store.active.focus();
     const onSel = () => { if (store.renderHeld && !selText()) { store.renderHeld = false; store.bump(); } };
     const onErr = e => { const t = store.active; if (t) t.print('JS error: ' + e.message, 'err'); };
     const save = () => store.saveFsNow();

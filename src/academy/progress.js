@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { event } from '@pantho075/trackima';
 
 const KEY = 'kd.academy.v1';
-const EMPTY = Object.freeze({ done: {}, quiz: {}, tasks: {}, ch: {}, last: null });
+const EMPTY = Object.freeze({ done: {}, quiz: {}, tasks: {}, ch: {}, step: {}, last: null });
 let state = null; const subs = new Set();
 const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d && d.v === 1 ? { ...EMPTY, ...d } : { ...EMPTY }; } catch { return { ...EMPTY }; } };
 const write = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state })); } catch { /* private mode or full: progress lives for this visit only */ } };
@@ -21,6 +21,8 @@ export const answer = (id, qi, opt) => update(s => { (s.quiz[id] ||= {})[qi] = o
 // checklist ticks are stored as lessonId:taskKey, so a course reset can find its own
 export const setTask = (lessonId, key, on) => update(s => { const k = lessonId + ':' + key; if (on) s.tasks[k] = 1; else delete s.tasks[k]; });
 export const winChallenge = id => { if (!get().ch[id]) { event('challenge_won', { lesson: id }); update(s => { s.ch[id] = 1; }); } };
+// the card a dojo lesson was left on (0-based), so coming back lands there
+export const setStep = (id, n) => update(s => { (s.step ||= {})[id] = n; });
 // the home page reads `last` to offer "Continue …" without loading the Academy's data
 export const setLast = last => update(s => { s.last = { ...last, at: Date.now() }; });
 
@@ -34,7 +36,7 @@ export function resetCourse(course) {
   event('academy_reset', { course: course.slug });
   update(s => {
     const ids = new Set(course.lessons.map(l => l.id));
-    for (const id of ids) { delete s.done[id]; delete s.quiz[id]; delete s.ch[id]; }
+    for (const id of ids) { delete s.done[id]; delete s.quiz[id]; delete s.ch[id]; delete s.step?.[id]; }
     for (const k of Object.keys(s.tasks)) if (ids.has(k.split(':')[0])) delete s.tasks[k];
     if (s.last?.course === course.slug) s.last = null;
   });

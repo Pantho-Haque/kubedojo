@@ -18,9 +18,20 @@ quiz:
       - 'No, it only shows what would change'
     answer: 1
     why: Plan is a preview. Only apply or destroy change real resources.
-practice:
-  kind: terraform
-  mission: workflow
+tasks:
+  - text: Try `terraform plan -out=tfplan` before initializing and read the provider error.
+    cmd: terraform plan -out=tfplan
+    hint: 'Already ran `terraform init`? Press ↺ Reset to start the playground fresh and see the missing-provider error.'
+    check: { ran: '^terraform plan\b', ok: false }
+  - text: Install the provider plugin with `terraform init`.
+    cmd: terraform init
+    check: { ran: '^terraform init$', out: 'initialized', ok: true }
+  - text: Preview the changes with `terraform plan -out=tfplan`.
+    cmd: terraform plan -out=tfplan
+    check: { ran: '^terraform plan\b', out: '3 to add', ok: true }
+  - text: Apply the saved plan with `terraform apply tfplan`.
+    cmd: terraform apply tfplan
+    check: { ran: '^terraform apply tfplan$', out: 'complete', ok: true }
 ---
 <div class="box story"><div class="tag">The problem</div>You wrote main.tf. Now what? Terraform never changes anything until you ask, and it always shows you its plan first.</div>
 <div class="flow"><span>✍️ write .tf</span>→<span>📦 init</span>→<span>🧾 plan</span>→<span>👀 you read it</span>→<span>✅ apply</span></div>
@@ -33,5 +44,4 @@ practice:
 terraform plan -out=tfplan   # save the exact plan you reviewed
 terraform apply tfplan       # do exactly that plan, nothing else</pre><button class="copy">Copy</button></div>
 <div class="box idea"><div class="tag">The big idea</div>Saving the plan with -out and applying that file means Terraform does exactly what you reviewed, even if someone edits the code in between. If the state changed since you planned, Terraform rejects the stale plan.</div>
-<h2>Practice safely in the browser</h2><div data-tf-sim></div>
 <div class="box keep"><div class="tag">Remember</div><ul><li>init → plan → apply. Read every plan before applying.</li><li>plan never changes anything; apply does.</li><li>Commit .terraform.lock.hcl so everyone gets the same provider versions. Never commit .terraform/.</li></ul></div>

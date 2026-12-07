@@ -2,6 +2,8 @@
 title: CI/CD & GitOps
 order: 6
 category: devops
+engine: dojo
+playground: explorer
 subtitle: 'From a commit to a running app, automatically'
 description: >-
   Pipelines that test, build, scan, and promote, and Argo CD keeping the cluster

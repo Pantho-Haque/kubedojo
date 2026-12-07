@@ -14,6 +14,7 @@ export default function Privacy() {
           <li><code>k8s-playground:tour:v1</code>: a flag saying you have seen the guided tour.</li>
           <li><code>kd.dojo.state.v1</code> and <code>kd.dojo.term.v1.…</code>: the playground&apos;s simulated clusters and each terminal&apos;s history, so a reload brings you back where you were. Reset (↻) deletes them; <code>clear</code> deletes that terminal&apos;s history.</li>
           <li><code>kd.academy.…</code>: your Academy progress, quiz answers, and the Academy simulators&apos; saved sessions. The Academy&apos;s <a href="/academy/progress">My progress</a> page lists them and resets them.</li>
+          <li><code>kd.dojo.split.v1</code>: how wide you dragged the lesson pane in Docker, Helm, Terraform and CI/CD lessons.</li>
           <li><code>kubedojo:theme</code>: your light or dark choice, if you made one.</li>
           <li><code>trackima:v</code>, <code>trackima:s</code> and <code>trackima:x</code>: a random visitor id, the current visit, and page views waiting to be sent by the analytics described below.</li>
           <li><code>kubedojo:read</code> and <code>kubedojo:last</code>: which guides you finished and which one you were on, to show your progress.</li>

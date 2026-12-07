@@ -19,6 +19,11 @@ quiz:
       - 'No, it only hides it on screen'
     answer: 1
     why: State still contains it. Protect state like a secret.
+tasks:
+  - text: Override the `size` variable for one plan with `-var`, and read which attribute changes.
+    cmd: terraform plan -var size=large -out=tfplan
+    hint: 'Not initialized yet? Run `terraform init`, `terraform plan -out=tfplan`, and `terraform apply tfplan` first. Do not apply this plan yet: the next lessons use it.'
+    check: { ran: '^terraform plan -var size=large -out=tfplan$', out: 'large', ok: true }
 ---
 <p class="lead">Hard-coded values make code hard to reuse. Variables are the inputs, outputs are the results, and locals are named helpers inside.</p>
 <details class="file"><summary>📄 variables.tf</summary><pre tabindex="0">variable "size" {

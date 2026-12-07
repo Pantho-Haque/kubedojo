@@ -25,9 +25,17 @@ quiz:
       - terraform destroy
     answer: 0
     why: Import adopts the existing object into state.
-practice:
-  kind: terraform
-  mission: drift
+tasks:
+  - text: Simulate a teammate resizing `server.web` in the cloud console.
+    cmd: simulate console-edit
+    hint: 'No real server yet? Run `terraform init`, `terraform plan -out=tfplan`, and `terraform apply tfplan` first.'
+    check: { ran: '^simulate console-edit$', ok: true }
+  - text: Run `terraform plan -out=tfplan` to detect the drift.
+    cmd: terraform plan -out=tfplan
+    check: { ran: '^terraform plan -out=tfplan$', out: '~', ok: true }
+  - text: Apply the plan to return the server to what the code declares.
+    cmd: terraform apply tfplan
+    check: { ran: '^terraform apply tfplan$', out: 'complete', ok: true }
 ---
 <div class="box story"><div class="tag">The problem</div>During an incident, a teammate makes the server bigger in the cloud website. It works. Nobody updates the code. Next week someone runs terraform apply…</div>
 <div class="box idea"><div class="tag">The big idea</div>Drift is any difference between the real world and what Terraform last recorded. Every plan reads the real objects first, so plan shows the drift and offers to put things back to match your code.</div>
@@ -42,6 +50,5 @@ terraform apply -refresh-only</pre><button class="copy">Copy</button></div>
   to = aws_s3_bucket.menu
   id = "pizza-menu"
 }</pre>
-<h2>Practice safely in the browser</h2><div data-tf-sim></div>
 <div class="box warnbox">The cure for drift is a habit: change infrastructure only through code and reviewed plans. Give most people read-only access to the cloud console.</div>
 <div class="box keep"><div class="tag">Remember</div><ul><li>Drift means reality differs from state; plan detects it.</li><li>Either apply to undo it, or update the code to keep it.</li><li>import blocks adopt existing resources.</li></ul></div>

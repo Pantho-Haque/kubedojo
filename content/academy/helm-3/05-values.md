@@ -18,12 +18,12 @@ quiz:
       - 'No'
     answer: 1
     why: Rendering is local. Install or upgrade is a separate action.
-practice:
-  kind: helm
-  mission: values
+tasks:
+  - text: Preview the rendered YAML with `values-prod.yaml` and `--set replicaCount=2`.
+    cmd: helm template pizza ./pizza-chart -f values-prod.yaml --set replicaCount=2
+    check: { ran: '^helm template pizza\b', out: 'replicas: 2', ok: true }
 ---
 <div class="box idea"><div class="tag">The big idea</div>Helm combines chart defaults with the values you supply. A values file passed with -f overrides defaults; command-line --set values override those. With several -f files, later files take precedence for the same key.</div>
 <div class="cmd"><pre tabindex="0">helm template pizza ./pizza-chart -f values-prod.yaml --set replicaCount=2</pre><button class="copy">Copy</button></div>
 <p>If the default is 1, the production file says 3, and <code>--set</code> says 2, the rendered Deployment asks for <b>2</b>. Changing a file or previewing it does not change an installed app.</p>
-<h2>Try it before using a terminal</h2><div data-helm-sim></div>
 <div class="box keep"><div class="tag">Remember</div><ul><li>Preview the resulting YAML before you install.</li><li>Values keys belong to each chart. An unused or misspelled key may do nothing unless the chart validates it.</li></ul></div>

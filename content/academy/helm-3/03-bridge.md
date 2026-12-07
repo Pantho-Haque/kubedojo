@@ -19,6 +19,15 @@ quiz:
       - The image tag
     answer: 1
     why: Check kubectl config current-context before installing.
+tasks:
+  - text: Render the chart into plain Kubernetes YAML with `helm template`. Nothing is installed.
+    cmd: helm template pizza ./pizza-chart -f values-prod.yaml --set replicaCount=2
+    hint: '`template` stops after rendering. Look for `kind: Deployment` in the output: that is what Helm would send to the cluster.'
+    check: { ran: '^helm template pizza\b', out: 'kind: Deployment', ok: true }
+  - text: Check that the cluster has no `pizza` release yet.
+    cmd: helm list -n helm-practice
+    hint: 'Only `helm install` or `helm upgrade` sends anything to the cluster.'
+    check: { ran: '^helm list -n helm-practice$', ok: true }
 ---
 <div class="box idea"><div class="tag">The big idea</div>Helm renders templates into ordinary Kubernetes YAML. During installation it sends resources to the Kubernetes API using your kubeconfig and permissions. Kubernetes controllers then create and maintain the Pods.</div>
 <div class="flow"><span>Chart + values</span>→<span>Helm renders YAML</span>→<span>Kubernetes API</span>→<span>Deployment controller</span>→<span>Pods</span></div>

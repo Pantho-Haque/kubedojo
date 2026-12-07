@@ -4,6 +4,17 @@ title: 'Debug first, clean up carefully'
 emoji: "\U0001F50E"
 stage: 2
 format: html
+tasks:
+  - text: Start `dbg-demo`, then check `docker ps -a` and `docker logs dbg-demo`.
+    cmd: docker run -d --name dbg-demo nginx:1.28 && docker ps -a && docker logs dbg-demo
+    hint: 'Name in use? Run `docker rm -f dbg-demo` first.'
+    check: { ran: 'docker logs\b.*dbg-demo', ok: true }
+  - text: Inspect `dbg-demo` and check disk usage with `docker system df`.
+    cmd: docker inspect dbg-demo && docker system df
+    check: { ran: 'docker system df', out: 'Images', ok: true }
+  - text: Remove `dbg-demo` cleanly.
+    cmd: docker rm -f dbg-demo
+    check: { ran: '^docker rm\b.*dbg-demo', ok: true }
 ---
 <div class="cmd"><pre tabindex="0">docker ps -a
 docker logs --tail 100 pizza-demo

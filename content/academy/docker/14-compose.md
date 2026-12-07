@@ -11,6 +11,20 @@ quiz:
       - A Kubernetes Service object
     answer: 0
     why: The word service has different meanings in Docker Compose and Kubernetes.
+tasks:
+  - text: Create `~/compose-intro/compose.yaml` with `api` and `web`, and validate it with `docker compose config`.
+    cmd: "mkdir -p ~/compose-intro && cd ~/compose-intro && printf 'services:\\n  api:\\n    image: nginx:1.28\\n  web:\\n    image: nginx:1.28\\n    ports: [\"127.0.0.1:8080:80\"]\\n    depends_on: [api]\\n' > compose.yaml && docker compose config"
+    check: { ran: 'docker compose config', out: 'services:', ok: true }
+  - text: Start the stack in the background and check `docker compose ps`.
+    cmd: docker compose up -d && docker compose ps
+    hint: 'Port 8080 busy? Run `docker compose down` or clear old containers first.'
+    check: { ran: 'docker compose ps', out: 'Up', ok: true }
+  - text: Check the Compose service logs.
+    cmd: docker compose logs
+    check: { ran: '^docker compose logs', ok: true }
+  - text: Tear down the Compose project.
+    cmd: docker compose down
+    check: { ran: '^docker compose down', ok: true }
 ---
 <div class="box idea"><div class="tag">The big idea</div>Compose describes services, networks, and volumes together. A service is the recipe for one app component; containers are the instances that run it.</div>
 <details class="file"><summary>📄 Our complete compose.yaml</summary><pre tabindex="0">name: pizza-learning

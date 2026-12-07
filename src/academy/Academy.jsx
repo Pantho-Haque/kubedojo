@@ -24,9 +24,9 @@ export const STUDIO_TOOLS = ['glossary', 'review', 'cheatsheet', 'certificate', 
 import './academy.css'; // the simulators' own styles (product.css) load with the simulator chunks
 
 function AcademyLayout() {
-  // Simulate and Go lessons (the Go workbench) fill the window, like the playground
+  // Simulate, dojo lessons and Go lessons (the Go workbench) fill the window, like the playground
   const [, c, rest] = /^\/academy\/([\w-]+)\/([\w-]+)/.exec(useLocation().pathname) || [];
-  const full = rest === 'simulate' || (courseBySlug(c)?.engine === 'go' && !STUDIO_TOOLS.includes(rest));
+  const full = rest === 'simulate' || (['go', 'dojo'].includes(courseBySlug(c)?.engine) && !STUDIO_TOOLS.includes(rest));
   return (
     <div className={'site academy' + (full ? ' ac-full' : '')}>
       <a className="skip-link" href="#main">Skip to content</a>

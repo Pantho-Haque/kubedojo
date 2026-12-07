@@ -25,6 +25,7 @@ export default function DockerView() {
   return <div className="cv">
     <VSection kind="Container" title="Containers" count={sim.containers.length} hint="what docker ps shows">
       {sim.containers.length ? groups.map(([g, label]) => { const rs = rows.filter(r => kindOf(r.item) === g); return rs.length ? <div className="cgroup" key={g}><div className="vlab">{label}</div><div className="cgrid">{rs.map(r => <ContainerCard key={r.key} c={r.item} fresh={r.fresh} leaving={r.leaving} />)}</div></div> : null; })
+        : store.dojo ? <div className="empty"><p className="dim">No containers yet. Containers you start in the terminal show up here.</p></div> // a lesson drives the dojo, so no shortcut buttons here
         : <div className="empty"><p className="dim">No containers yet. A kind or k3d cluster is a set of containers.</p><div className="empty-actions"><button className="go" onClick={() => { store.setPane('term'); store.runInTerm('kind create cluster --name local-cluster-1', true); }}>kind create cluster</button><button onClick={() => { store.setPane('term'); store.runInTerm('docker run -d --name x -p 8080:80 nginx:1.27', true); }}>docker run nginx</button></div></div>}
     </VSection>
     <VSection kind="Image" title="Images" count={imgs.length} hint="stored by docker on your machine">

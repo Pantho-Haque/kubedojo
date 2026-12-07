@@ -4,44 +4,18 @@ import { usePageMeta } from '../components/usePageMeta.js';
 import NotFound from '../pages/NotFound.jsx';
 import { courseBySlug, lessonById, lessonHref, useCourseLessons } from './data.js';
 import { academyMeta } from './meta.js';
-import { answer, markDone, setLast, setTask, tryKey, useProgress, winChallenge } from './progress.js';
+import { markDone, setLast, setTask, tryKey, useProgress, winChallenge } from './progress.js';
 import { event } from '@pantho075/trackima';
 import StudioLesson from './studio/StudioLesson.jsx';
 import CourseNav from './CourseNav.jsx';
+import Quiz from './Quiz.jsx';
+import DojoLesson from './dojo/DojoLesson.jsx';
 import GoLesson from '../go/GoLesson.jsx';
 
-// The practice simulator a lesson embeds, by kind: it mounts into the slot the lesson body leaves for it.
-const SLOT = '[data-sim],[data-helm-sim],[data-docker-sim],[data-tf-sim],[data-ci-sim]';
+// The Kubernetes lessons' practice simulator: it mounts into the <div data-sim> slot the lesson body leaves for it.
 async function mountPractice(slot, lesson, onWin) {
-  const S = await import('./engine/sims.js'); const p = lesson.practice;
-  if (p.kind === 'k8s') return S.Sim(slot, { ...p.config, id: lesson.id }, onWin);
-  if (p.kind === 'docker') return S.DockerSim(slot, p.mission, onWin);
-  if (p.kind === 'helm' || p.kind === 'helm2') return S.HelmSim(slot, p.mission, onWin, { v2: p.kind === 'helm2' });
-  if (p.kind === 'terraform') return S.TerraformSim(slot, p.mission, onWin);
-  return S.PipelineSim(slot, p.mission, onWin);
-}
-
-function Quiz({ lesson, picked }) {
-  if (!lesson.quiz.length) return null;
-  return (
-    <section className="ac-quiz" id="quiz" aria-labelledby="quiz-h">
-      <h2 id="quiz-h">Check yourself</h2>
-      {lesson.quiz.map((q, qi) => {
-        const got = picked?.[qi]; const right = got === q.answer;
-        return (
-          <div key={qi} className={'ac-q' + (right ? ' ok' : '')}>
-            <p dangerouslySetInnerHTML={{ __html: q.q }} />
-            <div className="ac-opts" role="group" aria-label={`Question ${qi + 1}`}>
-              {q.options.map((o, oi) => (
-                <button key={oi} type="button" className={got === oi ? (oi === q.answer ? 'right' : 'wrong') : ''} aria-pressed={got === oi} onClick={() => { event('quiz_answer', { lesson: lesson.id, q: qi + 1, correct: oi === q.answer }); answer(lesson.id, qi, oi); }} dangerouslySetInnerHTML={{ __html: o }} />
-              ))}
-            </div>
-            <p className="ac-why" aria-live="polite">{got == null ? '' : right ? <><b>Right.</b> <span dangerouslySetInnerHTML={{ __html: q.why }} /></> : 'Not quite. Try another answer.'}</p>
-          </div>
-        );
-      })}
-    </section>
-  );
+  const { Sim } = await import('./engine/sims.js');
+  return Sim(slot, { ...lesson.practice.config, id: lesson.id }, onWin);
 }
 
 // "Set up and try": a lesson's own Kubernetes lab, separate from Simulate and from the playground, saved per lesson.
@@ -97,7 +71,7 @@ function LessonBody({ course, slug }) {
   useEffect(() => { // the lesson's practice simulator, and "Set up and try" buttons on runnable blocks
     const el = body.current; if (!el || !lesson) return;
     let sim = null, alive = true;
-    const slot = lesson.practice && el.querySelector(SLOT);
+    const slot = lesson.practice && el.querySelector('[data-sim]');
     if (slot) { slot.classList.add('ac-product', 'ac-practice'); slot.id = 'practice'; mountPractice(slot, lesson, () => winChallenge(lesson.id)).then(s => { if (alive) sim = s; else s.stop(); }); }
     el.querySelectorAll('.cmd[data-try]').forEach(c => { if (!c.querySelector('.try')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'try'; b.textContent = '▶ Set up and try'; c.append(b); } });
     return () => { alive = false; sim?.stop(); if (slot) slot.innerHTML = ''; };
@@ -153,12 +127,12 @@ function LessonBody({ course, slug }) {
 
 function Skeleton() { return <div className="wrap post-layout"><article className="post"><div className="skeleton h1" /><div className="skeleton p" /><div className="skeleton p" /></article></div>; }
 
-// Each course's engine shows its lessons: md (this file), studio (the AI courses' card decks), go (the Go workbench).
+// Each course's engine shows its lessons: md (this file), dojo (a stepper beside one persistent playground), studio (the AI courses' card decks), go (the Go workbench).
 // Those two load their heavy engines lazily, after the lesson's prerendered text is on screen.
-const BODY = { md: LessonBody, studio: StudioLesson, go: GoLesson };
+const BODY = { md: LessonBody, dojo: DojoLesson, studio: StudioLesson, go: GoLesson };
 export default function Lesson() {
   const { course: slug, lesson } = useParams(); const course = courseBySlug(slug);
   if (!course || !course.lessons.some(l => l.slug === lesson)) return <NotFound />;
   const Body = BODY[course.engine] || LessonBody;
-  return <Suspense fallback={<Skeleton />}><Body key={slug + '/' + lesson} course={course} slug={lesson} /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Body key={course.engine === 'dojo' ? slug : slug + '/' + lesson} course={course} slug={lesson} /></Suspense>;
 }

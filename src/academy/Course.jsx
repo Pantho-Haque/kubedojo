@@ -13,7 +13,7 @@ const GUIDES = ['kubernetes', 'docker', 'helm-2']; // the blog's guides cover ki
 // The topic's optional playground and extras, beside the lessons. AI & ML courses have none: their simulators live in the lessons.
 function Side({ c }) {
   const t = tracks.find(x => x.id === c.category);
-  const play = c.simulate ? `/academy/${c.slug}/simulate` : c.engine === 'go' ? t.playgrounds[0].href : null;
+  const play = c.simulate && c.engine !== 'dojo' ? `/academy/${c.slug}/simulate` : c.engine === 'go' ? t.playgrounds[0].href : null;
   const more = c.engine === 'go' ? [...t.playgrounds.slice(1), ...t.practice, ...t.reference] : GUIDES.includes(c.slug) ? t.reference : [];
   if (!play && !more.length) return null;
   return (
@@ -69,7 +69,7 @@ export default function Course() {
                     <span className="ac-tick" aria-hidden="true">{p.done[l.id] ? '✓' : ''}</span>
                     <span className="ac-emoji" aria-hidden="true">{l.emoji}</span>
                     <span className="ac-ltitle">{l.title}{p.done[l.id] ? <span className="sr-only"> (done)</span> : null}</span>
-                    <span className="ac-ltags">{l.practice ? <i>practice</i> : null}{l.quiz ? <i>{l.quiz} question{l.quiz === 1 ? '' : 's'}</i> : null}{l.tries ? <i>try it</i> : null}</span>
+                    <span className="ac-ltags">{l.practice ? <i>practice</i> : null}{l.quiz ? <i>{l.quiz} question{l.quiz === 1 ? '' : 's'}</i> : null}{l.tries || l.tasks ? <i>try it</i> : null}</span>
                   </Link>
                 </li>
               ))}

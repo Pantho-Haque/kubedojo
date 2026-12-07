@@ -40,7 +40,7 @@ export default function Progress() {
           <li><code>kd.academy.v1</code>: lessons finished, quiz answers, checklist ticks, and where you stopped.</li>
           <li><code>kd.academy.sim.v1.…</code>: each Simulate experiment’s picture, step, challenges, and terminal. <b>↺ Start over</b> in Simulate clears one; <code>clear</code> in its terminal clears that terminal’s history.</li>
           <li><code>kd.academy.try.v1.…</code>: each lesson’s “Set up and try” cluster. <b>↺ Start over</b> in the drawer sets it up again.</li>
-          <li><code>kd.academy.tour.v1.…</code>: that you have seen a Simulate tour.</li>
+          <li><code>kd.academy.tour.v1.…</code>: older versions only: that you had seen a Simulate tour. Resetting a topic removes it.</li>
         </ul>
         <p>Resetting a course removes its keys; resetting the Academy removes all of them. The playground keeps its own state and is not affected.</p>
         <ResetButton label="Reset the whole Academy" onReset={resetAcademy} />

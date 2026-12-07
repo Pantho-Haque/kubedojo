@@ -41,4 +41,4 @@ On a machine that has both versions, Helm 2 is usually installed as **`helm2`** 
 3. Delete a release, and understand why `--purge` matters.
 4. Explain why Tiller was a security risk, and move releases to Helm 3.
 
-<div class="box keep"><div class="tag">Remember</div><ul><li>Helm 2 = the helm2 client + Tiller in the cluster.</li><li>Charts, values, and releases mean the same as in Helm 3.</li><li>Use <b>Simulate</b> any time to practise without a cluster.</li></ul></div>
+<div class="box keep"><div class="tag">Remember</div><ul><li>Helm 2 = the helm2 client + Tiller in the cluster.</li><li>Charts, values, and releases mean the same as in Helm 3.</li><li>Use the playground beside each lesson any time to practise without a real cluster.</li></ul></div>

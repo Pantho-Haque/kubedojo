@@ -12,13 +12,26 @@ quiz:
       - The original revision number with no history
     answer: 0
     why: Rollback itself is another recorded release operation.
-practice:
-  kind: helm
-  mission: release
+tasks:
+  - text: Upgrade `pizza` to 3 replicas on `image.tag=1.28`.
+    cmd: helm upgrade pizza ./pizza-chart --set replicaCount=3 --set image.tag=1.28
+    hint: 'Not installed yet? Run `helm install pizza ./pizza-chart` first.'
+    check: { ran: '^helm upgrade pizza\b.*image\.tag=1\.28$', out: 'STATUS: deployed', ok: true }
+  - text: Try upgrading with a broken image tag `does-not-exist` and watch it fail.
+    cmd: helm upgrade pizza ./pizza-chart --set replicaCount=3 --set image.tag=does-not-exist
+    check: { ran: '^helm upgrade pizza\b.*does-not-exist$', out: 'FAILED', ok: false }
+  - text: Check `helm history pizza` to see every revision, including the failed one.
+    cmd: helm history pizza
+    check: { ran: '^helm history pizza$', out: 'failed', ok: true }
+  - text: Roll `pizza` back to revision 2.
+    cmd: helm rollback pizza 2
+    check: { ran: '^helm rollback pizza 2$', out: 'STATUS: deployed', ok: true }
+  - text: Uninstall `pizza` to leave the practice namespace clean.
+    cmd: helm uninstall pizza -n helm-practice
+    check: { ran: '^helm uninstall pizza -n helm-practice$', ok: true }
 ---
 <div class="box story"><div class="tag">The problem</div>You installed version 1.27. Now you want a new image. It might work, or an image typo might leave new Pods unable to start.</div>
 <div class="box idea"><div class="tag">The big idea</div>Upgrade changes an existing release and adds a revision. Rollback uses an earlier revision’s configuration and creates another revision. It does not travel back in time for your database contents.</div>
-<h2>Try it before using a terminal</h2><div data-helm-sim></div>
 <div class="cmd"><pre tabindex="0">helm upgrade pizza ./pizza-chart -n helm-practice --set image.tag=1.28 --wait --timeout 2m
 helm history pizza -n helm-practice
 helm rollback pizza 1 -n helm-practice --wait --timeout 2m</pre><button class="copy">Copy</button></div>

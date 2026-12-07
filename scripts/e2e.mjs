@@ -12,7 +12,7 @@ const b = await launch(); let failed = 0; const t0 = Date.now();
 const check = (name, ok, extra = '') => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '  ' + extra)); if (!ok) failed++; };
 const open = (opts = {}) => b.newPage({ width: 1280, height: 900, scheme: 'light', ...opts });
 const posts = [...new Set((await (await fetch(`${base}/blog`)).text()).match(/href="\/blog\/([\w-]+)"/g)?.map(x => x.slice(12, -1)) || [])];
-const ROUTES = ['/', '/blog', ...[...new Set(posts)].map(s => '/blog/' + s), '/privacy', '/app', '/academy', '/academy/kubernetes', '/academy/kubernetes/service', '/academy/helm-2/tiller', '/academy/docker/simulate'];
+const ROUTES = ['/', '/blog', ...[...new Set(posts)].map(s => '/blog/' + s), '/privacy', '/app', '/academy', '/academy/kubernetes', '/academy/kubernetes/service', '/academy/helm-2/tiller', '/academy/docker/life'];
 const CLIENT_ONLY = r => r === '/app' || r.endsWith('/simulate'); // empty shells, rendered in the browser
 
 // ---- every route: status, head tags, one h1, no errors, no overflow on phones, only same-origin requests
@@ -115,22 +115,24 @@ for (const route of ['/', '/blog', '/blog/' + posts[1], '/privacy']) {
 { const p = await open(); const wait = (e, t) => p.waitFor(e, t);
   await p.goto(base + '/', { wait: 800 });
   check('home: the two doors sit beside the hero', await p.eval('(() => { const h = document.querySelector(".hero").getBoundingClientRect(), d = document.querySelector(".doors").getBoundingClientRect(); return document.querySelectorAll(".door").length === 2 && d.left >= h.right - 5 })()'));
-  await p.goto(base + '/academy/helm-2/install', { wait: 1200 });
-  await wait('!!document.querySelector(".ac-practice .helm-sim")');
+  await p.goto(base + '/academy/kubernetes/pod', { wait: 1200 });
   await p.eval(`(async () => { for (const q of document.querySelectorAll(".ac-q")) for (const b of q.querySelectorAll(".ac-opts button")) { b.click(); await new Promise(r => setTimeout(r, 30)); if (q.classList.contains("ok")) break; } })()`);
-  check('lesson: answering every question right finishes it', await wait('!!document.querySelector(".ac-done")', 3000) && await p.eval('!!JSON.parse(localStorage.getItem("kd.academy.v1")).done["h2-install"]'));
+  check('lesson: answering every question right finishes it', await wait('!!document.querySelector(".ac-done")', 3000) && await p.eval('!!JSON.parse(localStorage.getItem("kd.academy.v1")).done["pod"]'));
   await p.goto(base + '/', { wait: 900 });
-  check('home: the Academy door offers to continue the last lesson', /Helm 2, lesson 3/.test(await p.eval('document.querySelector(".door-continue")?.textContent || ""')));
+  check('home: the Academy door offers to continue the last lesson', /Kubernetes, lesson 5/.test(await p.eval('document.querySelector(".door-continue")?.textContent || ""')));
   await p.goto(base + '/academy/kubernetes/service', { wait: 1200 });
   await p.eval('document.querySelector(".cmd[data-try] .try").click()');
   const lab = 'document.querySelector(".ac-try-lab")?.shadowRoot';
   check('set up and try: earlier steps replayed, the command waits on the prompt', await wait(`${lab}?.getElementById("termin")?.value === "kubectl expose deployment pizza --port=80"`, 8000) && /create deployment pizza/.test(await p.eval(`${lab}.getElementById("termout").textContent`)));
   await p.eval(`${lab}.getElementById("termin").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
   check('set up and try: the block\'s next line follows', await wait(`${lab}.getElementById("termin").value === "kubectl get svc"`, 4000));
-  await p.goto(base + '/academy/docker/simulate', { wait: 1500 }); await wait('!!document.querySelector(".explorer")');
-  await p.eval('document.querySelector("[data-tour=skip]")?.click(); document.querySelector(".ex-panel:not([hidden]) [data-ex=next]").click()'); await p.sleep(700);
-  await p.goto(base + '/academy/docker/simulate', { wait: 1500 }); await wait('!!document.querySelector(".explorer")');
-  check('Simulate: the experiment comes back after a reload', await wait('/restored your session/.test(document.querySelector(".ex-page:not([hidden]) .lab-log")?.textContent || "")', 5000) && /running/.test(await p.eval('document.querySelector("[data-inspect=container] .ex-state").textContent')));
+  await p.goto(base + '/academy/docker/simulate', { wait: 1500 });
+  check('dojo: an old Simulate link opens the first unfinished lesson', await wait('!!document.querySelector(".dojo") && /^\\/academy\\/docker\\/[\\w-]+$/.test(location.pathname) && location.hash === "#s1"', 8000));
+  await p.goto(base + '/academy/docker/life#s2', { wait: 1500 }); await wait('!!document.querySelector(".dj-tasks") && !!document.querySelector("#termpane input")', 20000);
+  await p.eval('document.querySelector(".dj-tasks button").click()'); await p.sleep(200);
+  check('dojo: Show me puts the command on the prompt without running it', /^docker run -d --name pizza-demo/.test(await p.eval('document.querySelector("#termpane input").value')) && !(await p.eval('document.querySelector(".dj-tasks li").classList.contains("on")')));
+  await p.eval('(() => { const i = document.querySelector("#termpane input"); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
+  check('dojo: running it ticks the task', await wait('document.querySelector(".dj-tasks li").classList.contains("on")', 8000));
   check('Academy pages: no errors', !p.errors.length, JSON.stringify(p.errors).slice(0, 300));
   await p.close(); }
 { const p = await open(); await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")', 20000);

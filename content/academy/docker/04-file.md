@@ -11,6 +11,21 @@ quiz:
       - Whenever a container receives a request
     answer: 0
     why: CMD or ENTRYPOINT controls runtime startup.
+tasks:
+  - text: Create `~/pizza-build` with `app.py` and a `Dockerfile`.
+    cmd: "mkdir -p ~/pizza-build && cd ~/pizza-build && printf 'print(\"hello\")\\n' > app.py && printf 'FROM python:3.13-slim\\nWORKDIR /app\\nCOPY app.py ./app.py\\nEXPOSE 8000\\nCMD [\"python\", \"app.py\"]\\n' > Dockerfile"
+    hint: '`printf` writes both starter files into a clean folder.'
+    check: { ran: 'Dockerfile', ok: true }
+  - text: Build an image tagged `pizza:dev` from the current directory.
+    cmd: docker build -t pizza:dev .
+    hint: 'The `.` is the build context sent to the builder.'
+    check: { ran: '^docker build\b.*pizza:dev', ok: true }
+  - text: Check `docker images` to confirm `pizza` is listed locally.
+    cmd: docker images
+    check: { ran: '^docker images', out: 'pizza', ok: true }
+  - text: Remove the `pizza:dev` image when you are done.
+    cmd: docker rmi pizza:dev
+    check: { ran: '^docker rmi\b.*pizza:dev', ok: true }
 ---
 <details class="file"><summary>📄 Our small Dockerfile</summary><pre tabindex="0"># syntax=docker/dockerfile:1
 FROM python:3.13-slim

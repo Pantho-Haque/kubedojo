@@ -12,12 +12,19 @@ quiz:
       - Delete the whole cluster
     answer: 1
     why: Resources may exist even when the operation fails or times out.
-practice:
-  kind: helm
-  mission: install
+tasks:
+  - text: Install the `pizza` release from `./pizza-chart`.
+    cmd: helm install pizza ./pizza-chart
+    hint: 'Already installed? Run `helm uninstall pizza -n helm-practice` first or press ↺ Reset.'
+    check: { ran: '^helm install pizza \./pizza-chart$', out: 'STATUS: deployed', ok: true }
+  - text: List releases in `helm-practice` with `helm list -n helm-practice`.
+    cmd: helm list -n helm-practice
+    check: { ran: '^helm list -n helm-practice$', out: 'pizza', ok: true }
+  - text: Inspect the Pods Kubernetes started for the release.
+    cmd: kubectl get pods -n helm-practice
+    check: { ran: '^kubectl get pods -n helm-practice$', out: 'Running', ok: true }
 ---
-<p>Use the practice below to see each handoff. First preview, then install, then advance the process one step at a time.</p>
-<h2>Try it before using a terminal</h2><div data-helm-sim></div>
+<p>Use the playground beside this lesson to install the chart and watch Kubernetes create the Pods.</p>
 <div class="cmd"><pre tabindex="0">helm install pizza ./pizza-chart -n helm-practice --create-namespace --wait --timeout 2m
 helm list -n helm-practice
 helm status pizza -n helm-practice

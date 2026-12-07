@@ -67,7 +67,7 @@ class Store {
     const saved = fresh || this.ephemeral ? [] : savedTermKeys().map(k => [Number(k.slice(TERM_PREFIX.length)), lsGet(k)]).filter(([id, d]) => id > 0 && d && d.v === TERM_V);
     for (const [id, d] of saved.slice(0, 4)) { // put each saved terminal back, with its scrollback and history
       const t = new TermModel(this, id, d.label || 'Terminal ' + id); t.lines = d.lines || []; t.seq = t.lines.reduce((m, l) => Math.max(m, l.id || 0), 0); t.hist = d.hist || []; t.hi = t.hist.length;
-      t.print('— restored from your last visit · Reset (↻) starts over —', 'dim'); this.terms.push(t); this.termSeq = Math.max(this.termSeq, id);
+      const note = '— restored from your last visit · Reset (↻) starts over —'; if (t.lines.at(-1)?.text !== note) t.print(note, 'dim'); // one note, not one per reload this.terms.push(t); this.termSeq = Math.max(this.termSeq, id);
     }
     if (this.terms.length) this.showTerm(this.terms[0]); else this.addTerm();
     if (this.ephemeral) this.active.print('— this example runs in a fresh world and is not saved: your own session comes back next time you open the playground —', 'dim');
