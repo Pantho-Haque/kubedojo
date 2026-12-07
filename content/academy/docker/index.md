@@ -1,6 +1,6 @@
 ---
 title: Docker & Compose
-order: 2
+order: 3
 category: devops
 engine: dojo
 playground: app

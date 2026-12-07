@@ -12,7 +12,7 @@ export default function TwoDoors() {
       <div className="door door-academy">
         <p className="door-label">Academy · new to this</p>
         <h2>Learn step by step</h2>
-        <p>Kubernetes, Docker, Helm 3 and 2, Terraform, CI/CD · quizzes · Simulate</p>
+        <p>Kubernetes, Linux, Docker, Helm 3 and 2, Terraform, CI/CD · quizzes · Simulate</p>
         <p className="door-cta"><Link className="btn btn-academy" to="/academy" data-trackima-event="cta" data-trackima-where="door-academy">Start learning →</Link>{last ? <Link className="door-continue" to={last.href} data-trackima-event="cta" data-trackima-where="door-continue">or continue {last.courseTitle}, lesson {last.n}</Link> : null}</p>
       </div>
       <div className="door door-dojo">

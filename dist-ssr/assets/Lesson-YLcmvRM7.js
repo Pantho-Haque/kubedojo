@@ -1,5 +1,5 @@
 import { A as courseBySlug, C as setStep, D as useProgress, E as tryKey, L as require_dist, M as lessonHref, N as useCourseLessons, O as winChallenge, S as setLast, b as getProgress, d as academyMeta, f as NotFound, j as lessonById, p as usePageMeta, w as setTask, x as markDone, y as answer } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-BaJoiIrK.js";
+import { n as TOOLS, r as useStudio } from "./Academy-DOpTMOGI.js";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { event } from "@pantho075/trackima";
@@ -243,6 +243,10 @@ function Quiz({ lesson, picked, only }) {
 						/* @__PURE__ */ jsx("b", { children: "Right." }),
 						" ",
 						/* @__PURE__ */ jsx("span", { dangerouslySetInnerHTML: { __html: q.why } })
+					] }) : q.whyNot?.[got] ? /* @__PURE__ */ jsxs(Fragment$1, { children: [
+						/* @__PURE__ */ jsx("b", { children: "Not quite." }),
+						" ",
+						/* @__PURE__ */ jsx("span", { dangerouslySetInnerHTML: { __html: q.whyNot[got] } })
 					] }) : "Not quite. Try another answer."
 				})
 			]
@@ -270,9 +274,11 @@ var tickNext = (tasks, done, e) => {
 //#region src/academy/dojo/DojoLesson.jsx
 var AppPlayground = lazy(() => import("./AppPlayground-CxCb4HG_.js"));
 var ExplorerPlayground = lazy(() => import("./ExplorerPlayground-DjrsjWIe.js"));
+var LinuxPlayground = lazy(() => import("./LinuxPlayground-islg7SaX.js"));
 var SPLIT = "kd.dojo.split.v1";
 var [MIN, MAX] = [25, 70];
 var KICKER = {
+	scene: "Watch it happen",
 	idea: "The idea",
 	turn: "Your turn · in the terminal",
 	check: "Quick check",
@@ -297,7 +303,7 @@ function DojoLesson({ course, slug }) {
 	usePageMeta(academyMeta(`/academy/${course.slug}/${slug}`));
 	const tasks = lesson?.tasks || [], quiz = lesson?.quiz || [];
 	const dataKeys = lesson ? [...lesson.html.matchAll(/data-task="([^"]+)"/g)].map((m) => m[1]) : [];
-	const steps = lesson ? [
+	const steps = !lesson ? [] : lesson.cards || [
 		{ k: "idea" },
 		...tasks.length ? [{ k: "turn" }] : [],
 		...quiz.map((_, qi) => ({
@@ -305,7 +311,7 @@ function DojoLesson({ course, slug }) {
 			qi
 		})),
 		...lesson.recap || tasks.length ? [{ k: "recap" }] : []
-	] : [];
+	];
 	const at = (() => {
 		const m = /^#s(\d+)$/.exec(hash);
 		return m ? +m[1] - 1 : steps.findIndex((s) => s.k === (hash === "#quiz" ? "check" : hash === "#practice" ? "turn" : ""));
@@ -377,6 +383,12 @@ function DojoLesson({ course, slug }) {
 	]);
 	const onCommand = useCallback((e) => {
 		if (!lesson?.tasks) return;
+		if (e.ticks) {
+			e.ticks.forEach((j) => {
+				if (!getProgress().tasks[lesson.id + ":t" + j]) setTask(lesson.id, "t" + j, true);
+			});
+			return;
+		}
 		const j = tickNext(lesson.tasks, (k) => !!getProgress().tasks[lesson.id + ":t" + k], e);
 		if (j >= 0) setTask(lesson.id, "t" + j, true);
 	}, [lesson]);
@@ -444,14 +456,21 @@ function DojoLesson({ course, slug }) {
 		if (step > 0) go(step - 1);
 		else if (prev) navigate(lessonHref(course.slug, prev.slug) + "#s999");
 	};
-	const dotDone = (s) => s.k === "turn" ? tasks.every((_, j) => tick(j)) : s.k === "check" && p.quiz[lesson.id]?.[s.qi] === quiz[s.qi].answer;
+	const span = (s) => s.k === "turn" && s.from != null ? [s.from, s.to] : [0, tasks.length];
+	const dotDone = (s) => s.k === "turn" ? tasks.slice(...span(s)).every((_, j) => tick(span(s)[0] + j)) : s.k === "check" && p.quiz[lesson.id]?.[s.qi] === quiz[s.qi].answer;
 	const doneN = course.lessons.filter((l) => p.done[l.id]).length;
-	const allTicked = tasks.length > 0 && tasks.every((_, j) => tick(j));
+	const [from, to] = span(cur);
+	const allTicked = to > from && tasks.slice(from, to).every((_, j) => tick(from + j));
 	const onClick = (e) => {
 		const t = e.target;
 		const line = t.closest(".dj-l");
 		if (line) {
 			put(line.textContent);
+			return;
+		}
+		const inline = t.closest("code.put");
+		if (inline) {
+			put(inline.dataset.cmd);
 			return;
 		}
 		const copy = t.closest(".copy");
@@ -573,6 +592,7 @@ function DojoLesson({ course, slug }) {
 						/* @__PURE__ */ jsxs("article", {
 							className: "dj-card",
 							"aria-label": KICKER[cur.k],
+							onClick: cur.k === "idea" ? void 0 : onClick,
 							children: [
 								/* @__PURE__ */ jsx("p", {
 									className: "ac-label",
@@ -592,35 +612,43 @@ function DojoLesson({ course, slug }) {
 										const k = e.target.dataset?.task;
 										if (k) setTask(lesson.id, k, e.target.checked);
 									},
-									dangerouslySetInnerHTML: { __html: lesson.html }
+									dangerouslySetInnerHTML: { __html: cur.html ?? lesson.html }
 								}),
-								cur.k === "turn" && /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsx("ul", {
-									className: "dj-tasks",
-									children: tasks.map((t, j) => /* @__PURE__ */ jsxs("li", {
-										className: tick(j) ? "on" : "",
-										children: [/* @__PURE__ */ jsx("span", {
-											className: "dj-box",
-											"aria-hidden": "true",
-											children: tick(j) ? "☑" : "☐"
-										}), /* @__PURE__ */ jsxs("div", { children: [
-											/* @__PURE__ */ jsxs("p", { children: [code(t.text), tick(j) ? /* @__PURE__ */ jsx("span", {
-												className: "sr-only",
-												children: " (done)"
-											}) : null] }),
-											/* @__PURE__ */ jsx("button", {
-												type: "button",
-												className: "dj-btn",
-												onClick: () => put(t.cmd),
-												children: "Show me"
-											}),
-											t.hint && /* @__PURE__ */ jsxs("details", { children: [/* @__PURE__ */ jsx("summary", { children: "Hint" }), /* @__PURE__ */ jsx("p", { children: code(t.hint) })] })
-										] })]
-									}, j))
-								}), /* @__PURE__ */ jsx("p", {
-									className: "dj-all",
-									"aria-live": "polite",
-									children: allTicked ? "✓ All done. Press Next when you are ready." : ""
-								})] }),
+								cur.k === "scene" && /* @__PURE__ */ jsx(SceneCard, { card: cur }, lesson.id + step),
+								cur.k === "turn" && /* @__PURE__ */ jsxs(Fragment$1, { children: [
+									cur.html && /* @__PURE__ */ jsx("div", {
+										className: "prose ac-prose",
+										dangerouslySetInnerHTML: { __html: cur.html }
+									}),
+									/* @__PURE__ */ jsx("ul", {
+										className: "dj-tasks",
+										children: tasks.map((t, j) => j < from || j >= to ? null : /* @__PURE__ */ jsxs("li", {
+											className: tick(j) ? "on" : "",
+											children: [/* @__PURE__ */ jsx("span", {
+												className: "dj-box",
+												"aria-hidden": "true",
+												children: tick(j) ? "☑" : "☐"
+											}), /* @__PURE__ */ jsxs("div", { children: [
+												/* @__PURE__ */ jsxs("p", { children: [code(t.text), tick(j) ? /* @__PURE__ */ jsx("span", {
+													className: "sr-only",
+													children: " (done)"
+												}) : null] }),
+												/* @__PURE__ */ jsx("button", {
+													type: "button",
+													className: "dj-btn",
+													onClick: () => put(t.cmd),
+													children: "Show me"
+												}),
+												t.hint && /* @__PURE__ */ jsxs("details", { children: [/* @__PURE__ */ jsx("summary", { children: "Hint" }), /* @__PURE__ */ jsx("p", { children: code(t.hint) })] })
+											] })]
+										}, j))
+									}),
+									/* @__PURE__ */ jsx("p", {
+										className: "dj-all",
+										"aria-live": "polite",
+										children: allTicked ? "✓ All done. Press Next when you are ready." : ""
+									})
+								] }),
 								cur.k === "check" && /* @__PURE__ */ jsx(Quiz, {
 									lesson,
 									picked: p.quiz[lesson.id],
@@ -629,7 +657,7 @@ function DojoLesson({ course, slug }) {
 								cur.k === "recap" && /* @__PURE__ */ jsxs(Fragment$1, { children: [lesson.recap && /* @__PURE__ */ jsx("div", {
 									className: "prose ac-prose",
 									dangerouslySetInnerHTML: { __html: lesson.recap }
-								}), tasks.length > 0 && /* @__PURE__ */ jsx("table", {
+								}), tasks.length > 0 && !lesson.cards && /* @__PURE__ */ jsx("table", {
 									className: "dj-cheat",
 									children: /* @__PURE__ */ jsx("tbody", { children: tasks.map((t, j) => /* @__PURE__ */ jsxs("tr", { children: [/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("button", {
 										type: "button",
@@ -697,6 +725,10 @@ function DojoLesson({ course, slug }) {
 						onCommand,
 						apiRef: api,
 						pane
+					}) : course.playground === "linux" ? /* @__PURE__ */ jsx(LinuxPlayground, {
+						lessonId: lesson.id,
+						onCommand,
+						apiRef: api
 					}) : /* @__PURE__ */ jsx(ExplorerPlayground, {
 						course: course.slug,
 						onCommand,
@@ -745,6 +777,31 @@ function DojoLesson({ course, slug }) {
 			})
 		]
 	});
+}
+function SceneCard({ card }) {
+	const el = useRef(null);
+	useEffect(() => {
+		let scene, live = true;
+		Promise.all([import("./engine-EJyEUFKm.js"), Promise.resolve({          })]).then(([{ Scene }]) => {
+			if (live && el.current) scene = Scene(el.current, card.scene);
+		});
+		return () => {
+			live = false;
+			scene?.stop();
+		};
+	}, [card]);
+	return /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsx("div", {
+		className: "prose ac-prose",
+		dangerouslySetInnerHTML: { __html: card.html }
+	}), /* @__PURE__ */ jsx("div", {
+		className: "lx dj-scene",
+		ref: el,
+		children: /* @__PURE__ */ jsx("p", {
+			className: "dj-boot",
+			role: "status",
+			children: "Loading the animation…"
+		})
+	})] });
 }
 //#endregion
 //#region src/go/GoLesson.jsx

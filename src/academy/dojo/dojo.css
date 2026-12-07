@@ -62,3 +62,16 @@
   .dojo[data-pane="term"] #vizpane, .dojo[data-pane="viz"] #termpane { display: none; }
   .pg-root.dj-play, .dojo .dj-ex .ex-page { grid-template-rows: minmax(0, 1fr); }
 }
+/* The Linux course (src/linux, from linux-dojo): its terminal over its live picture, and its scene player inside a lesson card. */
+.dojo .dj-lx { height: 100%; display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+.dojo .dj-lx .term { min-height: 0; border-radius: 0; border: 0; }
+.dojo .dj-lx .tbar { display: none; } /* one terminal convention across the dojo: no window title bar, */
+.dojo .dj-lx .tout { flex: 0 1 auto; } /* output from the top and the prompt right after it (it reaches the bottom only once the output fills the pane) */
+.dojo .dj-lx .viz { min-height: 0; border-top: 1px solid var(--line); }
+.dj-scene { margin-top: 12px; }
+.dj-card .prose > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; } /* the card's label already heads it */
+.dj-card code.put { cursor: pointer; } .dj-card code.put:hover { background: var(--ac-soft); }
+@media (max-width: 900px) {
+  .dojo[data-pane="term"] .dj-lx .viz, .dojo[data-pane="viz"] .dj-lx .term { display: none; }
+  .dojo .dj-lx { grid-template-rows: minmax(0, 1fr); }
+}

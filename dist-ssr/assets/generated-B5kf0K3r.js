@@ -238,8 +238,206 @@ var generated_default = {
 			]
 		},
 		{
-			"slug": "docker",
+			"slug": "linux",
 			"order": 2,
+			"category": "devops",
+			"engine": "dojo",
+			"simulate": "linux",
+			"playground": "linux",
+			"title": "Linux",
+			"subtitle": "Land on any box, a VM or a pod, and know what to do",
+			"description": "Shells, files, permissions, text tools, processes, services, disk, memory, networking and scripts, practised on one persistent Ubuntu VM and its pods.",
+			"stages": [
+				"Land on any machine",
+				"Files, permissions & editing",
+				"Text is the API",
+				"Processes & services",
+				"Disk, memory & network",
+				"Automate it"
+			],
+			"practice": "where-am-i",
+			"lessons": [
+				{
+					"id": "where-am-i",
+					"slug": "where-am-i",
+					"title": "Where am I? Read any box in 30 seconds",
+					"emoji": "",
+					"stage": 0,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "zsh-home",
+					"slug": "zsh-home",
+					"title": "Your shell is a program: zsh, ~/.zshrc and friends",
+					"emoji": "",
+					"stage": 0,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "hop-into-pods",
+					"slug": "hop-into-pods",
+					"title": "Hopping in: kubectl exec, missing tools and distroless",
+					"emoji": "",
+					"stage": 0,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 10
+				},
+				{
+					"id": "fs-map",
+					"slug": "fs-map",
+					"title": "The filesystem map: where things live",
+					"emoji": "",
+					"stage": 1,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 9
+				},
+				{
+					"id": "permissions",
+					"slug": "permissions",
+					"title": "Permission denied: reading rwx like a pro",
+					"emoji": "",
+					"stage": 1,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 7
+				},
+				{
+					"id": "sudo-root",
+					"slug": "sudo-root",
+					"title": "sudo, root and the redirect trap",
+					"emoji": "",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "vi-editing",
+					"slug": "vi-editing",
+					"title": "Editing files with no IDE: vi, heredocs, sed -i",
+					"emoji": "",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "pipes-redirects",
+					"slug": "pipes-redirects",
+					"title": "Pipes and redirection: where output really goes",
+					"emoji": "",
+					"stage": 2,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "log-triage",
+					"slug": "log-triage",
+					"title": "Log triage: grep, awk, sort, uniq",
+					"emoji": "",
+					"stage": 2,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 6
+				},
+				{
+					"id": "find-xargs",
+					"slug": "find-xargs",
+					"title": "find, xargs and loops: act on many files",
+					"emoji": "",
+					"stage": 2,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "processes",
+					"slug": "processes",
+					"title": "Processes and signals: who is eating the CPU?",
+					"emoji": "",
+					"stage": 3,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "systemd-logs",
+					"slug": "systemd-logs",
+					"title": "Fix a failing service with systemctl and journalctl",
+					"emoji": "",
+					"stage": 3,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 8
+				},
+				{
+					"id": "disk-full",
+					"slug": "disk-full",
+					"title": "The disk is full: df, du and the file that won't go away",
+					"emoji": "",
+					"stage": 4,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 7
+				},
+				{
+					"id": "network-vm",
+					"slug": "network-vm",
+					"title": "Is it the network? A checklist from the VM",
+					"emoji": "",
+					"stage": 4,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 12
+				},
+				{
+					"id": "pod-debugging",
+					"slug": "pod-debugging",
+					"title": "Debugging inside pods: DNS, missing tools, memory limits",
+					"emoji": "",
+					"stage": 4,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 13
+				},
+				{
+					"id": "shell-scripts",
+					"slug": "shell-scripts",
+					"title": "Shell scripts that fail loudly",
+					"emoji": "",
+					"stage": 5,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 6
+				}
+			]
+		},
+		{
+			"slug": "docker",
+			"order": 3,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "docker",
@@ -502,7 +700,7 @@ var generated_default = {
 		},
 		{
 			"slug": "helm-3",
-			"order": 3,
+			"order": 4,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "helm",
@@ -643,7 +841,7 @@ var generated_default = {
 		},
 		{
 			"slug": "helm-2",
-			"order": 4,
+			"order": 5,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "helm2",
@@ -750,7 +948,7 @@ var generated_default = {
 		},
 		{
 			"slug": "terraform",
-			"order": 5,
+			"order": 6,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "terraform",
@@ -924,7 +1122,7 @@ var generated_default = {
 		},
 		{
 			"slug": "cicd",
-			"order": 6,
+			"order": 7,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "gitops",

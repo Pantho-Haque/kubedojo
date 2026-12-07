@@ -1,6 +1,6 @@
 ---
 title: Helm 3
-order: 3
+order: 4
 category: devops
 engine: dojo
 playground: explorer

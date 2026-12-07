@@ -5,6 +5,8 @@
 //            format: html for lessons ported from the tutorial prototype (their bodies are HTML); Markdown otherwise.
 //     dojo   (index.md also: playground: app | explorer) like md, plus tasks[] (text, cmd, check{ran,ok,out}, hint) that tick in the one persistent playground beside the lesson;
 //            no practice: or sim slot. The html is split into html (the idea) and recap (the "box keep" block).
+//            playground: linux has no lesson files: its lessons are linux-dojo's (src/linux/lessons.js, check functions included), turned into
+//            cards (idea, scene, turn, check, recap) in linux-dojo's own order. LinuxPlayground runs the checks.
 //     go     NN-slug.md: a gothik lesson (steps, quiz, pitfalls, …) in front matter, its hook as the body; index.md names the track.
 //            Shown by the Go workbench (src/go), which reads them back as generated/go-curriculum.json.
 //     studio index.md lists files: the course's JS modules, run in order, defining COURSE (lessons are card decks with live
@@ -19,7 +21,7 @@ import { labCanRun } from '../../src/academy/engine/canrun.js';
 import { CMDS as EXPLORER_CMDS } from '../../src/academy/engine/explorerCmds.js';
 
 // Each DevOps course's simulator subject: Kubernetes opens its lab at /simulate; the dojo courses use it to pick their Explorer subject.
-export const SIMULATE = { kubernetes: 'k8s', docker: 'docker', 'helm-3': 'helm', 'helm-2': 'helm2', terraform: 'terraform', cicd: 'gitops' };
+export const SIMULATE = { kubernetes: 'k8s', docker: 'docker', 'helm-3': 'helm', 'helm-2': 'helm2', terraform: 'terraform', cicd: 'gitops', linux: 'linux' };
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -65,6 +67,34 @@ function taskProblems(t) {
   return bad;
 }
 
+// The Linux course: linux-dojo's lessons as cards in their own order. Text is linux-dojo's markdown-lite: `code` (click → terminal), **bold**, - bullets, > note, ! tip.
+const lxInline = t => esc(t).replace(/`([^`]+)`/g, (_, c) => `<code class="put" data-cmd="${c.replace(/"/g, '&quot;')}">${c}</code>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const lxMd = t => String(t || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => {
+  const lines = p.split('\n');
+  if (lines.every(l => /^\s*- /.test(l))) return '<ul>' + lines.map(l => `<li>${lxInline(l.replace(/^\s*- /, ''))}</li>`).join('') + '</ul>';
+  if (p.startsWith('> ') || p.startsWith('! ')) return `<div class="box ${p[0] === '>' ? 'note' : 'tip'}">${lxInline(p.slice(2))}</div>`;
+  return `<p>${lxInline(p).replace(/\n/g, '<br>')}</p>`;
+}).join('');
+function linux(problems) {
+  const file = new URL('../../src/linux/lessons.js', import.meta.url);
+  let L; try { L = vm.runInNewContext(readFileSync(file, 'utf8').replace(/^export .*$/m, '') + '\n;({ MODULES, LESSONS })', {}); } catch (e) { problems.push(`linux: src/linux/lessons.js does not run: ${e.message}`); return null; }
+  const lessons = L.LESSONS.map(l => {
+    const tasks = [], quiz = [], at = `linux/${l.id}`; let recap = '';
+    const h2 = h => h ? `<h2>${lxInline(h)}</h2>` : '';
+    const cards = l.steps.map(s => {
+      if (s.t === 'read') return { k: 'idea', html: h2(s.h) + lxMd(s.body) + (s.analogy ? `<div class="box note"><b>Think of it like this.</b> ${lxInline(s.analogy)}</div>` : '') + (s.code ? cmdBlock(s.code.split('\n').map(x => x.replace(/^\$ /, '')).join('\n')) : '') };
+      if (s.t === 'viz') return { k: 'scene', html: h2(s.h) + lxMd(s.body), scene: { h: s.h, size: s.size, nodes: s.nodes, edges: s.edges, frames: s.frames, predict: s.predict } };
+      if (s.t === 'try') { const from = tasks.length; for (const t of s.tasks) { if (!t.text || !t.cmd || typeof t.check !== 'function') problems.push(`${at}: every task needs text, cmd and a check function`); tasks.push({ text: t.text, cmd: t.cmd, ...(t.hint && { hint: t.hint }) }); } return { k: 'turn', html: h2(s.h) + lxMd(s.body), from, to: tasks.length }; }
+      if (s.t === 'quiz') { quiz.push({ q: lxInline(s.q), options: s.options.map(lxInline), answer: s.answer, why: lxInline(s.why), ...(s.whyNot && { whyNot: Object.fromEntries(Object.entries(s.whyNot).map(([k, v]) => [k, lxInline(v)])) }) }); return { k: 'check', qi: quiz.length - 1 }; }
+      if (s.t === 'recap') { recap = `<ul>${(s.points || []).map(p => `<li>${lxInline(p)}</li>`).join('')}</ul>` + (s.cheat?.length ? `<table class="dj-cheat"><tbody>${s.cheat.map(([c, d]) => `<tr><td><code class="put" data-cmd="${esc(c).replace(/"/g, '&quot;')}">${esc(c)}</code></td><td>${lxInline(d)}</td></tr>`).join('')}</tbody></table>` : ''); return { k: 'recap' }; }
+      problems.push(`${at}: unknown step type "${s.t}"`); return null;
+    }).filter(Boolean);
+    const stage = L.MODULES.findIndex(m => m.n === l.mod); if (stage < 0) problems.push(`${at}: module "${l.mod}" is not declared`);
+    return { id: l.id, slug: l.id, title: l.title, emoji: '', stage, description: clip('By the end you can ' + l.goal), html: cards.find(c => c.k === 'idea')?.html || '', quiz, practice: null, tries: [], tasks, recap, cards, mins: l.mins };
+  });
+  return { stages: L.MODULES.map(m => m.title), lessons };
+}
+
 // A studio course: run its modules (data and pure functions, no DOM) to read COURSE.
 function studio(dir, slug, meta, problems) {
   const files = meta.files || []; if (!files.length) { problems.push(`${slug}/index.md: a studio course lists its files`); return null; }
@@ -92,12 +122,17 @@ export function buildAcademy(dir, hints = {}) {
     if (!['md', 'dojo', 'go', 'studio'].includes(engine)) { problems.push(`${where('index.md')}: unknown engine "${engine}"`); continue; }
     if ((engine === 'md' || engine === 'dojo') && !SIMULATE[slug]) { problems.push(`${slug}: unknown course folder (add it to SIMULATE)`); continue; }
     if (!catAt.has(meta.category)) problems.push(`${where('index.md')}: category "${meta.category}" is not in categories.json`);
-    if (engine === 'dojo' && !['app', 'explorer'].includes(meta.playground)) problems.push(`${where('index.md')}: a dojo course needs playground: app or explorer`);
+    if (engine === 'dojo' && !['app', 'explorer', 'linux'].includes(meta.playground)) problems.push(`${where('index.md')}: a dojo course needs playground: app, explorer or linux`);
     const base = { slug, order: meta.order, category: meta.category, engine, simulate: SIMULATE[slug] || null, ...(engine === 'dojo' && { playground: meta.playground }) };
     if (engine === 'studio') {
       const s = studio(dir, slug, meta, problems); if (!s) continue;
       for (const l of s.lessons) { if (ids.has(l.id)) problems.push(`${slug}: lesson id "${l.id}" is already used by ${ids.get(l.id).course}`); ids.set(l.id, { course: slug, slug: l.slug }); l._go = []; l._at = slug; }
       modules[slug] = s.module; courses.push({ ...base, ...s.course, lessons: s.lessons }); continue;
+    }
+    if (engine === 'dojo' && meta.playground === 'linux') {
+      const s = linux(problems); if (!s) continue;
+      for (const l of s.lessons) { if (ids.has(l.id)) problems.push(`linux: lesson id "${l.id}" is already used by ${ids.get(l.id).course}`); ids.set(l.id, { course: slug, slug: l.slug }); l._go = []; l._at = slug; }
+      courses.push({ ...base, title: meta.title, subtitle: meta.subtitle, description: meta.description, stages: s.stages, practice: s.lessons[0]?.slug || null, lessons: s.lessons }); continue;
     }
     for (const k of ['title', 'order', 'subtitle', 'description', 'stages', engine === 'go' ? 'track' : 'practice']) if (meta[k] == null) problems.push(`${where('index.md')}: missing ${k}`);
     const lessons = [];

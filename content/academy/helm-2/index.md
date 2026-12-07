@@ -1,6 +1,6 @@
 ---
 title: Helm 2
-order: 4
+order: 5
 category: devops
 engine: dojo
 playground: app

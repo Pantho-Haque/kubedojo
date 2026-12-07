@@ -223,9 +223,9 @@ var Academy_exports = /* @__PURE__ */ __exportAll({
 	preloadAll: () => preloadAll,
 	preloadRoute: () => preloadRoute
 });
-var [Lesson, loadLesson] = lazySync(() => import("./Lesson-CJaBrHxq.js"));
+var [Lesson, loadLesson] = lazySync(() => import("./Lesson-YLcmvRM7.js"));
 var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-DUxzRibR.js"));
-var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-C1VxsYOv.js"));
+var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-Ca0aK8ON.js"));
 function preloadRoute(path) {
 	const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
 	return m[1] === "progress" ? Promise.resolve() : m[2] === "simulate" ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();

@@ -1,6 +1,6 @@
 ---
 title: Terraform
-order: 5
+order: 6
 category: devops
 engine: dojo
 playground: explorer

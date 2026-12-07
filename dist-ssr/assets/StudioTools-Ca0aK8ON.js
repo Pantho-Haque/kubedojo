@@ -1,5 +1,5 @@
 import { A as courseBySlug, L as require_dist, f as NotFound, m as SITE, p as usePageMeta, x as markDone } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-BaJoiIrK.js";
+import { n as TOOLS, r as useStudio } from "./Academy-DOpTMOGI.js";
 import { useEffect, useRef } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 //#region src/academy/studio/StudioTools.jsx

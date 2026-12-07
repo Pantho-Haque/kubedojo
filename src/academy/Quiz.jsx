@@ -15,7 +15,7 @@ export default function Quiz({ lesson, picked, only }) {
             <button key={oi} type="button" className={got === oi ? (oi === q.answer ? 'right' : 'wrong') : ''} aria-pressed={got === oi} onClick={() => { event('quiz_answer', { lesson: lesson.id, q: qi + 1, correct: oi === q.answer }); answer(lesson.id, qi, oi); }} dangerouslySetInnerHTML={{ __html: o }} />
           ))}
         </div>
-        <p className="ac-why" aria-live="polite">{got == null ? '' : right ? <><b>Right.</b> <span dangerouslySetInnerHTML={{ __html: q.why }} /></> : 'Not quite. Try another answer.'}</p>
+        <p className="ac-why" aria-live="polite">{got == null ? '' : right ? <><b>Right.</b> <span dangerouslySetInnerHTML={{ __html: q.why }} /></> : q.whyNot?.[got] ? <><b>Not quite.</b> <span dangerouslySetInnerHTML={{ __html: q.whyNot[got] }} /></> : 'Not quite. Try another answer.'}</p>
       </div>
     );
   });
