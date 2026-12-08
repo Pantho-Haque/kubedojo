@@ -13,6 +13,7 @@ import { getProgress, markDone, setLast, setStep, setTask, useProgress } from '.
 import CourseNav from '../CourseNav.jsx';
 import Quiz from '../Quiz.jsx';
 import { tickNext } from './checks.js';
+import { fitZoom } from '../fit.js';
 import './dojo.css';
 
 const AppPlayground = lazy(() => import('./AppPlayground.jsx'));
@@ -27,7 +28,7 @@ export default function DojoLesson({ course, slug }) {
   const i = course.lessons.findIndex(l => l.slug === slug);
   const p = useProgress(); const navigate = useNavigate(); const { hash } = useLocation();
   const [mounted, setMounted] = useState(false); const [pane, setPane] = useState('lesson'); const [left, setLeft] = useState(44); const [sure, setSure] = useState(false);
-  const api = useRef(null); const nav = useRef(null); const root = useRef(null); const body = useRef(null); const scroll = useRef(null);
+  const api = useRef(null); const nav = useRef(null); const root = useRef(null); const body = useRef(null); const scroll = useRef(null); const right = useRef(null);
   usePageMeta(academyMeta(`/academy/${course.slug}/${slug}`));
 
   const tasks = lesson?.tasks || [], quiz = lesson?.quiz || [];
@@ -67,6 +68,12 @@ export default function DojoLesson({ course, slug }) {
     if (e.ticks) { e.ticks.forEach(j => { if (!getProgress().tasks[lesson.id + ':t' + j]) setTask(lesson.id, 't' + j, true); }); return; } // the Linux playground runs its own checks
     const j = tickNext(lesson.tasks, k => !!getProgress().tasks[lesson.id + ':t' + k], e); if (j >= 0) setTask(lesson.id, 't' + j, true);
   }, [lesson]);
+  useEffect(() => { // the playground's pictures shrink to fit their half of the pane; the terminals keep their scrollback
+    if (!mounted) return; const fits = new Map();
+    const scan = () => right.current?.querySelectorAll('.ex-diagram, .ex-inspector, #vizbody, .vbody').forEach(el => { if (!fits.has(el)) fits.set(el, fitZoom(el)); });
+    const mo = new MutationObserver(scan); mo.observe(right.current, { childList: true, subtree: true }); scan(); // the playground loads lazily
+    return () => { mo.disconnect(); fits.forEach(f => f.destroy()); };
+  }, [mounted]);
   const put = text => { api.current?.setValue(text); setPane('term'); setTimeout(() => api.current?.focus(), 0); }; // on the prompt, not run
   const go = n => { const k = Math.max(0, Math.min(steps.length - 1, n)); setStep(lesson.id, k); navigate({ hash: '#s' + (k + 1) }, { replace: true }); };
   const setSplit = v => { const n = Math.max(MIN, Math.min(MAX, Math.round(v))); setLeft(n); try { localStorage.setItem(SPLIT, String(n)); } catch { /* unsaved */ } };
@@ -154,7 +161,7 @@ export default function DojoLesson({ course, slug }) {
 
       <div className="dj-gutter" role="separator" aria-orientation="vertical" aria-label="Resize the lesson" aria-valuemin={MIN} aria-valuemax={MAX} aria-valuenow={left} tabIndex={0} title="Drag to resize" onPointerDown={drag} onKeyDown={splitKey} />
 
-      <section className="dj-right" aria-label="Playground">
+      <section className="dj-right" aria-label="Playground" ref={right}>
         {mounted ? (
           <Suspense fallback={<div className="dj-boot" role="status">Loading the playground…</div>}>
             {course.playground === 'app' ? <AppPlayground course={course.slug} onCommand={onCommand} apiRef={api} pane={pane} />

@@ -359,7 +359,7 @@ export function Explorer(el,subject,host){
     q('.ex-diagram').innerHTML=diagram(ctx,s);
     if(!ctx.nodes[ctx.selected]){ctx.selected=Object.keys(ctx.nodes)[0];q('.ex-diagram').innerHTML=diagram(ctx,s)}
     const n=ctx.nodes[ctx.selected],acts=LIST.filter(c=>c[0].split(' ').includes(ctx.selected));
-    q('.ex-inspector').innerHTML=`<div class="ex-label">About this box</div><h3><span aria-hidden="true">${n.icon}</span> ${n.title}</h3><strong>${esc(String(n.state))}</strong><p>${n.detail}</p>${acts.length?`<div class="ex-label">Try it on this box</div><div class="lab-acts">${acts.map(c=>`<button type="button" data-cmd="${attr(c[1])}"><code>${esc(c[1])}</code></button>`).join('')}</div>`:''}`;
+    q('.ex-inspector').innerHTML=`<div class="ex-label">About this box</div><h3><span aria-hidden="true">${n.icon}</span> ${n.title}</h3><strong>${esc(String(n.state))}</strong><p>${n.detail}</p>${acts.length?`<div class="ex-label">Try it on this box</div><div class="lab-acts">${acts.map(c=>`<button type="button" data-cmd="${attr(c[1])}" title="${attr(c[1])}"><code>${esc(c[1])}</code></button>`).join('')}</div>`:''}`;
     // Keep the box that is changing in view when the picture is taller than its space.
     {const hits=Object.keys(ctx.fx.hits),target=ctx.fx.work||hits[hits.length-1];if(target)q(`[data-inspect="${target}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'})}
     if(focusId&&!ctx.page.contains(document.activeElement))q(`[data-inspect="${focusId}"]`)?.focus();

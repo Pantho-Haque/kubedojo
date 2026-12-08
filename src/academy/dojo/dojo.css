@@ -9,7 +9,7 @@
 .dj-crumb a { color: var(--ink-3); text-decoration: none; } .dj-crumb a:hover { color: var(--ac); } .dj-crumb b { color: var(--ink); }
 .dj-prog { display: flex; align-items: center; gap: 8px; width: 150px; } .dj-prog .cnav-bar { flex: 1; }
 .dj-left { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.dj-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; }
+.dj-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; } /* the lesson text may scroll; the pictures on the right never do */
 .dj-scroll h1 { font: 650 1.5rem/1.25 var(--display); margin: 4px 0 14px; }
 .dj-dots { display: flex; gap: 8px; margin-bottom: 16px; }
 .dj-dots button { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 1.5px solid var(--rule-strong); background: transparent; cursor: pointer; }
@@ -18,13 +18,13 @@
 .dj-card { border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; background: var(--paper); }
 .dj-card > .ac-label { margin-bottom: 10px; color: var(--ink-3); }
 .dj-card .prose { max-width: none; margin-top: 0; font-size: 1rem; line-height: 1.6; }
-.dj-card .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* no sideways scroll: long lines would slide under the Copy button */
+.dojo .dj-card pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; } /* no sideways scroll: long lines would slide under the Copy button */
 .dj-card .dj-l { cursor: pointer; border-radius: 3px; } .dj-card .dj-l:hover, .dj-card .dj-l:focus-visible { background: var(--ac-soft); outline: none; }
-.dj-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.dj-tasks { list-style: none; margin: 0; padding: 0; } .dj-tasks li + li { margin-top: 12px; }
 .dj-tasks li { display: flex; gap: 10px; align-items: flex-start; }
 .dj-tasks li.on > div > p { color: var(--ink-3); }
-.dj-tasks p { margin: 0 0 8px; } .dj-box { font-size: 1.15rem; line-height: 1.3; color: var(--good); }
-.dj-tasks details { margin-top: 8px; color: var(--ink-2); font-size: .92rem; } .dj-tasks summary { cursor: pointer; }
+.dj-tasks li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .dj-tasks p { margin: 0; flex-basis: 100%; } /* the task, then Show me and Hint on one line */ .dj-box { font-size: 1.15rem; line-height: 1.3; color: var(--good); }
+.dj-tasks details { color: var(--ink-2); font-size: .92rem; } .dj-tasks summary { cursor: pointer; }
 .dj-all { margin: 14px 0 0; min-height: 1.4em; font-weight: 600; color: var(--good); }
 .dj-cheat { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: .92rem; } .dj-cheat td { padding: 6px 8px 6px 0; border-top: 1px solid var(--rule); vertical-align: top; }
 .dj-cmd code { white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; }
@@ -34,12 +34,12 @@
 .dj-gutter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--rule-strong); transition: background .12s, width .12s, left .12s; }
 .dj-gutter:hover::after, .dj-gutter:focus-visible::after, .dj-gutter:active::after { background: var(--ac); left: 2px; width: 3px; } .dj-gutter:focus-visible { outline: none; }
 .dj-right { min-width: 0; min-height: 0; background: #0b0d10; }
-.pg-root.dj-play { position: static; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.pg-root.dj-play { position: static; height: 100%; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); } /* the picture gets more room than the terminal: it fits without scrolling, the terminal keeps its scrollback */
 .dj-play #vizpane { border-top: 1px solid var(--bd); }
 .dojo .dj-ex { height: 100%; }
 .dojo .dj-ex .ex-dojo { display: block; height: 100%; min-height: 0; overflow: hidden; }
 .dojo .dj-ex .ex-pages, .dojo .dj-ex .ex-page { height: 100%; min-height: 0; }
-.dojo .dj-ex .ex-page { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 0; }
+.dojo .dj-ex .ex-page { display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 0; }
 .dojo .dj-ex .lab-term { display: flex; flex-direction: column; min-height: 0; border-radius: 0; border: 0; }
 .dojo .dj-ex .lab-scroll { flex: 1; height: auto; min-height: 0; }
 .dojo .dj-ex .ex-stage { margin: 0; display: flex; flex-direction: column; min-height: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line); }
@@ -63,7 +63,7 @@
   .pg-root.dj-play, .dojo .dj-ex .ex-page { grid-template-rows: minmax(0, 1fr); }
 }
 /* The Linux course (src/linux, from linux-dojo): its terminal over its live picture, and its scene player inside a lesson card. */
-.dojo .dj-lx { height: 100%; display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+.dojo .dj-lx { height: 100%; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
 .dojo .dj-lx .term { min-height: 0; border-radius: 0; border: 0; }
 .dojo .dj-lx .tbar { display: none; } /* one terminal convention across the dojo: no window title bar, */
 .dojo .dj-lx .tout { flex: 0 1 auto; } /* output from the top and the prompt right after it (it reaches the bottom only once the output fills the pane) */
@@ -91,3 +91,16 @@
   .dojo[data-pane="term"] .dj-lx .viz, .dojo[data-pane="viz"] .dj-lx .term { display: none; }
   .dojo .dj-lx { grid-template-rows: minmax(0, 1fr); }
 }
+
+/* the Docker / Helm 2 picture: the pane is wide and short, so its sections sit side by side, and no room is kept under them for a tour */
+.dojo .dj-play #vizbody { padding: 12px 16px; }
+.dojo .dj-play .cv { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px 20px; }
+/* the inspector is narrow: one line per command (the whole command is in its tooltip and goes on the prompt), so the box fits without scrolling */
+.dojo .dj-ex .ex-inspector .lab-acts button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.dj-tasks details[open] { flex-basis: 100%; }
+/* a short window: the terminal gets a third of the right side, the picture two thirds (it fits without scrolling; the terminal keeps its scrollback) */
+@media (min-width: 901px) and (max-height: 820px) {
+  .pg-root.dj-play, .dojo .dj-ex .ex-page, .dojo .dj-lx { grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
+}
+.dojo .dj-ex .ex-inspector .lab-acts button:nth-child(n+4) { display: none; } /* three commands are plenty for a box; the rest are in the lesson */
+.dojo .dj-play .empty { padding: 10px 4px; } .dojo .dj-play .empty-actions { margin: 8px 0 2px; } /* empty states without the big padding: the picture fits */

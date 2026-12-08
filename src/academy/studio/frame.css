@@ -5,3 +5,10 @@
 /* a lesson with a playground (the studio sets data-split): the whole width, as the dojo lessons get; the studio's own Contents replaces the course nav */
 .ac-studio.post-layout:has(.ac-studio-host[data-split]) { max-width: 1680px; grid-template-columns: minmax(0, 1fr); }
 .ac-studio.post-layout:has(.ac-studio-host[data-split]) .post-side { display: none; }
+/* ... and the whole lesson in one screen, as a dojo lesson: no page title or pager (the lesson shows its own), the studio gets the height left */
+@media (min-width: 960px) {
+  .ac-studio.post-layout:has(.ac-studio-host[data-split]) { padding-top: 12px; }
+  .ac-studio:has(.ac-studio-host[data-split]) :is(.crumbs, .post-head, .pager) { display: none; }
+  .ac-studio-host[data-split] { height: calc(100dvh - var(--ac-head, 63px) - 24px); margin-top: 0; }
+  body:has(.ac-studio-host[data-split]) .site-footer { display: none; }
+}

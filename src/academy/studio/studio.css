@@ -618,7 +618,7 @@ body.no-foot .foot{display:none}
 @media print{.top,.bar,.outline,.ctrls,.noprint,.toast,.foot{display:none!important}.cert{box-shadow:none;max-width:none}body{background:#fff;color:#000;font-size:12pt}.cs-l,.card,.gi{box-shadow:none;border-color:#bbb}.wrap{padding:0}a{color:#000}}
 
 /* ---------- Academy: embedded in a lesson page, under the Academy's own title, crumbs and course nav ---------- */
-main{container-type:inline-size} /* layouts follow the column the studio gets, not the window */
+main{container-type:inline-size;container-name:studio} /* layouts follow the column the studio gets, not the window */
 #main:focus{outline:none} /* focused only to keep keyboard focus in the view, as main{outline:none} intended */
 .lesson{min-height:0}
 .lmain{padding:0 0 4px;max-width:none;overflow-x:visible}
@@ -633,11 +633,60 @@ main{container-type:inline-size} /* layouts follow the column the studio gets, n
 .panel .cstats{margin:0 0 14px}
 .panel .acts{margin:0 0 16px}.panel details.about{margin:0}
 .panel-f{display:flex;gap:16px;margin:12px 0 0;font-size:14px}
-/* Academy: a lesson with a playground, as in the dojo lessons: the cards on the left, the lesson's playground always open on the right */
-.lesson.split{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:20px;align-items:start}
-.lpane{position:sticky;top:calc(var(--header-h,60px) + 10px);max-height:calc(100dvh - var(--header-h,60px) - 20px);overflow:auto;overscroll-behavior:contain;container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px}
-.pane-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+/* Academy: a lesson with a playground, as in the dojo lessons: the cards on the left, the lesson's playground always open on the right,
+   the whole lesson in one screen (the page sets the host's height): a long card scrolls; the figures and the playground fit and never scroll (terminals keep their scrollback) */
+:host([data-split]) #main{height:100%}
+.lesson.split{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-template-rows:minmax(0,1fr);gap:20px;height:100%;align-items:stretch}
+.split .lmain{display:flex;flex-direction:column;min-height:0;height:100%}
+.split .lhead{flex:none;justify-content:space-between;margin-bottom:6px}.split .lhead .lht{display:block;min-width:0}.split .lhead .lexit{display:inline-flex}
+.split .lht h1{font-size:21px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split .segs{flex:none;margin-bottom:10px}
+.split .card{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:16px 20px;margin:0;overflow-y:auto;overscroll-behavior:contain}
+.split .card>*{flex-shrink:0}
+.split .card h2{font-size:22px;margin:0 0 8px}
+.split .card .goalbox{margin-bottom:12px;padding:10px 14px}
+/* an animated figure never scrolls: that card does not scroll either, and the figure takes the room left */
+.split .card.t-viz{overflow:hidden}
+.split .card.t-viz:has(details[open]){overflow-y:auto} /* "Read every step as text" opened: that text may scroll */
+.split .t-viz .viz{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:4px!important}
+.split .t-viz .viz>*{flex-shrink:0}
+.split .t-viz .viz>.stage{flex:1 1 0;min-height:70px}
+.split .stage,.lpane .stage{display:flex;flex-direction:column}
+.split .stage .sv,.lpane .stage .sv{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.split .stage .vars,.lpane .stage .vars{flex:none;padding:5px 10px}
+.split .t-viz .prose p{margin:0 0 6px}
+.split .bar{position:static;margin-top:10px;flex:none}
+.lpane{min-height:0;height:100%;overflow:hidden;display:flex;flex-direction:column;container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px}
+.pane-in{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane-h{flex:none;display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
 .pane-h .ic{width:16px;height:16px}.pane-h b{text-transform:none;letter-spacing:0;font-size:14.5px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lpane .play{margin-top:0}
+/* the playground: diagram and tools on the left, goals and the terminal (or controls, or the editor) on the right; the diagram takes the height left */
+.lpane .play{flex:1;min-height:0;margin-top:0;grid-template-columns:minmax(0,1fr) minmax(260px,38%);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:14px}
+.lpane .play.solo{grid-template-columns:minmax(0,1fr)}
+.lpane .stage-col{display:flex;flex-direction:column;min-height:0;min-width:0}
+.lpane .stage-col>*{flex-shrink:0}
+.lpane .stage-col>.stage{flex:1 1 0;min-height:120px}
+.lpane .stage-col>.tryrow{flex-wrap:wrap;margin:6px 0 0}
+.lpane .stage-col .hintbox{margin:6px 0 0;padding:7px 12px;font-size:14px}
+.lpane .ptools{margin-top:6px}
+.lpane .side{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.lpane .side>*{flex-shrink:0}
+.lpane .side>h3,.lpane .side>.goals{display:none} /* the goals are the card's "Your turn" list on the left, with their Show me buttons */
+.lpane .side>.termw{flex:1 1 0;min-height:120px;height:auto;margin-top:6px}
+.lpane .side>.codew{flex:1 1 0;min-height:200px;display:flex;flex-direction:column;margin-top:6px}
+.lpane .codew>*{flex-shrink:0}
+.lpane .codew .editor{flex:1 1 100px;min-height:90px;resize:none;margin-top:0}
+.lpane .codew .out{max-height:90px;min-height:36px;margin-top:6px}
 .turn-n{margin:12px 0 8px;color:var(--dim);font-size:15px}
-@container (max-width:900px){.lesson.split{grid-template-columns:minmax(0,1fr)}.lpane{position:static;max-height:none}}
+/* narrow: one column and the page scrolls (the host is not given a height there) */
+@container studio (max-width:900px){.lesson.split{grid-template-columns:minmax(0,1fr);height:auto}.split .lmain{height:auto}.split .card{overflow:visible}.lpane{height:auto;overflow:visible}.lpane .play{grid-template-columns:minmax(0,1fr)}.lpane .side{overflow:visible}.lpane .side>.termw{flex:none;height:260px}}
+.split .card pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden} /* code wraps in the card: no sideways scroll */
+/* the figure's caption, controls and "predict" box, compact as in the original full-window layout */
+.split .cap{min-height:0;padding:6px 2px 2px}
+.split .ctrls{padding-top:4px}
+.split .predict{margin-top:6px;padding:8px 12px}
+.split .predict .pq{margin:4px 0 6px;font-size:16px}
+.split .predict .opt{min-height:42px;padding:6px 12px}
+.split .pres{align-items:center;font-size:15px}
+.split .pres strong+div{display:inline;margin-left:6px}
+.split .pres strong{display:inline}

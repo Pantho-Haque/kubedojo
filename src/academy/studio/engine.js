@@ -6,6 +6,7 @@
 //   - learner code compiles in a same-origin runner page (public/studio-eval.html), because the site's CSP has no 'unsafe-eval'.
 /* eslint-disable no-redeclare, no-useless-escape, no-unused-vars -- kept verbatim from the original runtime */
 import CSS from './studio.css?inline';
+import { fitZoom } from '../fit.js';
 
 let sheet = null; // one parsed stylesheet, shared by every studio shadow root
 const made = {};
@@ -268,7 +269,7 @@ function Stage(W, H, title, opt) {
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     const fixedNow = opt.h && !mqNarrow.matches; // fixed-height boards fall back to normal panning stages on phones
     sv.style.height = fixedNow ? opt.h + 'px' : '';
-    if (!(mqFit.matches && doc.body.classList.contains('has-ol')) && !fixedNow) { svi.style.width = svi.style.height = ''; svi.style.maxWidth = 'calc(50vh * ' + (W / H).toFixed(3) + ')'; return; }
+    if (!(mqFit.matches && (doc.body.classList.contains('has-ol') || !!sv.closest('.split'))) && !fixedNow) { svi.style.width = svi.style.height = ''; svi.style.maxWidth = 'calc(50vh * ' + (W / H).toFixed(3) + ')'; return; }
     const cw = sv.clientWidth, ch = sv.clientHeight; if (!cw || !ch) return;
     const w = Math.min(cw, ch * W / H); svi.style.maxWidth = 'none'; svi.style.width = w + 'px'; svi.style.height = (w * H / W) + 'px';
   }) : null;
@@ -854,13 +855,14 @@ function viewProject(mi) {
 let lastLoc = null, cleanup = null;
 /* ---------- the lesson's playground beside its cards, as in the dojo lessons: it stays mounted (and keeps its state) while you move between the cards ---------- */
 let pane = null; // { key, el, p: the Playground, fired, onAll, onTick }
-function dropPane() { if (pane) { pane.p.destroy(); pane = null; } if (HOST) HOST.removeAttribute('data-split'); }
+function dropPane() { if (pane) { pane.p.destroy(); if (pane.fit) pane.fit.destroy(); pane = null; } if (HOST) HOST.removeAttribute('data-split'); }
 function lessonPane(l, pi) {
   const key = l.id + '#' + pi; if (pane && pane.key === key) return pane;
   dropPane(); const c = l.cards[pi], el = h('div', { class: 'pane-in' });
   const me = { key, el, fired: false, onAll() {}, onTick() {} };
   el.append(h('div', { class: 'pane-h' }, icon('sliders'), h('span', { text: 'Playground' }), h('b', { html: rt(c.h) })));
   me.p = Playground(el, c, l, () => me.onAll(), d => me.onTick(d));
+  const side = el.querySelector('.side'); if ((c.kind || 'controls') === 'controls' && side) me.fit = fitZoom(side); // sliders and readouts shrink to fit the pane
   return (pane = me);
 }
 // the play card's place in the deck: its goals as "Your turn" tasks that tick themselves while you work in the pane
@@ -868,7 +870,8 @@ function turnCard(host, c, l, ci, bar, next, pn) {
   host.append(kick('play', c.kicker || 'Your turn'), h('h2', { id: 'card-h', html: rt(c.h) }));
   if (c.body) host.append(h('div', { class: 'prose', html: paras(c.body) }));
   const was = cardDone(l, ci), N = c.goals.length;
-  const items = c.goals.map(g => h('li', { class: 'goal' }, h('span', { class: 'gck', 'aria-hidden': 'true' }, icon('check')), h('div', { class: 'gb', html: rt(g.text) })));
+  const items = c.goals.map((g, i) => h('li', { class: 'goal' }, h('span', { class: 'gck', 'aria-hidden': 'true' }, icon('check')), h('div', { class: 'gb', html: rt(g.text) }),
+    g.solve ? h('button', { class: 'btn sm ghost', type: 'button', title: 'Watch it done for you in the playground', onclick: () => pn.p.showMe(i) }, icon('eye'), h('span', null, 'Show me')) : null)); // the pane hides its own goal list: this is the one
   host.append(h('p', { class: 'turn-n', text: 'Do these in the playground. Each one ticks itself when it works.' }), h('ol', { class: 'goals', 'aria-label': 'Your turn' }, items));
   const upd = d => {
     items.forEach((li, i) => li.classList.toggle('done', was || d.has(i)));
