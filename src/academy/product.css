@@ -193,17 +193,7 @@
 @media(max-width:900px){.ac-product .ci-cols{grid-template-columns:1fr 1fr}}
 .ac-product .lab-term{background:#0b0d10;overflow:hidden}
 /* Same look as the /app terminal (playground-pro.css): output, then the prompt on the next line, all in one scrolling area. */
-.ac-product .lab-scroll{height:250px;overflow:auto;padding:14px 18px 40px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d5d9de;cursor:text}
-.ac-product .lab-log>div{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.55em}
-.ac-product .lab-log .cmd{color:#fff}
-.ac-product .lab-log .ok{color:var(--ok)}
-.ac-product .lab-log .bad{color:#ff9a90}
-.ac-product .lab-log .warn{color:var(--warn)}
-.ac-product .lab-log .note{color:#8a919b}
-.ac-product .lab-term .ps{color:#86e3b2;user-select:none;white-space:pre}
-.ac-product .lab-prompt{display:flex;align-items:center;margin:0}
-.ac-product .lab-prompt input{flex:1;min-width:0;background:transparent;border:0;color:#fff;font:inherit;padding:0;outline:none;caret-color:var(--acc)}
-.ac-product .lab-prompt.busy .ps{opacity:.35}
+.ac-product .lab-term>.kt{height:250px;--kt-pad:14px 18px 40px;--kt-font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--kt-caret:var(--acc);--kt-ok:var(--ok);--kt-warn:var(--warn)}
 
 .ac-product .lab-acts{display:grid;gap:6px;margin-bottom:8px}
 .ac-product .lab-acts button{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;color:#c9d3e6;background:var(--card2);border:1px solid var(--line);border-radius:7px;padding:6px 9px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
@@ -265,7 +255,7 @@
 .ac-product .ex-node .ex-state{margin-top:3px}
 .ac-product .ex-inspector{min-height:0;overflow:auto;border-left:1px solid var(--line);border-top:0}
 .ac-product .lab-term{display:flex;flex-direction:column;min-height:0}
-.ac-product .lab-scroll{flex:1;height:auto;min-height:0}}
+.ac-product .lab-term>.kt{flex:1;height:auto;min-height:0}}
 .ac-product .ex-page[hidden]{display:none!important}
 .ac-product .ex-boundary>.ex-row+.ex-row{margin-top:10px}
 
@@ -283,9 +273,9 @@
 @media(max-width:900px){
 
 .ac-product .ex-page{display:flex;flex-direction:column;gap:12px}
-.ac-product .lab-scroll{height:220px}}
+.ac-product .lab-term>.kt{height:220px}}
 
-@media(max-width:560px){.ac-product .lab-scroll{height:190px}
+@media(max-width:560px){.ac-product .lab-term>.kt{height:190px}
 .ac-product .fx-packet{display:none}}
 @media(prefers-reduced-motion:reduce){.ac-product .fx-packet{display:none}
-.ac-product .explorer .ex-node.fx-on .ex-state::before,.ac-product .explorer .ex-node.fx-boot .ex-state::before,.ac-product .explorer .ex-node.fx-hit-ok,.ac-product .explorer .ex-node.fx-hit-bad,.ac-product .explorer .ex-node.fx-work,.ac-product .explorer .ex-node.fx-work::after,.ac-product .explorer .ex-node.changed .ex-pod,.ac-product .explorer .ex-node.changed .ex-plan code,.ac-product .lab-prompt.busy span{animation:none;transition:none}}
+.ac-product .explorer .ex-node.fx-on .ex-state::before,.ac-product .explorer .ex-node.fx-boot .ex-state::before,.ac-product .explorer .ex-node.fx-hit-ok,.ac-product .explorer .ex-node.fx-hit-bad,.ac-product .explorer .ex-node.fx-work,.ac-product .explorer .ex-node.fx-work::after,.ac-product .explorer .ex-node.changed .ex-pod,.ac-product .explorer .ex-node.changed .ex-plan code{animation:none;transition:none}}

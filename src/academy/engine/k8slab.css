@@ -74,10 +74,8 @@
   #lab .qa button{font-size:12px;padding:5px 9px}
   #lab p{font-size:12px;color:var(--muted);margin:6px 0;line-height:1.5}
   #lab code{font-size:11px}
-  .term{background:#0b0e14;border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;height:36vh;font:12px/1.45 ui-monospace,Menlo,monospace}
-  #termout{flex:1;overflow:auto;padding:8px;white-space:pre-wrap;color:#d7dce6}
-  #termout .c{color:#9fd0ff}#termout .e{color:var(--red)}#termout .ev{color:var(--muted)}#termout .ok{color:var(--green)}
-  #termin{background:#0b0e14;border:0;border-top:1px solid var(--line);color:#fff;padding:8px;font:inherit;outline:none}
+  .term{background:#0b0e14;border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;height:36vh;overflow:hidden}
+  .term .kt{flex:1;height:auto;--kt-bg:#0b0e14;--kt-fg:#d7dce6;--kt-cmd:#9fd0ff;--kt-err:var(--red);--kt-dim:var(--muted);--kt-ok:var(--green);--kt-font:12px/1.45 ui-monospace,Menlo,monospace;--kt-pad:8px}
   #res{font:11px/1.4 ui-monospace,Menlo,monospace;color:#c7cdd8;white-space:pre;overflow:auto;max-height:36vh;margin:0;background:#0b0e14;border:1px solid var(--line);border-radius:6px;padding:8px}
   #playfoot{display:none}
   .node.play,.pod.play{cursor:pointer}

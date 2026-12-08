@@ -54,9 +54,9 @@ for (const w of [360, 390, 768, 1280]) for (const route of ['/', '/blog', '/blog
   const before = await p.eval('document.documentElement.dataset.theme || "none"'); await p.eval('document.querySelector(".theme-toggle").click()'); await p.sleep(100);
   const after = await p.eval('document.documentElement.dataset.theme'); check('theme toggle flips and is remembered', after && after !== before && (await p.eval('localStorage.getItem("kubedojo:theme")')) === after);
   await p.eval('[...document.querySelectorAll(".demo .link-btn")][0].click()');
-  check('"Type your own commands" loads the real simulator', await p.waitFor('!!document.querySelector(".demo #termpane .tin")', 20000));
-  await p.eval(`(() => { const i = document.querySelector('.demo .tin'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i, 'echo live-ok'); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); })()`);
-  check('the live terminal runs a command', await p.waitFor('document.querySelector(".demo .tout").textContent.includes("live-ok")', 8000));
+  check('"Type your own commands" loads the real simulator', await p.waitFor('!!document.querySelector(".demo #termpane .kt-in")', 20000));
+  await p.eval(`(() => { const i = document.querySelector('.demo .kt-in'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(i, 'echo live-ok'); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); })()`);
+  check('the live terminal runs a command', await p.waitFor('document.querySelector(".demo .kt-out").textContent.includes("live-ok")', 8000));
   await p.close(); }
 
 // ---- blog: search, tags, post page, code buttons, deep link into the playground
@@ -71,7 +71,7 @@ for (const w of [360, 390, 768, 1280]) for (const route of ['/', '/blog', '/blog
   check('code blocks have copy and try buttons', (await p.eval('document.querySelectorAll(".code-copy").length')) > 3 && (await p.eval('document.querySelectorAll(".code-try").length')) > 0);
   check('relative .md links were rewritten', !(await p.eval('document.querySelector(".prose").innerHTML.includes(".md\\"")')));
   const tryHref = await p.eval('document.querySelector(".code-try").getAttribute("href")'); check('"Try in playground" carries the commands', /^\/app\?run=/.test(tryHref), tryHref);
-  await p.eval('document.querySelector(".code-try").click()'); check('"Try in playground" opens the playground and runs them', await p.waitFor('!!document.querySelector(".tout") && document.querySelector(".tout").textContent.includes("docker info")', 40000), (await p.eval('document.body.innerText')).slice(0, 120));
+  await p.eval('document.querySelector(".code-try").click()'); check('"Try in playground" opens the playground and runs them', await p.waitFor('!!document.querySelector(".kt-out") && document.querySelector(".kt-out").textContent.includes("docker info")', 40000), (await p.eval('document.body.innerText')).slice(0, 120));
   await p.close(); }
 
 // ---- post progress: finishing a post marks it read and the home page shows it
@@ -123,9 +123,9 @@ for (const route of ['/', '/blog', '/blog/' + posts[1], '/privacy']) {
   await p.goto(base + '/academy/kubernetes/service', { wait: 1200 });
   await p.eval('document.querySelector(".cmd[data-try] .try").click()');
   const lab = 'document.querySelector(".ac-try-lab")?.shadowRoot';
-  check('set up and try: earlier steps replayed, the command waits on the prompt', await wait(`${lab}?.getElementById("termin")?.value === "kubectl expose deployment pizza --port=80"`, 8000) && /create deployment pizza/.test(await p.eval(`${lab}.getElementById("termout").textContent`)));
-  await p.eval(`${lab}.getElementById("termin").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
-  check('set up and try: the block\'s next line follows', await wait(`${lab}.getElementById("termin").value === "kubectl get svc"`, 4000));
+  check('set up and try: earlier steps replayed, the command waits on the prompt', await wait(`${lab}?.querySelector(".kt-in")?.value === "kubectl expose deployment pizza --port=80"`, 8000) && /create deployment pizza/.test(await p.eval(`${lab}.querySelector(".kt-out").textContent`)));
+  await p.eval(`${lab}.querySelector(".kt-in").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  check('set up and try: the block\'s next line follows', await wait(`${lab}.querySelector(".kt-in").value === "kubectl get svc"`, 4000));
   await p.goto(base + '/academy/docker/simulate', { wait: 1500 });
   check('dojo: an old Simulate link opens the first unfinished lesson', await wait('!!document.querySelector(".dojo") && /^\\/academy\\/docker\\/[\\w-]+$/.test(location.pathname) && location.hash === "#s1"', 8000));
   await p.goto(base + '/academy/docker/life#s2', { wait: 1500 }); await wait('!!document.querySelector(".dj-tasks") && !!document.querySelector("#termpane input")', 20000);
@@ -135,13 +135,13 @@ for (const route of ['/', '/blog', '/blog/' + posts[1], '/privacy']) {
   check('dojo: running it ticks the task', await wait('document.querySelector(".dj-tasks li").classList.contains("on")', 8000));
   check('Academy pages: no errors', !p.errors.length, JSON.stringify(p.errors).slice(0, 300));
   await p.close(); }
-{ const p = await open(); await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")', 20000);
+{ const p = await open(); await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".kt-in")', 20000);
   await p.eval('[...document.querySelectorAll("#guide summary")].find(s => s.textContent.startsWith("4 · Reach your apps")).querySelector(".ghint").click()');
   check('playground: a guide hint opens Academy lessons in a new tab', await p.eval('(() => { const a = [...document.querySelectorAll(".ghintbox a")]; return a.length === 3 && a.every(x => x.target === "_blank" && x.getAttribute("href").startsWith("/academy/")) })()'));
-  await p.eval('(() => { const i = document.querySelector(".tin input, .tin textarea, #termpane input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "kubectl config use-context kind-none 2>/dev/null; kubectl create namespace e2e"); i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
+  await p.eval('(() => { const i = document.querySelector("#termpane .kt-in"); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(i, "kubectl config use-context kind-none 2>/dev/null; kubectl create namespace e2e"); i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
   await p.sleep(2500);
   check('playground: the session is saved in this browser', await p.eval('!!localStorage.getItem("kd.dojo.state.v1") && !!localStorage.getItem("kd.dojo.term.v1.1")'));
-  await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")', 20000);
+  await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".kt-in")', 20000);
   check('playground: a reload restores the terminal history', /namespace e2e|restored from your last visit/.test(await p.eval('document.querySelector("#termpane").textContent')));
   await p.eval('localStorage.removeItem("kd.dojo.state.v1"); Object.keys(localStorage).filter(k => k.startsWith("kd.dojo.term.")).forEach(k => localStorage.removeItem(k))');
   await p.close(); }

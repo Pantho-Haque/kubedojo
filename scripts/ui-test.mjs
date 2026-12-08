@@ -17,14 +17,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const $ = (s, el) => (el || document).querySelector(s), $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const ok = (name, cond, extra) => results.push((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  ' + (extra || '')));
 const setVal = (el, v) => { const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
-const activeInput = () => $$('.tin').find(i => i.closest('.term').style.display !== 'none');
+const activeInput = () => $$('.kt-in').find(i => !i.closest('[hidden]'));
 const key = (el, k, o = {}) => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }); el.dispatchEvent(e); return e; };
 const typeCmd = async (t) => { const i = activeInput(); i.focus(); setVal(i, t); await sleep(30); };
 const run = async (t, wait = 400) => { await typeCmd(t); key(activeInput(), 'Enter'); await sleep(wait); await idle(); };
-const outText = () => $$('.tout').filter(o => o.closest('.term').style.display !== 'none').map(o => o.textContent).join('');
-const ghost = () => { const g = $$('.ghost').find(x => x.closest('.term').style.display !== 'none'); return g ? g.textContent : ''; };
+const outText = () => $$('.kt-out').filter(o => !o.closest('[hidden]')).map(o => o.textContent).join('');
+const ghost = () => { const g = $$('.kt-ghost').find(x => !x.closest('[hidden]')); return g ? g.textContent : ''; };
 const until = async (fn, ms = 20000) => { const t0 = Date.now(); for (let i = 0; i < ms / 100; i++) { if (fn()) return true; await sleep(100); } return false; };
-const idle = () => until(() => !$$('.tline.busy').length, 30000);
+const idle = () => until(() => !$$('.kt-busy').length, 30000);
 const clickEl = el => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
 await sleep(800);
 // ---- terminal basics
@@ -68,15 +68,15 @@ clickEl($('#rmfile')); await sleep(100); ok('Delete removes the file', !$$('#viz
 // persistence
 await sleep(500); ok('files persist to localStorage', (localStorage.getItem('k8s-playground:fs:v1') || '').includes('name: edited'));
 // ---- vi
-clickEl($$('.vtab')[0]); await run('vi viTest.txt', 300); ok('vi overlay opens', !!$('.vi') && $('.vi').style.display !== 'none');
-const vi = $('.vi'); const vk = (k, o) => { key(vi, k, o); }; for (const k of ['i', 'h', 'e', 'l', 'l', 'o', 'Escape', ':', 'w', 'q', 'Enter']) { vk(k); await sleep(5); } await sleep(150);
-ok('vi closes after :wq', !$('.vi')); await run('cat viTest.txt'); ok('vi saved the file', /hello/.test(outText()), outText().slice(-60));
+clickEl($$('.vtab')[0]); await run('vi viTest.txt', 300); ok('vi overlay opens', !!$('.kt-vi'));
+const vi = $('.kt-vi'); const vk = (k, o) => { key(vi, k, o); }; for (const k of ['i', 'h', 'e', 'l', 'l', 'o', 'Escape', ':', 'w', 'q', 'Enter']) { vk(k); await sleep(5); } await sleep(150);
+ok('vi closes after :wq', !$('.kt-vi')); await run('cat viTest.txt'); ok('vi saved the file', /hello/.test(outText()), outText().slice(-60));
 // ---- tabs
 clickEl($('#newtab')); await sleep(150); ok('new terminal tab', $$('#tabs .tab').length === 2); await run('echo in-tab-2'); ok('second tab runs commands', /in-tab-2/.test(outText()));
 clickEl($$('#tabs .tab')[0]); await sleep(100); ok('switching back shows tab 1 output', !/in-tab-2/.test(outText()) );
 clickEl($$('#tabs .tab .x')[0]); await sleep(150); ok('closing the tab', $$('#tabs .tab').length === 1);
 // ---- exec shell prompt
-await run('kubectl exec -it deploy/web -n web -- sh', 900); ok('exec opens a pod shell prompt', /root@/.test($('.term .tline .prompt').textContent) || $$('.tline .prompt').some(p => /root@/.test(p.textContent)), $$('.tline .prompt').map(p => p.textContent).join('|')); await run('ps', 300); ok('ps inside the pod', /PID/.test(outText())); await run('exit', 300); ok('exit returns to the playground prompt', $$('.tline .prompt').some(p => /user@playground/.test(p.textContent)));
+await run('kubectl exec -it deploy/web -n web -- sh', 900); ok('exec opens a pod shell prompt', /root@/.test($('.kt-line .kt-ps').textContent) || $$('.kt-line .kt-ps').some(p => /root@/.test(p.textContent)), $$('.kt-line .kt-ps').map(p => p.textContent).join('|')); await run('ps', 300); ok('ps inside the pod', /PID/.test(outText())); await run('exit', 300); ok('exit returns to the playground prompt', $$('.kt-line .kt-ps').some(p => /user@playground/.test(p.textContent)));
 // ---- kubectl edit banner
 await typeCmd('kubectl edit deployment web -n web'); key(activeInput(), 'Enter'); await sleep(900); ok('kubectl edit shows the banner', !$('#editbar').hidden && /kubectl edit/.test($('#editbar').textContent), $('#editbar').textContent.slice(0, 50));
 const cancel = $('#ed-cancel'); if (cancel) { clickEl(cancel); await sleep(700); ok('Cancel hides the banner', $('#editbar').hidden); }

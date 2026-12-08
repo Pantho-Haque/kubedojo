@@ -2,6 +2,7 @@
 // Each mount is its own cluster: Simulate has one, and every lesson's "Set up and try" drawer has another.
 import css from './k8slab.css?raw';
 import html from './k8slab.html?raw';
+import termCss from '../../terminal/terminal.css?raw'; // the site's one terminal lives in the shadow root too
 import { labCore } from './k8slab-core.js';
 import '../product.css'; // the bars around the lab (Simulate, the lesson drawer) use its tokens
 
@@ -11,7 +12,7 @@ const COMPACT = '.labroot{grid-template-columns:minmax(0,1fr)!important;height:1
 
 export function mountK8sLab(host, { storageKey, hash = '', compact = false } = {}) {
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${css}${compact ? COMPACT : ''}</style>${html}`;
+  root.innerHTML = `<style>${termCss}${css}${compact ? COMPACT : ''}</style>${html}`;
   const ids = { i: new Set(), t: new Set(), r: new Set() };
   const T = {
     setInterval: (f, ms) => { const id = setInterval(f, ms); ids.i.add(id); return id; },

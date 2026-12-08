@@ -17,6 +17,26 @@ var CMDS = {
 		["release", "helm list -n helm-practice"],
 		["release", "helm uninstall pizza -n helm-practice"]
 	],
+	helm4: [
+		["release", "helm version"],
+		["release chart", "helm install pizza ./pizza-chart"],
+		["release chart", "helm install pizza ./pizza-chart --server-side=false"],
+		["release", "helm list -n helm-practice"],
+		["release", "helm history pizza"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set replicaCount=3 --set image.tag=1.28 --wait"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set replicaCount=2 --set image.tag=1.28"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set replicaCount=2 --set image.tag=1.28 --server-side"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set image.tag=does-not-exist --rollback-on-failure --wait"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set image.tag=does-not-exist --atomic"],
+		["release pods", "helm upgrade pizza ./pizza-chart --set replicaCount=2 --set image.tag=1.28 --force"],
+		["release", "helm rollback pizza 1"],
+		["chart", "helm registry login https://registry.example.com/charts"],
+		["chart", "helm registry login registry.example.com"],
+		["release chart", "helm install pizza oci://registry.example.com/charts/pizza-chart@sha256:0000000000000000000000000000000000000000000000000000000000000000"],
+		["release chart", "helm install pizza oci://registry.example.com/charts/pizza-chart@sha256:4f9a1c27e8b05d3a6c91f2e7b84d0a5c3e19f6b2d78a04c5e9b31f60d2a87c4e"],
+		["pods service", "kubectl get pods -n helm-practice"],
+		["release", "helm uninstall pizza -n helm-practice"]
+	],
 	terraform: [
 		["provider", "terraform init"],
 		["plan code", "terraform plan -out=tfplan"],
@@ -44,22 +64,25 @@ var CMDS = {
 //#endregion
 //#region src/academy/engine/explorer.js
 function Explorer(el, subject, host) {
+	const V4 = subject === "helm4", LIST = CMDS[subject];
+	if (V4) subject = "helm";
 	const helm = subject === "helm", tf = subject === "terraform", ci = subject === "gitops", P = helm ? "h" : tf ? "t" : "c", NAME = host.name;
 	const SAVE_ID = {
 		helm: "release",
 		terraform: "first",
 		gitops: "ship"
 	}[subject];
-	const PS = "user@" + {
+	const PS = "user@" + (V4 ? "helm4" : {
 		helm: "helm",
 		terraform: "terraform",
 		gitops: "cicd"
-	}[subject] + ":~$ ";
+	}[subject]) + ":~$ ";
 	const FIRST = {
 		helm: "helm install pizza ./pizza-chart",
 		terraform: "terraform init",
 		gitops: "git commit -am \"Update menu\" && git push"
 	}[subject];
+	const DIGEST = "sha256:4f9a1c27e8b05d3a6c91f2e7b84d0a5c3e19f6b2d78a04c5e9b31f60d2a87c4e";
 	const attr = (c) => esc(c).replace(/"/g, "&quot;");
 	const states = (ctx) => Object.fromEntries(Object.entries(ctx.nodes).map(([k, n]) => [k, String(n.state)]));
 	function print(ctx, text, tone = "") {
@@ -218,7 +241,7 @@ function Explorer(el, subject, host) {
 	}
 	function common(ctx, cmd, say) {
 		if (cmd === "help") {
-			say("Commands this experiment understands. Click a box in the picture to see the ones for it.\n" + [...new Set(CMDS[subject].map((c) => c[1]))].map((c) => "  " + c).join("\n") + "\n  help · clear · ↑ for history\nedit <file> stands in for opening the file in your editor. simulate … and break … stand in for events you do not control.", "note");
+			say("Commands this experiment understands. Click a box in the picture to see the ones for it.\n" + [...new Set(LIST.map((c) => c[1]))].map((c) => "  " + c).join("\n") + "\n  help · clear · ↑ for history\nedit <file> stands in for opening the file in your editor. simulate … and break … stand in for events you do not control.", "note");
 			return true;
 		}
 		return false;
@@ -252,7 +275,10 @@ function Explorer(el, subject, host) {
 				}
 				return settings;
 			}
-			function wait() {
+			function wait({ watch = false, rof = false } = {}) {
+				const k = (res, st) => {
+					if (watch) print(ctx, `watcher (kstatus): ${res.padEnd(31)}${st}`, "note");
+				};
 				seq(ctx, [
 					[700, () => {
 						change(ctx, () => {
@@ -262,6 +288,8 @@ function Explorer(el, subject, host) {
 							hit(ctx, "service", true, .9);
 						});
 						note(ctx);
+						k("Service/helm-practice/pizza", "Current");
+						k("Deployment/helm-practice/pizza", "InProgress");
 					}],
 					[1200, () => {
 						let bad;
@@ -272,6 +300,7 @@ function Explorer(el, subject, host) {
 							hit(ctx, "pods", !bad, bad ? .7 : .9);
 						});
 						note(ctx);
+						if (bad) k("Deployment/helm-practice/pizza", "InProgress (no Pod ready: ImagePullBackOff)");
 					}],
 					[1400, () => {
 						let r;
@@ -280,11 +309,47 @@ function Explorer(el, subject, host) {
 							r = ctx.sim.snapshot().history.at(-1);
 							hit(ctx, "release", r.status === "deployed");
 						});
-						if (r.status === "failed") print(ctx, `Error: ${r.op === "install" ? "INSTALLATION" : "UPGRADE"} FAILED: context deadline exceeded (resource Deployment/helm-practice/pizza not ready)`, "bad");
+						k("Deployment/helm-practice/pizza", r.status === "failed" ? "InProgress, timed out" : "Current");
+						if (r.status === "failed" && rof) {
+							const h = ctx.sim.snapshot().history, good = r.op !== "install" && h.filter((x) => x !== r && (x.status === "deployed" || x.status === "superseded")).at(-1);
+							print(ctx, `Error: ${r.op === "install" ? "INSTALLATION" : "UPGRADE"} FAILED: release pizza failed, and has been ${good ? "rolled back" : "uninstalled"} due to rollback-on-failure being set: context deadline exceeded`, "bad");
+							ctx.rest = [good ? `helm rollback pizza ${good.rev}` : "helm uninstall pizza -n helm-practice", ...ctx.rest || []];
+						} else if (r.status === "failed") print(ctx, `Error: ${r.op === "install" ? "INSTALLATION" : "UPGRADE"} FAILED: context deadline exceeded (resource Deployment/helm-practice/pizza not ready)`, "bad");
 						else print(ctx, `NAME: pizza\nNAMESPACE: helm-practice\nSTATUS: deployed\nREVISION: ${r.rev}\nNOTES: ${r.replicas} cop${r.replicas === 1 ? "y" : "ies"} of nginx:${r.tag} ready.`, "ok");
 						note(ctx);
 					}]
 				]);
+			}
+			if (V4) {
+				if (/ --atomic\b/.test(cmd)) {
+					say("Flag --atomic has been deprecated, use --rollback-on-failure instead", "warn");
+					cmd = cmd.replace(/ --atomic\b/, " --rollback-on-failure");
+				}
+				if (/ --force(?![-\w])/.test(cmd)) {
+					say("Flag --force has been deprecated, use --force-replace instead", "warn");
+					cmd = cmd.replace(/ --force(?![-\w])/, " --force-replace");
+				}
+				if (/^helm version\b/.test(cmd)) return say("v4.0.0");
+				if (/^helm registry login\b/.test(cmd)) {
+					const reg = cmd.split(" ")[3] || "";
+					if (!reg) return fail("Error: helm registry login needs the registry: helm registry login registry.example.com");
+					if (/[:/]/.test(reg)) return fail(`Error: Helm 4 logs in with the registry's domain name only, not a URL (got ${reg}). Try: helm registry login registry.example.com`);
+					return say("Login Succeeded");
+				}
+				const oci = cmd.match(/^helm install pizza oci:\/\/registry\.example\.com\/charts\/pizza-chart(?:@(sha256:\w+))?/);
+				if (oci) {
+					if (installed) return fail("Error: INSTALLATION FAILED: cannot re-use a name that is still in use");
+					if (oci[1] && oci[1] !== DIGEST) return fail(`Error: INSTALLATION FAILED: chart digest mismatch: you pinned ${oci[1].slice(0, 19)}…, the registry has ${DIGEST.slice(0, 19)}…. Nothing was installed.`);
+					say(oci[1] ? `Pulled: registry.example.com/charts/pizza-chart@${DIGEST.slice(0, 19)}… (digest matches)` : "Pulled: registry.example.com/charts/pizza-chart:0.1.0", "note");
+					cmd = cmd.replace(oci[0], "helm install pizza ./pizza-chart");
+				}
+			}
+			function applyNote(op) {
+				if (!V4) return "";
+				const flag = cmd.match(/--server-side(?:=(true|false))?(?=\s|$)/) || [], chosen = flag[0] ? flag[1] === "false" ? "client-side" : "server-side" : null;
+				const method = chosen || (op === "install" ? "server-side" : ctx.apply || "server-side");
+				ctx.apply = method;
+				return ` Applying it with ${method} apply (${chosen ? "you chose it with --server-side" : op === "install" ? "the Helm 4 default for a new release" : "the method this release already uses"}).`;
 			}
 			if (/^helm (template|install --dry-run)\b/.test(cmd)) {
 				const set = args();
@@ -302,11 +367,15 @@ function Explorer(el, subject, host) {
 				const set = args();
 				if (!set) return false;
 				if (!press(ctx, op, set)) return fail("Helm is still busy with the last operation.");
+				if (V4 && / --force-replace\b/.test(cmd)) say("helm: --force-replace deletes and re-creates changed objects instead of updating them in place.", "note");
 				hit(ctx, "release", true);
 				hit(ctx, "yaml", true);
-				say(`helm: rendered the chart and recorded revision ${ctx.sim.snapshot().history.at(-1).rev} (pending-${op}). Waiting for Kubernetes…`, "note");
+				say(`helm: rendered the chart and recorded revision ${ctx.sim.snapshot().history.at(-1).rev} (pending-${op}).${applyNote(op)} Waiting for Kubernetes…`, "note");
 				note(ctx);
-				wait();
+				wait({
+					watch: V4 && / --wait(=watcher)?(?=\s|$)/.test(cmd),
+					rof: V4 && / --rollback-on-failure\b/.test(cmd)
+				});
 				return;
 			}
 			if (/^helm rollback\b/.test(cmd)) {
@@ -315,9 +384,10 @@ function Explorer(el, subject, host) {
 				const r = s.history.find((x) => x.rev === n);
 				if (!r) return fail(`Error: release has no ${n || "earlier"} version`);
 				if (!ok.includes(r)) return fail(`Revision ${n} ${r.status === "failed" ? "failed" : "is not finished"}. Pick one that worked: helm history pizza`);
+				const next = s.history.length + 1;
 				press(ctx, "rollback", { revision: String(n) });
 				hit(ctx, "release", true);
-				say(`helm: rolling back. Revision ${s.history.length + 1} reuses revision ${n}’s settings. Waiting for Kubernetes…`, "note");
+				say(`helm: rolling back. Revision ${next} reuses revision ${n}’s settings.${applyNote("rollback")} Waiting for Kubernetes…`, "note");
 				note(ctx);
 				wait();
 				return;
@@ -335,6 +405,7 @@ function Explorer(el, subject, host) {
 				if (!installed) return fail("Error: uninstall: Release not loaded: pizza: release: not found");
 				press(ctx, "uninstall");
 				hit(ctx, "release", false);
+				ctx.apply = null;
 				return say("release \"pizza\" uninstalled");
 			}
 			if (/^kubectl get (pods?|po)\b/.test(cmd)) {
@@ -646,7 +717,8 @@ function Explorer(el, subject, host) {
 				staged: ctx.staged,
 				reverted: ctx.reverted,
 				lastMsg: ctx.lastMsg,
-				lastCmd: ctx.lastCmd
+				lastCmd: ctx.lastCmd,
+				apply: ctx.apply
 			}));
 		} catch {}
 	}
@@ -667,7 +739,8 @@ function Explorer(el, subject, host) {
 			staged: d.staged,
 			reverted: d.reverted,
 			lastMsg: d.lastMsg,
-			lastCmd: d.lastCmd || ""
+			lastCmd: d.lastCmd || "",
+			apply: d.apply || null
 		});
 		for (const [text, tone] of d.log || []) print(ctx, text, tone);
 		print(ctx, `— restored your session from ${new Date(d.at).toLocaleString([], {
@@ -809,8 +882,8 @@ function Explorer(el, subject, host) {
 			ctx.selected = Object.keys(ctx.nodes)[0];
 			q(".ex-diagram").innerHTML = diagram(ctx, s);
 		}
-		const n = ctx.nodes[ctx.selected], acts = CMDS[subject].filter((c) => c[0].split(" ").includes(ctx.selected));
-		q(".ex-inspector").innerHTML = `<div class="ex-label">About this box</div><h3><span aria-hidden="true">${n.icon}</span> ${n.title}</h3><strong>${esc(String(n.state))}</strong><p>${n.detail}</p>${acts.length ? `<div class="ex-label">Try it on this box</div><div class="lab-acts">${acts.map((c) => `<button type="button" data-cmd="${attr(c[1])}"><code>${esc(c[1])}</code></button>`).join("")}</div>` : ""}`;
+		const n = ctx.nodes[ctx.selected], acts = LIST.filter((c) => c[0].split(" ").includes(ctx.selected));
+		q(".ex-inspector").innerHTML = `<div class="ex-label">About this box</div><h3><span aria-hidden="true">${n.icon}</span> ${n.title}</h3><strong>${esc(String(n.state))}</strong><p>${n.detail}</p>${acts.length ? `<div class="ex-label">Try it on this box</div><div class="lab-acts">${acts.map((c) => `<button type="button" data-cmd="${attr(c[1])}" title="${attr(c[1])}"><code>${esc(c[1])}</code></button>`).join("")}</div>` : ""}`;
 		{
 			const hits = Object.keys(ctx.fx.hits), target = ctx.fx.work || hits[hits.length - 1];
 			if (target) q(`[data-inspect="${target}"]`)?.scrollIntoView({
@@ -849,7 +922,8 @@ function Explorer(el, subject, host) {
 var SUBJECT = {
 	terraform: ["terraform", "Terraform"],
 	cicd: ["gitops", "CI/CD"],
-	"helm-3": ["helm", "Helm 3"]
+	"helm-3": ["helm", "Helm 3"],
+	"helm-4": ["helm4", "Helm 4"]
 };
 function ExplorerPlayground({ course, onCommand, apiRef }) {
 	const host = useRef(null);

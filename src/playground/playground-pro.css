@@ -8,7 +8,7 @@
 }
 .pg-root .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pg-root :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; border-radius: 4px; }
-.pg-root .tin:focus-visible, .pg-root #fta:focus-visible { outline: none; }
+.pg-root #fta:focus-visible { outline: none; }
 .pg-root ::selection { background: rgba(255, 122, 80, .3); }
 .pg-root kbd { font: 600 10.5px/1 var(--mono); padding: 2px 5px; border: 1px solid var(--bd); border-bottom-width: 2px; border-radius: 4px; color: var(--dim); background: var(--panel2); }
 .pg-root ::-webkit-scrollbar { width: 10px; height: 10px; } .pg-root ::-webkit-scrollbar-thumb { background: #2a303a; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; } .pg-root ::-webkit-scrollbar-thumb:hover { background: #3a424e; background-clip: content-box; border: 2px solid transparent; }
@@ -53,10 +53,7 @@
 .pg-root .tab.on, .pg-root .vtab.on { color: #fff; border-bottom-color: var(--ac); background: transparent; }
 .pg-root .tab .x { margin-left: 2px; opacity: .55; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: 14px; } .pg-root .tab .x:hover { opacity: 1; background: rgba(255, 255, 255, .1); color: #fff; }
 .pg-root #newtab { color: var(--dim); background: transparent; border: 0; width: 34px; cursor: pointer; display: inline-grid; place-items: center; } .pg-root #newtab:hover { color: #fff; }
-.pg-root .term { background: var(--bg); padding: 14px 18px 40px; font: 13px/1.55 var(--mono); color: var(--tx); }
-.pg-root .term .prompt { color: #86e3b2; } .pg-root .tin { caret-color: var(--ac); color: #fff; }
-.pg-root .ln.err { color: #ff9a90; } .pg-root .ln.dim { color: #8a919b; }
-.pg-root .ghost { color: #5d6672; }
+.pg-root .kt { --kt-bg: var(--bg); --kt-fg: var(--tx); --kt-pad: 14px 18px 40px; --kt-font: 13px/1.55 var(--mono); --kt-ps: #86e3b2; --kt-caret: var(--ac); }
 .pg-root #editbar { background: rgba(232, 179, 60, .1); border-bottom: 1px solid rgba(232, 179, 60, .35); }
 .pg-root #vizbody { padding: 14px 18px 56px; }
 .pg-root .empty { padding: 28px 4px; max-width: 520px; } .pg-root .empty h3 { font-size: 15px; margin: 0 0 6px; color: #fff; } .pg-root .empty p { color: var(--dim); margin: 6px 0; }
@@ -116,7 +113,7 @@
   .pg-root #mobilenav .mn-academy { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #7fb6ee; padding: 8px 0 7px; min-height: 52px; font: 600 11px var(--sans); text-decoration: none; border-top: 2px solid transparent; }
   .pg-root #sidebtn { display: none; }
   .pg-root #statusbar { gap: 8px; padding: 0 8px; }
-  .pg-root .term { padding: 10px 12px 28px; font-size: 12.5px; }
+  .pg-root .kt { --kt-pad: 10px 12px 28px; --kt-font: 12.5px/1.55 var(--mono); }
 }
 
 /* details found on phones */

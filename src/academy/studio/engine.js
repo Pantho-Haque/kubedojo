@@ -6,6 +6,8 @@
 //   - learner code compiles in a same-origin runner page (public/studio-eval.html), because the site's CSP has no 'unsafe-eval'.
 /* eslint-disable no-redeclare, no-useless-escape, no-unused-vars -- kept verbatim from the original runtime */
 import CSS from './studio.css?inline';
+import TERM_CSS from '../../terminal/terminal.css?inline'; // Academy: the site's one terminal, styled inside the shadow root too
+import { Terminal } from '../../terminal/terminal.js';
 import { fitZoom } from '../fit.js';
 
 let sheet = null; // one parsed stylesheet, shared by every studio shadow root
@@ -526,7 +528,7 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   }
   const push = () => { hist.push(clone(s)); if (hist.length > 60) hist.shift(); bUndo.disabled = false; };
   const bUndo = h('button', { class: 'btn sm ghost', type: 'button', disabled: true, onclick: () => { if (!hist.length) return; s = hist.pop(); bUndo.disabled = !hist.length; syncCtrls(); refresh(); } }, icon('undo'), 'Undo');
-  const bReset = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { push(); s = init(); syncCtrls(); if (kind === 'code' && ed) ed.value = s.code; if (out) print('— simulation reset —', 'd'); refresh(); } }, icon('reset'), 'Reset');
+  const bReset = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { push(); s = init(); syncCtrls(); if (kind === 'code' && ed) ed.value = s.code; if (term) print('— simulation reset —', 'd'); refresh(); } }, icon('reset'), 'Reset');
   const hintBox = h('div'); const hints = c.hints || [];
   const bHint = hints.length ? h('button', { class: 'btn sm ghost', type: 'button', onclick: showHint }, icon('bulb'), h('span', null, 'Hint')) : null;
   function showHint() { if (hintI >= hints.length) return; hintBox.replaceChildren(h('div', { class: 'hintbox' }, h('b', { text: 'Hint ' + (hintI + 1) + ' of ' + hints.length + ': ' }), h('span', { html: rt(hints[hintI]) }))); hintI++; /* only the latest hint shows, so the diagram keeps its room */ if (hintI >= hints.length) { bHint.disabled = true; bHint.lastChild.textContent = 'No more hints. Try “Show me”.'; } }
@@ -534,38 +536,34 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   const main = h('div', { class: 'stage-col' });
   if (stage) main.append(stage.el);
   main.append(h('div', { class: 'ptools' }, bReset, bUndo, bHint, h('span', { class: 'sp' })));
-  let out = null, inp = null, ed = null, ro = null; const ctrlSync = [];
-  function print(text, cls) { if (!out) return; out.append(h('div', { class: cls || '' , text })); out.scrollTop = out.scrollHeight; }
+  let term = null, ed = null, ro = null; const ctrlSync = [];
+  function print(text, cls) { if (term) term.print(text, cls); }
   /* terminal */
   if (kind === 'terminal') {
-    out = h('div', { class: 'term-o', role: 'log', 'aria-label': 'Terminal output' });
-    inp = h('input', { 'aria-label': 'Type a command', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'type a command, or "help"' });
-    const th = []; let hi = 0;
+    // Academy: the site's one terminal (src/terminal) instead of the runtime's own; this lesson's commands are its shell
     const names = () => c.cmds.map(x => x.help).concat(['help', 'clear']);
-    inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); run(inp.value); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) inp.value = th[--hi]; }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(th.length, hi + 1); inp.value = th[hi] || ''; }
-      else if (e.key === 'Tab' && inp.value.trim()) { const m = names().filter(x => x.startsWith(inp.value)); if (m.length) { e.preventDefault(); const lit = m.map(x => x.split(/\s*[<\[]/)[0]); let pre = lit[0]; for (const x of lit) while (!x.startsWith(pre)) pre = pre.slice(0, -1); if (m.length === 1) inp.value = lit[0] + (/[<\[]/.test(m[0]) ? ' ' : ''); else if (pre.length > inp.value.length) inp.value = pre; else print(m.join('   '), 'd'); } }
+    const lit = x => x.split(/\s*[<\[]/)[0]; // "kubectl scale <name>" -> "kubectl scale"
+    term = new Terminal({
+      shell: { prompt: () => (c.prompt || '$') + ' ', run: cmd => run(cmd.trim()), complete: left => { const m = [...new Set(names().filter(x => x.startsWith(left)).map(lit))]; return { word: left, matches: m }; } },
+      label: 'Type a command', placeholder: 'type a command, or "help"', suggestions: () => (c.try || []).concat(names().map(lit)),
     });
-    function run(raw) {
-      const cmd = raw.trim(); inp.value = ''; print((c.prompt || '$') + ' ' + cmd, 'c'); if (!cmd) return;
-      th.push(cmd); hi = th.length;
+    function run(cmd) {
+      if (!cmd) return;
       if (cmd === 'help') return print('Commands you can try:\n' + c.cmds.map(x => '  ' + x.help + (x.desc ? '   ' + x.desc : '')).join('\n') + '\n  clear   clear the screen', 'd');
-      if (cmd === 'clear') return out.replaceChildren();
+      if (cmd === 'clear') return term.clear();
       for (const x of c.cmds) {
         const m = cmd.match(x.re); if (!m) continue;
         push(); let r; try { r = x.run(m, s, io); } catch (err) { r = { err: 'Simulator error: ' + err.message }; }
-        if (typeof r === 'string') print(r, 'o'); else if (r) { if (r.out) print(r.out, 'o'); if (r.err) print(r.err, 'e'); }
+        if (typeof r === 'string') print(r, 'ok'); else if (r) { if (r.out) print(r.out, 'ok'); if (r.err) print(r.err, 'e'); }
         refresh(); practiced(); return;
       }
       const best = names().map(n => [lev(cmd.split(' ').slice(0, 2).join(' '), n.split(' ').slice(0, 2).join(' ')), n]).sort((a, b) => a[0] - b[0])[0];
       print('That command isn\'t part of this simulation: ' + cmd + (best && best[0] <= 6 ? '\nDid you mean:  ' + best[1] : '') + '\nType "help" to see what you can run.', 'e');
     }
-    var termEl = (h('div', { class: 'termw', onclick: e => { if (!getSelection().toString()) inp.focus(); } }, out, h('div', { class: 'term-i' }, h('span', { text: c.prompt || '$' }), inp)));
-    if (c.try) main.append(h('div', { class: 'tryrow' }, 'Try:', c.try.map(t => h('button', { class: 'tryb', type: 'button', text: t, onclick: () => { inp.value = t; inp.focus(); } }))));
+    var termEl = h('div', { class: 'termw' }); term.mount(termEl);
+    if (c.try) main.append(h('div', { class: 'tryrow' }, 'Try:', c.try.map(t => h('button', { class: 'tryb', type: 'button', text: t, onclick: () => { term.put(t); term.focus(); } }))));
     print(c.welcome || 'Type a command and press Enter. Type "help" to list commands.', 'd');
-    var perform = async act => { inp.focus({ preventScroll: true }); inp.value = ''; for (const ch of act) { inp.value += ch; if (D(28)) await new Promise(r => setTimeout(r, 28)); } run(inp.value); };
+    var perform = act => term.type(act);
   }
   /* controls */
   if (kind === 'controls') {
@@ -1168,7 +1166,7 @@ function viewPanel() {
 function show(host, hash, opts) {
   HOST = host; NAV = opts.nav; DONE = opts.done || (() => {}); HASH = hash;
   SR = host.shadowRoot || host.attachShadow({ mode: 'open' });
-  if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); }
+  if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(CSS + TERM_CSS); }
   SR.adoptedStyleSheets = [sheet];
   SR.replaceChildren(h('main', { id: 'main', tabindex: '-1' }), h('div', { class: 'toast', id: 'toast', role: 'status', 'aria-live': 'polite' }));
   applyTheme();

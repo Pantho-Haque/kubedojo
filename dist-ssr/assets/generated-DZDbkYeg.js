@@ -840,8 +840,138 @@ var generated_default = {
 			]
 		},
 		{
-			"slug": "helm-2",
+			"slug": "helm-4",
 			"order": 5,
+			"category": "devops",
+			"engine": "dojo",
+			"simulate": "helm4",
+			"playground": "explorer",
+			"title": "Helm 4",
+			"subtitle": "What changed after Helm 3, and how to release safely with it",
+			"description": "Server-side apply, the kstatus watcher, --rollback-on-failure, install by digest, Wasm plugins, and moving your Helm 3 scripts over. Plus Helm 2, 3 and 4 side by side.",
+			"stages": [
+				"Meet Helm 4",
+				"Release safely",
+				"Registries, plugins and charts",
+				"Move from Helm 3"
+			],
+			"practice": "install",
+			"lessons": [
+				{
+					"id": "h4-start",
+					"slug": "start",
+					"title": "Start here: Helm 4 in one page",
+					"emoji": "⛵",
+					"stage": 0,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 0
+				},
+				{
+					"id": "h4-compare",
+					"slug": "compare",
+					"title": "Helm 2 vs 3 vs 4: what changed",
+					"emoji": "🔀",
+					"stage": 0,
+					"quiz": 3,
+					"practice": null,
+					"tries": 0,
+					"tasks": 1
+				},
+				{
+					"id": "h4-install",
+					"slug": "install",
+					"title": "Install with server-side apply",
+					"emoji": "📦",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
+				},
+				{
+					"id": "h4-wait",
+					"slug": "wait",
+					"title": "Wait for ready with kstatus",
+					"emoji": "⏱️",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 2
+				},
+				{
+					"id": "h4-rollback",
+					"slug": "rollback",
+					"title": "Undo failures with --rollback-on-failure",
+					"emoji": "↩️",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
+				},
+				{
+					"id": "h4-apply",
+					"slug": "apply",
+					"title": "Old releases keep their apply method",
+					"emoji": "🔒",
+					"stage": 1,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 4
+				},
+				{
+					"id": "h4-oci",
+					"slug": "oci",
+					"title": "Pin a chart by digest",
+					"emoji": "📌",
+					"stage": 2,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 5
+				},
+				{
+					"id": "h4-plugins",
+					"slug": "plugins",
+					"title": "Wasm plugins, post-renderers and chart v3",
+					"emoji": "🧩",
+					"stage": 2,
+					"quiz": 2,
+					"practice": null,
+					"tries": 0,
+					"tasks": 0
+				},
+				{
+					"id": "h4-migrate",
+					"slug": "migrate",
+					"title": "Move your scripts from Helm 3",
+					"emoji": "🚚",
+					"stage": 3,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 3
+				},
+				{
+					"id": "h4-grad",
+					"slug": "grad",
+					"title": "Finish line: your Helm 4 checklist",
+					"emoji": "🎓",
+					"stage": 3,
+					"quiz": 1,
+					"practice": null,
+					"tries": 0,
+					"tasks": 0
+				}
+			]
+		},
+		{
+			"slug": "helm-2",
+			"order": 6,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "helm2",
@@ -948,7 +1078,7 @@ var generated_default = {
 		},
 		{
 			"slug": "terraform",
-			"order": 6,
+			"order": 7,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "terraform",
@@ -1122,7 +1252,7 @@ var generated_default = {
 		},
 		{
 			"slug": "cicd",
-			"order": 7,
+			"order": 8,
 			"category": "devops",
 			"engine": "dojo",
 			"simulate": "gitops",

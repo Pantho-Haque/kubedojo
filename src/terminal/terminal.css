@@ -1,0 +1,42 @@
+/* The one terminal (terminal.js). A host restyles it only through these variables, e.g. .pg-root .kt { --kt-bg: … } */
+.kt {
+  --kt-bg: #0b0d10; --kt-fg: #d5d9de; --kt-cmd: #fff; --kt-dim: #8a919b; --kt-err: #ff9a90; --kt-ok: #7ee2a8; --kt-warn: #f2c66d;
+  --kt-tip: #c4b5fd; --kt-ps: #86e3b2; --kt-ghost: #5d6672; --kt-caret: #e6edf3; --kt-pad: 10px 12px 28px;
+  --kt-font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
+  background: var(--kt-bg); color: var(--kt-fg); font: var(--kt-font); text-align: left;
+}
+.kt-host { position: relative; min-height: 0; height: 100%; }
+.kt-host[hidden] { display: none; }
+.kt-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--kt-pad); cursor: text; overscroll-behavior: contain; }
+.kt-ln { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+.kt-ln.kt-pre { white-space: pre; overflow-wrap: normal; }
+.kt-cmd { color: var(--kt-cmd); }
+.kt-err { color: var(--kt-err); }
+.kt-dim { color: var(--kt-dim); }
+.kt-ok { color: var(--kt-ok); }
+.kt-warn { color: var(--kt-warn); }
+.kt-tip { color: var(--kt-tip); }
+.kt-ps { color: var(--kt-ps); white-space: pre; user-select: none; }
+.kt-line { display: flex; align-items: flex-start; }
+.kt-line > .kt-ps { flex: none; }
+.kt-busy .kt-line > .kt-ps { opacity: .35; }
+.kt-inw { position: relative; flex: 1; min-width: 0; display: flex; }
+.kt-in {
+  flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;
+  color: var(--kt-cmd); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--kt-caret);
+}
+.kt-in::placeholder { color: var(--kt-ghost); }
+.kt .kt-in:focus, .kt .kt-in:focus-visible, .kt .kt-vi:focus-visible { outline: none; box-shadow: none; } /* the site's focus ring would box the prompt */
+.kt-ghost { position: absolute; inset: 0; pointer-events: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--kt-ghost); }
+.kt-ghost i { visibility: hidden; font-style: normal; }
+.kt ::selection { background: rgba(120, 160, 255, .35); }
+
+/* full-pane vi */
+.kt-vi { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--kt-bg); outline: none; }
+.kt-vi pre { flex: 1; min-height: 0; margin: 0; padding: 6px 10px; overflow: hidden; font: inherit; white-space: pre; color: var(--kt-fg); }
+.kt-cur { background: var(--kt-caret); color: var(--kt-bg); }
+.kt-tilde { color: #4a6a9a; }
+.kt-vbar { display: flex; justify-content: space-between; gap: 12px; padding: 2px 10px; background: rgba(255, 255, 255, .06); white-space: pre; flex: none; }
+.kt-vhelp { padding: 2px 10px 4px; color: var(--kt-dim); font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.kt-probe { position: absolute; visibility: hidden; white-space: pre; }

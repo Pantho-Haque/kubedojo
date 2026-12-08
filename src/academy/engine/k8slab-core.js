@@ -2,6 +2,7 @@
 // separate from the playground's (src/engine). `root` is a shadow root holding k8slab.html; `T` tracks timers so the
 // lab can be stopped; opts.hash ('#play' | '#yaml' | '') picks the starting tab.
 /* eslint-disable */
+import { Terminal } from '../../terminal/terminal.js';
 export function labCore(root, opts, T) {
 
 const NS='http://www.w3.org/2000/svg';
@@ -732,9 +733,12 @@ const CHARTS={
  'lab/ingress-nginx':{desc:'Ingress controller: REQUIRED for any Ingress rule to carry traffic',values:{replicas:1},
    objects:(v,nm)=>[{kind:'deploy',name:nm('ingress-nginx'),image:'ingress-nginx:1.11',replicas:+v.replicas,port:80,controller:true},{kind:'svc',name:nm('ingress-nginx'),app:nm('ingress-nginx'),port:80,type:'LoadBalancer'}]},
 };
-let lab=null,mode='tut',tick=null,traffic=null,hist=[],hi=0;
+let lab=null,mode='tut',tick=null,traffic=null;
 let practiceStep=-1,practiceDeleted=null,learningPaused=false;
-const out=(s,cls)=>{const o=$('termout'),d=document.createElement('div');if(cls)d.className=cls;d.textContent=s;o.appendChild(d);while(o.children.length>300)o.firstChild.remove();o.scrollTop=o.scrollHeight;};
+// the site's one terminal (src/terminal); every line goes to runLine below
+const term=new Terminal({shell:{prompt:()=>'$ ',run:line=>runLine(line)},placeholder:'kubectl create deployment web --image=nginx --replicas=2   |   helm install shop lab/shop   |   help'});
+term.mount($('termhost'));
+const out=(s,cls)=>term.print(s,cls);
 const EV=[];
 const ev=s=>{EV.push(s);if(EV.length>60)EV.shift();out('  · '+s,'ev');};
 const rid=()=>Math.random().toString(36).slice(2,5);
@@ -745,7 +749,7 @@ const readyPods=name=>lab.pods.filter(p=>p.app===name&&p.status==='running');
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const freshLab=()=>({deploys:{},services:{},ingresses:{},releases:{},configs:{},pvcs:{},pods:[],dead:[],paused:false});
 const labs={};
-function labReset(){if(mode==='play'){practiceStep=-1;practiceDeleted=null;}lab=labs[mode]=freshLab();if(mode==='play'){$('termout').innerHTML='';out('lab cluster ready · 3 nodes · empty. Type help, or press a button on the left.','ok');}}
+function labReset(){if(mode==='play'){practiceStep=-1;practiceDeleted=null;}lab=labs[mode]=freshLab();if(mode==='play'){term.clear();out('lab cluster ready · 3 nodes · empty. Type help, or press a button on the left.','ok');}}
 const sigOf=d=>JSON.stringify(d.labels||{app:d.name});
 function newPod(d){const p={id:`${d.name}-${hash(d.image)}${rid()}`,app:d.name,image:d.image,labels:d.labels||{app:d.name},sig:sigOf(d),node:null,status:'pending',vol:d.vol,restarts:0,since:0,note:null};lab.pods.push(p);ev(`replicaset/${d.name}-${hash(d.image)}: created pod ${p.id}`);return p;}
 const matches=(labels,sel)=>Object.entries(sel||{}).every(([k,v])=>String((labels||{})[k])===String(v));
@@ -863,7 +867,7 @@ kubectl describe pod NAME   ·   kubectl logs NAME
 helm search repo lab · helm show values CHART · helm install REL CHART [--set k=v,...]
 helm upgrade REL CHART --set k=v · helm rollback REL · helm uninstall REL · helm list
 crash [POD]   (simulate an app crash)   ·   clear   ·   reset`);},
- clear(){$('termout').innerHTML='';},
+ clear(){term.clear();},
  reset(){labReset();},
  crash(a){const p=a[0]?need(lab.pods.find(q=>q.id===a[0]),`pod "${a[0]}" not found`):need(pick(lab.pods.filter(q=>q.status==='running')),'no running pod to crash');p.status='crash';p.since=0;p.note='CrashLoopBackOff';out(`${p.id}: process exited with code 1`,'e');},
  kubectl(a,f){
@@ -923,8 +927,9 @@ crash [POD]   (simulate an app crash)   ·   clear   ·   reset`);},
   else throw Error('helm search|show values|install|upgrade|rollback|uninstall|list|template');
  },
 };
-function run(line){
-  line=line.trim();if(!line)return;out('$ '+line,'c');hist.push(line);hi=hist.length;
+function run(line){return term.run(String(line).trim());} // echoed on the terminal, as if typed
+function runLine(line){
+  line=line.trim();if(!line)return;
   const toks=(line.match(/"[^"]*"|'[^']*'|\S+/g)||[]).map(t=>t.replace(/^["']|["']$/g,''));const f={},a=[];
   for(let i=0;i<toks.length;i++){const t=toks[i];
     if(t.startsWith('--')){let [k,v]=t.slice(2).split(/=(.*)/s);if(v===undefined){if(toks[i+1]&&!toks[i+1].startsWith('-'))v=toks[++i];else v=true;}f[k]=f[k]===undefined?v:[].concat(f[k],v);}
@@ -941,7 +946,7 @@ function setMode(m){
   const live=m!=='tut';root.querySelectorAll('.node').forEach(n=>n.classList.toggle('play',live));
   podEls.forEach(g=>g.remove());podEls.clear();
   setView(m==='yaml'?view:'cluster');
-  if(live){lab=labs[m]||(labs[m]=freshLab());if(m==='play'&&!$('termout').children.length)out('lab cluster ready · 3 nodes · empty. Type help, or press a button on the left.','ok');drawLab();tick=T.setInterval(()=>{if(!learningPaused)reconcile()},700);traffic=T.setInterval(trafficTick,1100);(m==='play'?$('termin'):$('yaml')).focus();}
+  if(live){lab=labs[m]||(labs[m]=freshLab());if(m==='play'&&!term.lines.length)out('lab cluster ready · 3 nodes · empty. Type help, or press a button on the left.','ok');drawLab();tick=T.setInterval(()=>{if(!learningPaused)reconcile()},700);traffic=T.setInterval(trafficTick,1100);if(m==='play')term.focus();else $('yaml').focus();}
   else go(current);
   updatePractice();
 }
@@ -964,10 +969,6 @@ Object.entries(CHARTS).forEach(([n,c])=>{const b=document.createElement('button'
 $('tab-tut').onclick=()=>setMode('tut');$('tab-play').onclick=()=>setMode('play');$('tab-yaml').onclick=()=>setMode('yaml');
 $('resetbtn').onclick=()=>{labReset();drawLab();};
 $('pausebtn').onclick=()=>{lab.paused=!lab.paused;$('pausebtn').textContent=lab.paused?'▶ Traffic':'⏸ Traffic';};
-$('termin').addEventListener('keydown',e=>{const i=e.target;
-  if(e.key==='Enter'){run(i.value);i.value='';}
-  else if(e.key==='ArrowUp'){e.preventDefault();if(hi>0)i.value=hist[--hi];}
-  else if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hist.length,hi+1);i.value=hist[hi]||'';}});
 
 /* ═══════════════════ MANIFESTS: YAML → cluster ═══════════════════ */
 function stripComment(t){let q=null;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c===q)q=null;}else if(c==='"'||c==="'")q=c;else if(c==='#'&&(i===0||/\s/.test(t[i-1])))return t.slice(0,i);}return t;}
@@ -1427,12 +1428,12 @@ updatePractice();
 /* ---- the Academy's handle on this lab: run commands, prefill the prompt, save and restore ---- */
 return {
   run, setMode, labReset, drawLab,
-  setInput(v){const i=$('termin');i.value=v;i.focus();},
+  setInput(v){term.put(v);term.focus();},
   note(text){out(text,'muted');},
-  save(){return {mode,current,play:labs.play||null,yamlLab:labs.yaml||null,hist:hist.slice(-100),term:[...$('termout').children].slice(-300).map(d=>[d.textContent,d.className]),yaml:$('yaml').value};},
+  save(){return {mode,current,play:labs.play||null,yamlLab:labs.yaml||null,hist:term.hist.slice(-100),term:term.lines.slice(-300).map(l=>l.cmd?['$ '+l.text,'c']:[l.text,l.cls||'']),yaml:$('yaml').value};},
   load(d){
-    if(d.play)labs.play=d.play;if(d.yamlLab)labs.yaml=d.yamlLab;hist=d.hist||[];hi=hist.length;
-    $('termout').innerHTML='';for(const [t,c] of d.term||[])out(t,c);
+    if(d.play)labs.play=d.play;if(d.yamlLab)labs.yaml=d.yamlLab;
+    term.load({hist:d.hist||[],lines:(d.term||[]).map(([t,c])=>c==='c'&&t.startsWith('$ ')?{cmd:true,prompt:'$ ',text:t.slice(2)}:{text:t,cls:c})});
     if(typeof d.yaml==='string'){$('yaml').value=d.yaml;syncGutter();}
     if(d.mode==='play'||d.mode==='yaml')setMode(d.mode);else go(d.current||0);
   },

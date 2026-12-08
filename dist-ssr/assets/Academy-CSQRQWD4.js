@@ -14,7 +14,7 @@ function useStudio(slug) {
 		let alive = true;
 		const load = courses[`../generated/studio/${slug}.js`];
 		if (!load) return;
-		Promise.all([load(), import("./engine-e9esjvp3.js")]).then(([c, e]) => {
+		Promise.all([load(), import("./engine-M8lChlMJ.js")]).then(([c, e]) => {
 			if (alive) setApi(e.studio(c.default, slug));
 		});
 		return () => {
@@ -61,33 +61,52 @@ function Side({ c }) {
 		...t.practice,
 		...t.reference
 	] : GUIDES.includes(c.slug) ? t.reference : [];
-	if (!play && !more.length) return null;
+	const helm = /^helm-[234]$/.test(c.slug);
+	if (!play && !more.length && !helm) return null;
 	return /* @__PURE__ */ jsxs("aside", {
 		className: "ac-side",
-		children: [play && /* @__PURE__ */ jsxs("div", {
-			className: "ac-side-card",
-			children: [
-				/* @__PURE__ */ jsx("p", {
+		children: [
+			play && /* @__PURE__ */ jsxs("div", {
+				className: "ac-side-card",
+				children: [
+					/* @__PURE__ */ jsx("p", {
+						className: "ac-label",
+						children: "Playground · optional"
+					}),
+					/* @__PURE__ */ jsx("p", { children: c.engine === "go" ? "Write your own Go and watch the stack, heap and goroutines move." : `Experiment with ${c.title} in a simulator you can safely break.` }),
+					/* @__PURE__ */ jsx(import_dist.Link, {
+						className: "btn btn-sm",
+						to: play,
+						children: "Open the playground"
+					})
+				]
+			}),
+			helm && /* @__PURE__ */ jsxs("div", {
+				className: "ac-side-card",
+				children: [
+					/* @__PURE__ */ jsx("p", {
+						className: "ac-label",
+						children: "Which Helm?"
+					}),
+					/* @__PURE__ */ jsx("p", { children: "Helm 2, 3 and 4 side by side: Tiller, apply method, waiting, renamed flags, plugins and support dates." }),
+					/* @__PURE__ */ jsx(import_dist.Link, {
+						className: "btn btn-sm",
+						to: "/academy/helm-4/compare",
+						children: "Compare Helm 2 · 3 · 4"
+					})
+				]
+			}),
+			more.length > 0 && /* @__PURE__ */ jsxs("div", {
+				className: "ac-side-card",
+				children: [/* @__PURE__ */ jsx("p", {
 					className: "ac-label",
-					children: "Playground · optional"
-				}),
-				/* @__PURE__ */ jsx("p", { children: c.engine === "go" ? "Write your own Go and watch the stack, heap and goroutines move." : `Experiment with ${c.title} in a simulator you can safely break.` }),
-				/* @__PURE__ */ jsx(import_dist.Link, {
-					className: "btn btn-sm",
-					to: play,
-					children: "Open the playground"
-				})
-			]
-		}), more.length > 0 && /* @__PURE__ */ jsxs("div", {
-			className: "ac-side-card",
-			children: [/* @__PURE__ */ jsx("p", {
-				className: "ac-label",
-				children: c.engine === "go" ? "More practice" : "Read more"
-			}), /* @__PURE__ */ jsx("ul", { children: more.map((x) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(import_dist.Link, {
-				to: x.href,
-				children: x.title
-			}) }, x.href)) })]
-		})]
+					children: c.engine === "go" ? "More practice" : "Read more"
+				}), /* @__PURE__ */ jsx("ul", { children: more.map((x) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(import_dist.Link, {
+					to: x.href,
+					children: x.title
+				}) }, x.href)) })]
+			})
+		]
 	});
 }
 function Course() {
@@ -223,9 +242,9 @@ var Academy_exports = /* @__PURE__ */ __exportAll({
 	preloadAll: () => preloadAll,
 	preloadRoute: () => preloadRoute
 });
-var [Lesson, loadLesson] = lazySync(() => import("./Lesson-YLcmvRM7.js"));
+var [Lesson, loadLesson] = lazySync(() => import("./Lesson-B_DHXBeX.js"));
 var [Simulate, loadSimulate] = lazySync(() => import("./Simulate-DUxzRibR.js"));
-var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-Ca0aK8ON.js"));
+var [StudioTools, loadStudioTools] = lazySync(() => import("./StudioTools-Bv5Bc8Lw.js"));
 function preloadRoute(path) {
 	const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
 	return m[1] === "progress" ? Promise.resolve() : m[2] === "simulate" ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();

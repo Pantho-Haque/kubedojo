@@ -42,25 +42,8 @@
 .pg-root #newtab{background:transparent;color:var(--dim);border:none;font-size:16px;cursor:pointer;padding:0 10px}
 .pg-root #newtab:hover{color:var(--ok)}
 .pg-root #termhost{flex:1;min-height:0;position:relative}
-.pg-root .term{position:absolute;inset:0;overflow:auto;padding:10px 12px 40px;font:12.5px/1.45 var(--mono)}
-.pg-root .ln{white-space:pre-wrap;word-break:break-word;min-height:1.45em}
-.pg-root .ln.err{color:#ff8a94}
-.pg-root .ln.dim{color:var(--dim)}
-.pg-root .prompt{color:var(--ok);user-select:none}
-.pg-root .cmdtxt{color:#fff}
-.pg-root .vi{position:absolute;inset:0;z-index:5;background:#0b0f16;padding:6px 10px;font:12.5px/18px var(--mono);outline:none;overflow:hidden;color:var(--tx)}
-.pg-root .vi-t div{user-select:text;white-space:pre;height:18px;overflow:hidden}
-.pg-root .vi-t .vi-tl{color:#4f9dff}
-.pg-root .vi-s{position:absolute;left:10px;right:10px;bottom:4px;display:flex;justify-content:space-between;white-space:pre;color:#c9d1d9}
-.pg-root .vi-r{color:#8b95a5;padding-left:14px}
-.pg-root .vi-cur{background:#e6edf3;color:#0b0f16}
-.pg-root .vi-probe{position:absolute;visibility:hidden;white-space:pre;left:0;top:0}
-.pg-root .tline{display:flex;gap:0;align-items:center}
-.pg-root .inw{position:relative;flex:1;display:flex;align-items:center;min-width:0}
-.pg-root .ghost{position:absolute;inset:0;display:flex;align-items:center;white-space:pre;pointer-events:none;color:#586377;overflow:hidden}
-.pg-root .ghost i{visibility:hidden;font-style:normal}
-.pg-root .tline.busy .prompt{opacity:.35}
-.pg-root .tin{flex:1;position:relative;z-index:1;width:100%;background:transparent;border:none;outline:none;color:#fff;font:inherit;caret-color:var(--ok);padding:0}
+.pg-root #termhost>.kt-host{position:absolute;inset:0}
+.pg-root .kt{--kt-bg:#0a0d12;--kt-font:12.5px/1.45 var(--mono);--kt-ps:var(--ok);--kt-pad:10px 12px 40px}
 .pg-root #vizpane{display:flex;flex-direction:column;min-width:0;position:relative;background:var(--bg)}
 .pg-root #viztabs{display:flex;gap:2px;padding:6px 8px 0;background:var(--panel);border-bottom:1px solid var(--bd)}
 .pg-root .vtab{background:transparent;color:var(--dim);border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;padding:5px 12px;font-size:12px;cursor:pointer}

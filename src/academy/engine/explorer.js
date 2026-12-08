@@ -5,6 +5,7 @@
 import { HelmSim, PipelineSim, TerraformSim, esc } from './sims.js';
 import { CMDS } from './explorerCmds.js';
 import '../product.css';
+import { Terminal } from '../../terminal/terminal.js';
 export function Explorer(el,subject,host){
   const V4=subject==='helm4',LIST=CMDS[subject];if(V4)subject='helm';
   const helm=subject==='helm',tf=subject==='terraform',ci=subject==='gitops',P=helm?'h':tf?'t':'c',NAME=host.name;
@@ -19,14 +20,8 @@ export function Explorer(el,subject,host){
   const states=ctx=>Object.fromEntries(Object.entries(ctx.nodes).map(([k,n])=>[k,String(n.state)]));
   function print(ctx,text,tone=''){
     if(ctx.cap){ctx.cap.out.push(String(text));if(tone==='bad')ctx.cap.ok=false}
-    const log=ctx.page.querySelector('.lab-log');
-    for(const line of String(text).split('\n')){
-      const d=document.createElement('div');d.className=tone;
-      if(tone==='cmd'){const p=document.createElement('span');p.className='ps';p.textContent=PS;d.append(p,line.replace(/^(\$ |user@\S+:~\$ )/,''))} // older saves echoed "$ cmd"
-      else d.textContent=line;
-      log.append(d)}
-    while(log.childElementCount>400)log.firstChild.remove();
-    ctx.page.querySelector('.lab-scroll').scrollTop=1e9;
+    if(tone==='cmd'){for(const line of String(text).split('\n'))ctx.term.echo(PS,line.replace(/^(\$ |user@\S+:~\$ )/,''));return} // saved sessions keep commands as [text,'cmd']; older ones echoed "$ cmd"
+    ctx.term.print(text,tone);
   }
   // Print the simulator's explanation once, after the command output.
   function note(ctx){const m=ctx.sim.snapshot().message.replace(/\s*(Use|Choose) Next step[^.]*\./g,'');if(m&&m!==ctx.lastMsg){ctx.lastMsg=m;print(ctx,'→ '+m,'note')}}
@@ -48,20 +43,20 @@ export function Explorer(el,subject,host){
   }
   // Steps that take time in real life. The terminal waits until the last one; [ms, fn] pairs run one after another.
   function seq(ctx,steps){
-    ctx.busy=true;ctx.page.querySelector('.lab-prompt').classList.add('busy');let i=0;
+    ctx.busy=true;ctx.term.setBusy(true);let i=0;
     const next=()=>{
-      if(i===steps.length||!ctx.busy){const done=ctx.busy;ctx.busy=false;ctx.page.querySelector('.lab-prompt').classList.remove('busy');const rest=ctx.rest;ctx.rest=null;if(rest)runParts(ctx,rest);else if(done)finishCmd(ctx);return}
+      if(i===steps.length||!ctx.busy){const done=ctx.busy;ctx.busy=false;ctx.term.setBusy(false);const rest=ctx.rest;ctx.rest=null;if(rest)runParts(ctx,rest);else if(done)finishCmd(ctx);return}
       const [ms,fn]=steps[i++];ctx.timer=setTimeout(()=>{if(!ctx.busy)return;try{fn()}finally{next()}},ms);
     };
     next();
   }
   // A background timer that does not block the terminal (a health check passing while you keep typing).
-  function stopTimers(ctx){clearTimeout(ctx.timer);clearTimeout(ctx.bg);ctx.busy=false;ctx.rest=null;ctx.cap=null;ctx.page.querySelector('.lab-prompt')?.classList.remove('busy')}
+  function stopTimers(ctx){clearTimeout(ctx.timer);clearTimeout(ctx.bg);ctx.busy=false;ctx.rest=null;ctx.cap=null;ctx.term.setBusy(false)}
   function runCommand(ctx,line){
     line=line.trim();if(!line)return;
     if(ctx.busy){print(ctx,'⏳ Still working on the last command. Watch the picture, then try again.','note');return}
-    ctx.touched=true;print(ctx,line,'cmd');ctx.history.push(line);ctx.hpos=ctx.history.length;
-    if(line==='clear'){ctx.page.querySelector('.lab-log').textContent='';persist(ctx);return} // clearing also clears the saved history
+    ctx.touched=true; // the terminal has echoed the line and kept it in its history
+    if(line==='clear'){ctx.term.clear();persist(ctx);return} // clearing also clears the saved history
     ctx.cap={line,out:[],ok:true};
     runParts(ctx,line.split('&&').map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean));
   }
@@ -286,41 +281,38 @@ export function Explorer(el,subject,host){
     ctx.saveT=setTimeout(()=>{if(ctx.busy)return persist(ctx);saveNow(ctx)},400)}
   function saveNow(ctx){
     clearTimeout(ctx.saveT);ctx.saveT=0;
-    const log=[...ctx.page.querySelectorAll('.lab-log > div')].slice(-200).map(d=>[d.textContent,d.className]);
-    try{localStorage.setItem(key,JSON.stringify({v:SAVE_V,at:Date.now(),sim:ctx.sim.save(),selected:ctx.selected,history:ctx.history.slice(-100),log,staged:ctx.staged,reverted:ctx.reverted,lastMsg:ctx.lastMsg,lastCmd:ctx.lastCmd,apply:ctx.apply}))}catch{/* full or blocked: keep working unsaved */}
+    const log=ctx.term.lines.slice(-200).map(l=>l.cmd?[l.text,'cmd']:[l.text,l.cls||'']);
+    try{localStorage.setItem(key,JSON.stringify({v:SAVE_V,at:Date.now(),sim:ctx.sim.save(),selected:ctx.selected,history:ctx.term.hist.slice(-100),log,staged:ctx.staged,reverted:ctx.reverted,lastMsg:ctx.lastMsg,lastCmd:ctx.lastCmd,apply:ctx.apply}))}catch{/* full or blocked: keep working unsaved */}
   }
   function restore(ctx){
     const d=load();if(!d)return false;
     try{ctx.sim.load(d.sim)}catch{forget(ctx);return false}
-    Object.assign(ctx,{touched:true,selected:d.selected,history:d.history||[],hpos:(d.history||[]).length,staged:d.staged,reverted:d.reverted,lastMsg:d.lastMsg,lastCmd:d.lastCmd||'',apply:d.apply||null});
+    ctx.term.load({hist:d.history||[]});
+    Object.assign(ctx,{touched:true,selected:d.selected,staged:d.staged,reverted:d.reverted,lastMsg:d.lastMsg,lastCmd:d.lastCmd||'',apply:d.apply||null});
     for(const [text,tone] of d.log||[])print(ctx,text,tone);
     print(ctx,`— restored your session from ${new Date(d.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})} · ↺ Reset clears it —`,'note');
     return true;
   }
   el.innerHTML=`<div class="explorer ex-dojo"><div class="ex-pages"><section class="ex-page">`+
-    `<div class="lab-term" id="termpane" role="region" aria-label="${NAME} terminal"><div class="lab-scroll"><div class="lab-log" role="log" aria-live="polite" aria-label="Terminal output"></div><form class="lab-prompt"><span class="ps" aria-hidden="true">${PS}</span><input name="lab-cmd" aria-label="${NAME} command" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></form></div></div>`+
+    `<div class="lab-term" id="termpane" role="region" aria-label="${NAME} terminal"></div>`+
     `<section class="ex-stage" id="vizpane" aria-label="Live picture"><div class="ex-stage-head"><div><h2>Watch here</h2><p>Click any box to act on it.</p></div><ul class="ex-legend" aria-label="Colour key"><li class="good">working</li><li class="wait">in progress</li><li class="bad">problem</li><li class="absent">not there yet</li></ul></div><div class="ex-map-layout"><div class="ex-diagram"></div><div class="ex-inspector" aria-live="polite"></div></div></section>`+
     `</section></div><div class="ex-engine" hidden></div></div>`;
-  const page=el.querySelector('.ex-page'),input=page.querySelector('.lab-prompt input');
-  const ctx={page,engine:el.querySelector('.ex-engine'),beforeNodes:null,selected:helm?'chart':tf?'code':'commit',nodes:{},sim:null,history:[],hpos:0,timer:0,bg:0,busy:false,rest:null,cap:null,glow:false,fx:freshFx(),lastMsg:'',staged:false,reverted:false};
+  const page=el.querySelector('.ex-page');
+  const ctx={page,engine:el.querySelector('.ex-engine'),beforeNodes:null,selected:helm?'chart':tf?'code':'commit',nodes:{},sim:null,timer:0,bg:0,busy:false,rest:null,cap:null,glow:false,fx:freshFx(),lastMsg:'',staged:false,reverted:false};
+  // the site's terminal, bridged to this lab: every line goes to runCommand; your history, then this lab's commands, feed the grey suggestion
+  ctx.term=new Terminal({shell:{prompt:()=>PS,run:line=>runCommand(ctx,line)},label:`${NAME} command`,suggestions:()=>LIST.map(c=>c[1])});
+  ctx.term.mount(page.querySelector('.lab-term'));
   function resetCtx(){stopTimers(ctx);forget(ctx);ctx.glow=false;ctx.fx=freshFx();ctx.staged=ctx.reverted=false;ctx.lastCmd='';ctx.engine.querySelector(`[data-${P}=reset]`).click();ctx.lastMsg=ctx.sim.snapshot().message;print(ctx,'— started over —','note')}
   ctx.engine.addEventListener('simulationchange',()=>{if(ctx.sim)render(ctx)});
   ctx.sim=helm?HelmSim(ctx.engine,'sandbox'):ci?PipelineSim(ctx.engine,'sandbox'):TerraformSim(ctx.engine,'sandbox');
   ctx.lastMsg=ctx.sim.snapshot().message;
   if(!restore(ctx))print(ctx,`${NAME} practice terminal. Type help. Try: ${FIRST}`,'note');
-  // Like a real terminal: a click anywhere in it (that is not selecting text) puts the cursor on the prompt.
-  page.querySelector('.lab-scroll').addEventListener('click',()=>{if(!getSelection()?.toString())input.focus({preventScroll:true})});
-  page.querySelector('.lab-prompt').addEventListener('submit',e=>{e.preventDefault();runCommand(ctx,input.value);input.value=''});
-  input.addEventListener('keydown',e=>{
-    if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();
-    ctx.hpos=Math.max(0,Math.min(ctx.history.length,ctx.hpos+(e.key==='ArrowUp'?-1:1)));e.target.value=ctx.history[ctx.hpos]||'';
-  });
-  page.addEventListener('click',e=>{
+  page.addEventListener('click',async e=>{
     const inspect=e.target.closest('[data-inspect]');if(inspect){ctx.selected=inspect.dataset.inspect;ctx.fx=freshFx();render(ctx);return}
     const run=e.target.closest('[data-cmd]');if(!run)return;
-    const c=run.dataset.cmd;runCommand(ctx,c);
+    const c=run.dataset.cmd;await ctx.term.run(c);
     // The inspector re-renders; keep keyboard focus on the same command.
-    (page.querySelector(`.ex-inspector [data-cmd="${CSS.escape(c)}"]`)||input).focus({preventScroll:true});
+    const again=page.querySelector(`.ex-inspector [data-cmd="${CSS.escape(c)}"]`);if(again)again.focus({preventScroll:true});else ctx.term.focus();
   });
   function diagram(ctx,s){
     ctx.nodes={};
@@ -368,9 +360,9 @@ export function Explorer(el,subject,host){
   const flush=()=>{if(ctx.saveT)saveNow(ctx)};addEventListener('pagehide',flush);
   render(ctx);
   return {
-    stop(){removeEventListener('pagehide',flush);flush();stopTimers(ctx);ctx.sim.stop()},
-    setValue(v){input.value=v},
-    focus(){input.focus()},
+    stop(){removeEventListener('pagehide',flush);flush();stopTimers(ctx);ctx.sim.stop();ctx.term.dispose()},
+    setValue(v){ctx.term.put(v)},
+    focus(){ctx.term.focus()},
     reset(){resetCtx();render(ctx)}
   };
 }

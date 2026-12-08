@@ -1,5 +1,6 @@
 import { A as courseBySlug, C as setStep, D as useProgress, E as tryKey, L as require_dist, M as lessonHref, N as useCourseLessons, O as winChallenge, S as setLast, b as getProgress, d as academyMeta, f as NotFound, j as lessonById, p as usePageMeta, w as setTask, x as markDone, y as answer } from "../entry-server.js";
-import { n as TOOLS, r as useStudio } from "./Academy-DOpTMOGI.js";
+import { n as TOOLS, r as useStudio } from "./Academy-CSQRQWD4.js";
+import { t as fitZoom } from "./fit-DZeddI4d.js";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { event } from "@pantho075/trackima";
@@ -273,7 +274,7 @@ var tickNext = (tasks, done, e) => {
 //#endregion
 //#region src/academy/dojo/DojoLesson.jsx
 var AppPlayground = lazy(() => import("./AppPlayground-CxCb4HG_.js"));
-var ExplorerPlayground = lazy(() => import("./ExplorerPlayground-DjrsjWIe.js"));
+var ExplorerPlayground = lazy(() => import("./ExplorerPlayground-BjRsooNn.js"));
 var LinuxPlayground = lazy(() => import("./LinuxPlayground-islg7SaX.js"));
 var SPLIT = "kd.dojo.split.v1";
 var [MIN, MAX] = [25, 70];
@@ -300,6 +301,7 @@ function DojoLesson({ course, slug }) {
 	const root = useRef(null);
 	const body = useRef(null);
 	const scroll = useRef(null);
+	const right = useRef(null);
 	usePageMeta(academyMeta(`/academy/${course.slug}/${slug}`));
 	const tasks = lesson?.tasks || [], quiz = lesson?.quiz || [];
 	const dataKeys = lesson ? [...lesson.html.matchAll(/data-task="([^"]+)"/g)].map((m) => m[1]) : [];
@@ -392,6 +394,23 @@ function DojoLesson({ course, slug }) {
 		const j = tickNext(lesson.tasks, (k) => !!getProgress().tasks[lesson.id + ":t" + k], e);
 		if (j >= 0) setTask(lesson.id, "t" + j, true);
 	}, [lesson]);
+	useEffect(() => {
+		if (!mounted) return;
+		const fits = /* @__PURE__ */ new Map();
+		const scan = () => right.current?.querySelectorAll(".ex-diagram, .ex-inspector, #vizbody, .vbody").forEach((el) => {
+			if (!fits.has(el)) fits.set(el, fitZoom(el));
+		});
+		const mo = new MutationObserver(scan);
+		mo.observe(right.current, {
+			childList: true,
+			subtree: true
+		});
+		scan();
+		return () => {
+			mo.disconnect();
+			fits.forEach((f) => f.destroy());
+		};
+	}, [mounted]);
 	const put = (text) => {
 		api.current?.setValue(text);
 		setPane("term");
@@ -714,6 +733,7 @@ function DojoLesson({ course, slug }) {
 			/* @__PURE__ */ jsx("section", {
 				className: "dj-right",
 				"aria-label": "Playground",
+				ref: right,
 				children: mounted ? /* @__PURE__ */ jsx(Suspense, {
 					fallback: /* @__PURE__ */ jsx("div", {
 						className: "dj-boot",

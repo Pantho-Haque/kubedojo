@@ -19,17 +19,17 @@ const section = async (name, fn) => { if (only && !name.includes(only)) return; 
 const HELPERS = `(() => {
   window.$ = (s, el) => (el || document).querySelector(s); window.$$ = (s, el) => [...(el || document).querySelectorAll(s)];
   window.sleep = ms => new Promise(r => setTimeout(r, ms));
-  const activeInput = () => $$('.tin').find(i => i.closest('.term').style.display !== 'none');
+  const activeInput = () => $$('.kt-in').find(i => !i.closest('[hidden]'));
   window.activeInput = activeInput;
-  window.setVal = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  window.setVal = (el, v) => { Object.getOwnPropertyDescriptor(el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
   window.key = (el, k, o = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
-  window.idle = async () => { for (let i = 0; i < 300 && $$('.tline.busy').length; i++) await sleep(100); };
+  window.idle = async () => { for (let i = 0; i < 300 && $$('.kt-busy').length; i++) await sleep(100); };
   window.cmd = async (t, wait = 300) => { const i = activeInput(); i.focus(); setVal(i, t); await sleep(20); key(i, 'Enter'); await sleep(wait); await idle(); };
-  window.out = () => $$('.term').find(t => t.style.display !== 'none').querySelector('.tout').textContent;
+  window.out = () => $$('.kt').find(t => !t.closest('[hidden]')).querySelector('.kt-out').textContent;
   window.tab = async name => { const t = $$('.vtab').find(b => b.textContent.toLowerCase().startsWith(name)); t.click(); await sleep(250); return $('#vizbody').textContent; };
   0; })()`;
 // Every section starts from a fresh simulated world: the playground now saves its session (kd.dojo.*) in this one shared profile.
-const play = async (opts = {}, url = '/app?notour=1') => { const p = await open(opts); await p.goto(base + '/privacy', { wait: 200 }); await p.eval("Object.keys(localStorage).filter(k => k.startsWith('kd.dojo.')).forEach(k => localStorage.removeItem(k))"); await p.goto(base + url, { wait: 1200 }); await p.waitFor('!!document.querySelector(".tin")', 20000); await p.eval(HELPERS); return p; };
+const play = async (opts = {}, url = '/app?notour=1') => { const p = await open(opts); await p.goto(base + '/privacy', { wait: 200 }); await p.eval("Object.keys(localStorage).filter(k => k.startsWith('kd.dojo.')).forEach(k => localStorage.removeItem(k))"); await p.goto(base + url, { wait: 1200 }); await p.waitFor('!!document.querySelector(".kt-in")', 20000); await p.eval(HELPERS); return p; };
 
 /* =================== terminal behaviours =================== */
 await section('terminal', async () => {
@@ -47,11 +47,11 @@ await section('terminal', async () => {
   await p.eval(`(() => { const i = activeInput(); i.focus(); key(i, 'l', { ctrlKey: true }); 0 })()`); await p.sleep(100);
   check('terminal', 'Ctrl-L clears the screen', !(await p.eval('out()')).includes('one'));
   await p.eval(`(async () => { const i = activeInput(); i.focus(); setVal(i, 'sleep 30'); key(i, 'Enter'); await sleep(300); 0 })()`);
-  check('terminal', 'a long command shows the busy state', await p.eval('!!$(".tline.busy")'));
+  check('terminal', 'a long command shows the busy state', await p.eval('!!$(".kt-busy")'));
   await p.eval(`key(activeInput(), 'c', { ctrlKey: true })`); await p.sleep(400);
-  check('terminal', 'Ctrl-C aborts it', await p.eval('!$(".tline.busy")') && (await p.eval('out()')).includes('^C'));
+  check('terminal', 'Ctrl-C aborts it', await p.eval('!$(".kt-busy")') && (await p.eval('out()')).includes('^C'));
   await p.eval(`cmd('for i in 1 2 3; do echo line$i; done')`); check('terminal', 'multi-line shell constructs run', /line1\s*line2\s*line3/.test(await p.eval('out()')));
-  await p.eval(`cmd('seq 1 3000 | tail -1')`); await p.eval(`cmd('seq 1 4000')`); check('terminal', 'scrollback is capped (no unbounded DOM growth)', (await p.eval('$$(".term .ln").length')) <= 2600, await p.eval('$$(".term .ln").length'));
+  await p.eval(`cmd('seq 1 3000 | tail -1')`); await p.eval(`cmd('seq 1 4000')`); check('terminal', 'scrollback is capped (no unbounded DOM growth)', (await p.eval('$$(".kt .kt-ln").length')) <= 2600, await p.eval('$$(".kt .kt-ln").length'));
   // paste of several lines
   await p.eval(`(async () => { const i = activeInput(); i.focus(); const dt = new DataTransfer(); dt.setData('text', 'echo p1\\necho p2\\n'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); await sleep(600); await idle(); 0 })()`);
   check('terminal', 'pasting multiple lines runs each one', /p1[\s\S]*p2/.test(await p.eval('out()')));
@@ -64,7 +64,7 @@ await section('terminal tabs', async () => {
   const addBtn = 'document.querySelector("#newtab")';
   check('terminal tabs', 'add-terminal button exists', await p.eval(`!!${addBtn}`));
   for (let i = 0; i < 6; i++) await p.eval(`(${addBtn} || {click(){}}).click()`), await p.sleep(80);
-  const tabs = await p.eval('$$(".term").length'); check('terminal tabs', 'at most four terminals can be opened', tabs === 4, tabs);
+  const tabs = await p.eval('$$(".kt").length'); check('terminal tabs', 'at most four terminals can be opened', tabs === 4, tabs);
   await p.eval(`cmd('echo only-in-4')`); await p.eval(`$$('#tabs .tab')[0].click()`); await p.sleep(100);
   check('terminal tabs', 'terminals keep separate scrollback', !(await p.eval('out()')).includes('only-in-4'));
   check('terminal tabs', 'no console errors', !p.errors.length, p.errors.join(' | '));
@@ -134,7 +134,7 @@ await section('files', async () => {
   await p.eval(`$$('#vizbody button').find(b => /^save/i.test(b.textContent))?.click()`); await p.sleep(500);
   await p.eval(`cmd('cat ~/note.yaml')`); check('files', 'saving in the editor changes the file the shell sees', /edited: yes/.test(await p.eval('out()')), (await p.eval('out()')).slice(-200));
   // persistence across reload
-  await p.sleep(600); await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")'); await p.eval(HELPERS);
+  await p.sleep(600); await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".kt-in")'); await p.eval(HELPERS);
   await p.eval(`cmd('cat ~/note.yaml')`); check('files', 'files survive a page reload (localStorage)', /edited: yes/.test(await p.eval('out()')), (await p.eval('out()')).slice(-200));
   // reset keeps files
   check('files', 'no console errors', !p.errors.length, p.errors.join(' | '));
@@ -144,11 +144,11 @@ await section('files', async () => {
 await section('vi', async () => {
   const p = await play();
   await p.eval(`(async () => { const i = activeInput(); i.focus(); setVal(i, 'vi t.txt'); key(i, 'Enter'); await sleep(500); 0 })()`);
-  check('vi', 'vi opens as a full-pane editor', await p.eval('!!$(".vi, .viov, [class*=vi-]")') || await p.eval('!!document.querySelector("[tabindex]:not(input)") && /INSERT|NORMAL|~/.test(document.body.textContent)'));
+  check('vi', 'vi opens as a full-pane editor', await p.eval('!!$(".kt-vi")') || await p.eval('!!document.querySelector("[tabindex]:not(input)") && /INSERT|NORMAL|~/.test(document.body.textContent)'));
   const k = c => p.eval(`(() => { const el = document.activeElement; el.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(c)}, bubbles: true, cancelable: true })); 0 })()`);
   for (const c of ['i', 'h', 'i', 'Escape', ':', 'w', 'q', 'Enter']) { await k(c); await p.sleep(40); }
   await p.sleep(400); await p.eval(`cmd('cat t.txt')`); check('vi', 'typing i,h,i,Esc,:wq writes the file', /hi/.test(await p.eval('out()').then(t => t.slice(-60))), (await p.eval('out()')).slice(-80));
-  check('vi', 'the terminal prompt is back after :wq', await p.eval('!!$(".tline")'));
+  check('vi', 'the terminal prompt is back after :wq', await p.eval('!!$(".kt-line")'));
   await p.close();
 });
 
@@ -180,12 +180,12 @@ await section('persistence and reset', async () => {
 
 /* =================== deep links =================== */
 await section('deep links', async () => {
-  const p = await open(); await p.goto(base + '/app?notour=1&run=' + encodeURIComponent(JSON.stringify(['echo deep-link-ok'])), { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")'); await p.eval(HELPERS);
+  const p = await open(); await p.goto(base + '/app?notour=1&run=' + encodeURIComponent(JSON.stringify(['echo deep-link-ok'])), { wait: 1500 }); await p.waitFor('!!document.querySelector(".kt-in")'); await p.eval(HELPERS);
   check('deep links', '?run= executes commands on load', await p.waitFor('out().includes("deep-link-ok")', 8000));
   await p.goto(base + '/app?notour=1&tab=files', { wait: 1500 }); await p.waitFor('!!document.querySelector(".vtab")'); await p.eval(HELPERS);
   check('deep links', '?tab=files opens the Files tab', await p.eval(`$$('.vtab').find(b => b.getAttribute('aria-selected') === 'true')?.textContent`) === 'Files');
-  await p.goto(base + '/app?run=%5B%22echo%20%22%5D&tab=nope&tour=99', { wait: 1500 }); check('deep links', 'garbage parameters do not break the page', !p.errors.length && await p.eval('!!document.querySelector(".tin")'), p.errors.join('|'));
-  await p.goto(base + '/app?run=not-json', { wait: 1500 }); check('deep links', 'malformed ?run= does not crash', await p.eval('!!document.querySelector(".tin")'), p.errors.join('|'));
+  await p.goto(base + '/app?run=%5B%22echo%20%22%5D&tab=nope&tour=99', { wait: 1500 }); check('deep links', 'garbage parameters do not break the page', !p.errors.length && await p.eval('!!document.querySelector(".kt-in")'), p.errors.join('|'));
+  await p.goto(base + '/app?run=not-json', { wait: 1500 }); check('deep links', 'malformed ?run= does not crash', await p.eval('!!document.querySelector(".kt-in")'), p.errors.join('|'));
   await p.close();
 });
 
@@ -203,7 +203,7 @@ const AUDIT = `(() => {
   for (const e of document.querySelectorAll('input:not([type=hidden]), textarea, select')) if (vis(e) && !(e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.id && document.querySelector('label[for="' + e.id + '"]') || e.closest('label') || e.placeholder || e.title)) bad.push('input without label: ' + e.className);
   const ids = {}; for (const e of document.querySelectorAll('[id]')) { if (ids[e.id]) bad.push('duplicate id: ' + e.id); ids[e.id] = 1; }
   // text clipped by a hidden-overflow parent without ellipsis, and elements wider than the viewport
-  for (const e of document.querySelectorAll('body *')) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); if (r.width > vw + 2 && !e.closest('pre, .mx-wrap, .table-wrap, svg, .dwg, [role=tablist], .timeline, .tout, .term')) { bad.push('wider than viewport: ' + e.tagName + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').slice(0, 30) + ' ' + Math.round(r.width)); if (bad.length > 25) break; } }
+  for (const e of document.querySelectorAll('body *')) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); if (r.width > vw + 2 && !e.closest('pre, .mx-wrap, .table-wrap, svg, .dwg, [role=tablist], .timeline, .tout, .term, .kt')) { bad.push('wider than viewport: ' + e.tagName + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').slice(0, 30) + ' ' + Math.round(r.width)); if (bad.length > 25) break; } }
   // contrast of visible text
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const parse = s => { const m = s.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { c: p.slice(0, 3), a: p.length > 3 ? p[3] : 1 }; };
@@ -339,7 +339,7 @@ await section('resize', async () => {
   const g = await p.eval(`(() => { const e = $$('.gutter')[0]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 200, w: $('#side').getBoundingClientRect().width } })()`);
   if (g) { await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: g.x, y: g.y, button: 'left', clickCount: 1 }); await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: g.x + 120, y: g.y, button: 'left', buttons: 1 }); await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: g.x + 120, y: g.y, button: 'left', clickCount: 1 }); await p.sleep(300);
     const w2 = await p.eval(`$('#side').getBoundingClientRect().width`); check('resize', 'dragging the guide divider resizes the guide', w2 > g.w + 60, `${g.w} -> ${w2}`);
-    await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".tin")'); await p.eval(HELPERS); check('resize', 'the pane width is remembered after a reload', Math.abs((await p.eval(`$('#side').getBoundingClientRect().width`)) - w2) < 6); } else check('resize', 'gutter exists', false);
+    await p.goto(base + '/app?notour=1', { wait: 1500 }); await p.waitFor('!!document.querySelector(".kt-in")'); await p.eval(HELPERS); check('resize', 'the pane width is remembered after a reload', Math.abs((await p.eval(`$('#side').getBoundingClientRect().width`)) - w2) < 6); } else check('resize', 'gutter exists', false);
   await p.close();
 });
 

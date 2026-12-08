@@ -1,4 +1,4 @@
-/* GENERATED from linux-dojo/src/style.css (variables, terminal, vi, visual panel, scene player), scoped under .lx. Site tweaks live in dojo.css. */
+/* GENERATED from linux-dojo/src/style.css (variables, visual panel, scene player), scoped under .lx. Site tweaks live in dojo.css. */
 .lx {
   --bg: #f6f7f9; --panel: #ffffff; --raised: #f0f2f5; --line: #dfe3e8; --text: #1b1f24; --dim: #5b6470; --faint: #8a93a0;
   --acc: #2563eb; --acc-soft: #e5edff; --ok: #15803d; --ok-soft: #e3f5e9; --warn: #b45309; --warn-soft: #fdf1df; --bad: #c2410c; --bad-soft: #fde8df; --info: #7c3aed; --info-soft: #efe7ff;
@@ -60,33 +60,7 @@
 .lx .pkt text { font: 600 10.5px var(--mono); fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .lx .callout rect { fill: var(--text); } .lx .callout text { fill: var(--panel); font: 600 11.5px var(--sans); text-anchor: middle; dominant-baseline: middle; }
 .lx #lab { min-height: 0; display: grid; grid-template-rows: minmax(120px, 1fr) 8px minmax(140px, var(--vizh)); background: var(--term-bg); }
-.lx .term { min-height: 0; display: flex; flex-direction: column; background: var(--term-bg); color: var(--term-fg); font: 13.5px/1.45 var(--mono); position: relative; }
-.lx .tbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #0b0f14; border-bottom: 1px solid #1d2530; font: 12px var(--sans); color: #9aa5b3; }
-.lx .tbar .lights { display: flex; gap: 6px; }
-.lx .tbar .lights i { width: 10px; height: 10px; border-radius: 50%; display: block; opacity: .85; }
-.lx .tbar .lights i:nth-child(1) { background: #ff5f56; }
-.lx .tbar .lights i:nth-child(2) { background: #ffbd2e; }
-.lx .tbar .lights i:nth-child(3) { background: #27c93f; }
-.lx .tbar .title { flex: 1; text-align: center; font-family: var(--mono); font-size: 12px; color: #c3cad3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lx .tbar button { border: 1px solid #2a3340; background: #121821; color: #b5bec9; border-radius: 6px; font-size: 11.5px; padding: 2px 8px; }
-.lx .tbar button:hover { color: #fff; border-color: #4a5566; }
-.lx .tout { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 4px; white-space: pre-wrap; word-break: break-word; }
-.lx .tout .ln { min-height: 1.45em; }
-.lx .tout .c { color: var(--term-fg); } .lx .tout .c .p { color: var(--term-prompt); } .lx .tout .e { color: var(--term-err); } .lx .tout .d { color: var(--term-dim); } .lx .tout .lx-dojo { color: #c9b6ff; } .lx .tout .o { color: var(--term-fg); }
-.lx .tout .eol { background: var(--term-fg); color: var(--term-bg); font-weight: 700; }
-.lx .tout ::selection, .lx .tin ::selection { background: var(--term-sel); }
-.lx .tin { display: flex; align-items: flex-start; gap: 0; padding: 2px 12px 10px; }
-.lx .tin .p { color: var(--term-prompt); white-space: pre; flex: none; }
-.lx .tin textarea { flex: 1; background: transparent; border: 0; outline: none; color: var(--term-fg); font: inherit; resize: none; padding: 0; min-height: 1.45em; height: 1.45em; caret-color: #e6edf3; overflow: hidden; }
-.lx .tin textarea:focus-visible { outline: none; }
-.lx .term.focus .tbar { border-bottom-color: #2f4a7a; }
 .lx .tsug { padding: 0 12px 8px; color: var(--term-dim); font-size: 12px; white-space: pre-wrap; }
-.lx .vi { position: absolute; inset: 0; background: var(--term-bg); display: flex; flex-direction: column; z-index: 3; font: 13.5px/1.45 var(--mono); }
-.lx .vi pre { margin: 0; flex: 1; padding: 6px 12px; overflow: hidden; color: var(--term-fg); white-space: pre; }
-.lx .vi pre .tilde { color: #4a6aa5; }
-.lx .vi pre .cur { background: #e6edf3; color: var(--term-bg); }
-.lx .vi .vbar { display: flex; justify-content: space-between; padding: 2px 12px 6px; color: var(--term-fg); }
-.lx .vi .vhelp { padding: 4px 12px; font: 11.5px var(--sans); color: #8b95a1; border-top: 1px solid #1d2530; }
 .lx .viz { min-height: 0; display: flex; flex-direction: column; background: var(--panel); color: var(--text); }
 .lx .vtabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; align-items: flex-end; }
 .lx .vtabs::-webkit-scrollbar { display: none; }
