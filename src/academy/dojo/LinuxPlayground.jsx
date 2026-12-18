@@ -5,16 +5,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { SH, Vi, Viz, KEYS, store, checks } from '../../linux/engine.js';
 import { LESSONS } from '../../linux/lessons.js';
+import '../../linux/man.js'; // man, whatis, apropos, tldr and --help as real commands of the VM
 import { Terminal } from '../../terminal/terminal.js';
 import TerminalView from '../../terminal/TerminalView.jsx';
 import '../../linux/linux.css';
 
-const WELCOME = '\n\n[dojo] This is one persistent machine. Lessons change on the left; this shell keeps its state. Type help for ideas.';
+const WELCOME = '\n\n[dojo] This is one persistent machine. Lessons change on the left; this shell keeps its state. Type help for ideas, or man <command> (man grep) to look one up.';
 
-// linux-dojo prints its own [dojo] notes in their own colour
-function say(term, text, cls) {
+// linux-dojo prints its own [dojo] notes in their own colour; a man page's headings and examples stand out, like a real terminal's bold
+function say(term, text, cls, man) {
   let s = String(text); if (!s) return; if (s.endsWith('\n')) s = s.slice(0, -1);
-  for (const l of s.split('\n')) term.print(l, /^\[dojo\]/.test(l) ? 'tip' : cls);
+  for (const l of s.split('\n')) term.print(l, /^\[dojo\]/.test(l) ? 'tip' : man && /^[A-Z][A-Z0-9 .()-]*$/.test(l) ? 'ok' : man && /^ {7}\$ /.test(l) ? 'cmd' : cls);
 }
 // the scrollback is saved as linux-dojo saved it (kd.linux.term.v1): [tone, text, promptLength], promptLength only on commands
 const toSaved = lines => lines.slice(-300).map(l => (l.cmd ? ['c', (l.prompt || '') + l.text, (l.prompt || '').length] : [l.cls || 'o', l.text]));
@@ -40,7 +41,7 @@ export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
           const r = SH.runLine(w, src);
           if (r.resetWorld) { after.current({ reset: true }); return; }
           if (r.clear) t.clear();
-          let lastNl = true; for (const c of r.chunks) { say(t, c.s, c.e ? 'err' : ''); lastNl = /\n$/.test(c.s); }
+          let lastNl = true; for (const c of r.chunks) { say(t, c.s, c.e ? 'err' : '', /^\s*man\s/.test(src) && !src.includes('|')); lastNl = /\n$/.test(c.s); }
           if (!lastNl && r.chunks.length && SH.curSess(w).sh === 'zsh') t.print('%', 'dim'); // zsh marks output that did not end with a newline
           if (r.edit) { const e = r.edit; t.edit(new Vi({ text: e.text, name: e.name, exists: e.exists, readOnly: e.ro, write: (n, x) => SH.saveFile(w, SH.norm(n, SH.curSess(w).cwd), x) })).then(() => after.current({ vi: true })); }
           after.current({ r, before, src, typed });

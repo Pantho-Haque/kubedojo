@@ -91,6 +91,7 @@ function LessonBody({ course, slug }) {
     const t = e.target;
     const copy = t.closest('.copy');
     if (copy) { event('code_copy', { page: lesson.id }); const text = copy.parentElement.querySelector('pre').textContent; const done = () => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); }; if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); return; }
+    const put = t.closest('code.put'); if (put) { event('code_copy', { page: lesson.id }); const done = () => { put.classList.add('copied'); setTimeout(() => put.classList.remove('copied'), 1200); }; if (navigator.clipboard) navigator.clipboard.writeText(put.dataset.cmd).then(done, done); return; } // the command cards' examples
     const tryBtn = t.closest('.try'); if (tryBtn) { event('try_open', { lesson: lesson.id }); setTryReq(r => ({ i: Number(tryBtn.parentElement.dataset.try), n: (r?.n || 0) + 1 })); return; }
     const go = t.closest('[data-go]'); if (go) { const hit = lessonById(go.dataset.go); if (hit) navigate(lessonHref(hit.course.slug, hit.lesson.slug)); return; }
     if (t.closest('.open-lab')) { navigate('/academy/kubernetes/simulate'); return; }

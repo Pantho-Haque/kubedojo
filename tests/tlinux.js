@@ -4,7 +4,7 @@ const path = require('path'), { pathToFileURL } = require('url');
 const src = f => pathToFileURL(path.join(__dirname, '..', 'src', 'linux', f)).href;
 globalThis.matchMedia = () => ({ matches: true }); // vi and the scene player ask for reduced motion
 (async () => {
-  const { SH, Vi, checks } = await import(src('engine.js')); const { LESSONS } = await import(src('lessons.js'));
+  const { SH, Vi, checks } = await import(src('engine.js')); await import(src('man.js')); const { LESSONS } = await import(src('lessons.js'));
   let n = 0, bad = 0;
   const play = (w, l, label) => l.steps.forEach((s, k) => s.t === 'try' && s.tasks.forEach((t, j) => {
     let ed = null;

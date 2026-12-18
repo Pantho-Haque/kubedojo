@@ -6,7 +6,7 @@
 .ac-product .box{border-radius:12px;padding:14px 18px;margin:14px 0;border:1px solid var(--line);background:var(--card)}
 .ac-product .box .tag{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
 .ac-product code{background:#0b0e14;padding:1px 6px;border-radius:5px;font-size:.88em}
-.ac-product pre{background:#0b0e14;color:#e6e9ef;padding:12px 14px;border-radius:10px;overflow:auto;font:13.5px/1.55 ui-monospace,Menlo,monospace;margin:8px 0}
+.ac-product pre{background:#0b0e14;color:#e6e9ef;padding:12px 14px;border-radius:10px;overflow:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,Menlo,monospace;margin:8px 0}
 .ac-product details.file{margin:12px 0;border:1px solid var(--line);border-radius:10px;background:#161b24;padding:8px 14px}
 .ac-product details.file summary{cursor:pointer;font-weight:600}
 .ac-product .cmd{position:relative}
@@ -42,7 +42,7 @@
 .ac-product .s-ctl button{font:inherit;font-size:14px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#1b2130;cursor:pointer}
 .ac-product .s-ctl button:hover{border-color:var(--acc)}
 .ac-product .s-ctl button.on{background:#2a3550;border-color:var(--acc)}
-.ac-product .s-log{margin-top:10px;background:#0b0e14;color:#c7cdd8;border-radius:8px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,monospace;min-height:96px}
+.ac-product .s-log{margin-top:10px;background:#0b0e14;color:#c7cdd8;border-radius:8px;padding:8px 10px;font:12px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;min-height:96px}
 .ac-product .s-chal{margin-top:10px;padding:8px 12px;border-radius:8px;background:#242016;border:1px dashed #f5b83d}
 .ac-product .s-chal.won{background:#143a26;border:1px solid #3ddc84}
 .ac-product{color-scheme:dark;color:var(--ink);background:var(--bg)}
@@ -193,7 +193,7 @@
 @media(max-width:900px){.ac-product .ci-cols{grid-template-columns:1fr 1fr}}
 .ac-product .lab-term{background:#0b0d10;overflow:hidden}
 /* Same look as the /app terminal (playground-pro.css): output, then the prompt on the next line, all in one scrolling area. */
-.ac-product .lab-term>.kt{height:250px;--kt-pad:14px 18px 40px;--kt-font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--kt-caret:var(--acc);--kt-ok:var(--ok);--kt-warn:var(--warn)}
+.ac-product .lab-term>.kt{height:250px;--kt-pad:14px 18px 40px;--kt-font:13px/1.55 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--kt-caret:var(--acc);--kt-ok:var(--ok);--kt-warn:var(--warn)}
 
 .ac-product .lab-acts{display:grid;gap:6px;margin-bottom:8px}
 .ac-product .lab-acts button{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;color:#c9d3e6;background:var(--card2);border:1px solid var(--line);border-radius:7px;padding:6px 9px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}

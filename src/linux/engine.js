@@ -1204,7 +1204,7 @@ function saveFile(w, path, text) {
   w.last = Object.assign({}, w.last, { viz: { kind: 'fs', path: parentOf(path), file: path }, touched: [{ p: real(h, path), how: 'write', h: h.name }], pipe: null, redir: null, t: (w.last ? w.last.t : 0) + 1 });
   return null;
 }
-const SH = { saveFile, newWorld: WORLD.newWorld, start, runLine, prompt, needMore, complete, load, curSess, curHost, getNode, children, norm, real, can, human, sizeOf, resolveName, netConnect, uinfo, newSession, endSession, parentOf, baseOf, lex, parse, lines };
+const SH = { C, saveFile, newWorld: WORLD.newWorld, start, runLine, prompt, needMore, complete, load, curSess, curHost, getNode, children, norm, real, can, human, sizeOf, resolveName, netConnect, uinfo, newSession, endSession, parentOf, baseOf, lex, parse, lines };
 
 ;
 /* Linux Dojo — shell builtins (run inside the current shell, so they can change it). */

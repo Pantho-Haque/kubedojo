@@ -57,8 +57,21 @@ export function Explorer(el,subject,host){
     if(ctx.busy){print(ctx,'⏳ Still working on the last command. Watch the picture, then try again.','note');return}
     ctx.touched=true; // the terminal has echoed the line and kept it in its history
     if(line==='clear'){ctx.term.clear();persist(ctx);return} // clearing also clears the saved history
+    const man=/^(?:man|tldr)(?:\s+(.+))?$/.exec(line)||/^(.+?)\s+(?:--help|-h)$/.exec(line);if(man){manPage(ctx,(man[1]||'').trim().replace(/\s+/g,' '));return} // the "Meet the commands" entry, as a manual page
     ctx.cap={line,out:[],ok:true};
     runParts(ctx,line.split('&&').map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean));
+  }
+  // man NAME (or NAME --help): the course's command dictionary (src/academy/commands), loaded on first use.
+  const MAN=()=>Promise.all([import('../commands/kube.js'),import('../commands/helm.js'),import('../commands/terraform.js'),import('../commands/gitops.js'),import('../../linux/commands.js')])
+    .then(([k,h,t,g,lx])=>({dict:{...lx.CMDS,...k.TOOLS,...k.KUBE,...(helm?{...h.HELM,...(V4&&h.HELM4)}:{}),...(tf?t.TF:{}),...(ci?{...g.GITOPS}:{})},manText:lx.manText}));
+  function manPage(ctx,name){
+    MAN().then(({dict,manText})=>{
+      if(!name){ctx.term.print('What manual page do you want? For example: man '+FIRST.split(' ').slice(0,2).join(' '),'err');return}
+      const text=manText(name,dict);
+      if(!text){ctx.term.print('No manual entry for '+name,'err');const near=Object.keys(dict).filter(k=>k.startsWith(name.split(' ')[0]+' '));ctx.term.print(near.length?'Try: man '+near.join(' · man '):'help lists the commands this terminal runs.','tip');return}
+      for(const l of text.trimEnd().split('\n'))ctx.term.print(l,/^[A-Z][A-Z0-9 -]*$/.test(l)?'ok':/^ {4}\$ /.test(l)?'cmd':'');
+      persist(ctx);
+    });
   }
   function runParts(ctx,parts){
     ctx.beforeNodes=states(ctx);ctx.glow=true;ctx.fx=freshFx();ctx.running=true;
@@ -72,10 +85,10 @@ export function Explorer(el,subject,host){
     }finally{ctx.running=false;render(ctx);finishCmd(ctx)}
   }
   function common(ctx,cmd,say){
-    if(cmd==='help'){say('Commands this experiment understands. Click a box in the picture to see the ones for it.\n'+[...new Set(LIST.map(c=>c[1]))].map(c=>'  '+c).join('\n')+'\n  help · clear · ↑ for history\nedit <file> stands in for opening the file in your editor. simulate … and break … stand in for events you do not control.','note');return true}
+    if(cmd==='help'){say('Commands this experiment understands. Click a box in the picture to see the ones for it.\n'+[...new Set(LIST.map(c=>c[1]))].map(c=>'  '+c).join('\n')+'\n  help · clear · ↑ for history · man <command> for its manual\nedit <file> stands in for opening the file in your editor. simulate … and break … stand in for events you do not control.','note');return true}
     return false;
   }
-  function unknown(cmd,fail){return fail(/^(docker|curl|edit|helm|kubectl|terraform|git|gh|argocd|simulate|break)\b/.test(cmd)?'This practice terminal models only a few commands here. Type help to see them.':`command not found: ${cmd.split(' ')[0]}. Type help.`)}
+  function unknown(cmd,fail){return fail(/^(docker|curl|edit|helm|kubectl|terraform|git|gh|argocd|simulate|break)\b/.test(cmd)?'This practice terminal models only a few commands here. Type help to see them, or man <command> to read about one.':`command not found: ${cmd.split(' ')[0]}. Type help.`)}
   const EXEC={
     helm(ctx,cmd,s){
       const say=(t,tone)=>print(ctx,t,tone),fail=t=>{say(t,'bad');return false};

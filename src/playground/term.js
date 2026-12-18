@@ -3,6 +3,11 @@
 import PG from '../engine/engine.js';
 import { event } from '@pantho075/trackima';
 import { Terminal } from '../terminal/terminal.js';
+import { CMDS, manText } from '../linux/commands.js';
+import { DOCKER } from './commands.js';
+import { KUBE, TOOLS as KTOOLS } from '../academy/commands/kube.js';
+import { HELM, HELM2 } from '../academy/commands/helm.js';
+const MAN = { ...CMDS, ...KTOOLS, ...KUBE, ...HELM, ...HELM2, ...DOCKER }; // this terminal runs Docker, kubectl and both Helms
 
 // Which CLIs people use: the tool name only (never the command), once per tool per page load.
 const TOOLS = new Set(['kubectl', 'helm', 'docker', 'kind', 'k3d']), usedTools = new Set();
@@ -23,7 +28,7 @@ export class TermModel {
     this.term = new Terminal({
       shell: {
         prompt: () => this.shell.prompt(),
-        run: line => { noteTool(line); return this.shell.submit(line); },
+        run: line => { const m = /^\s*(?:man|tldr)(?:\s+(.+?))?\s*$/.exec(line); if (m) return this.man(m[1]); noteTool(line); return this.shell.submit(line); },
         abort: () => this.shell.abort(),
         interrupt: () => { this.shell.buf = null; }, // drop a half-typed heredoc
         complete: left => PG.complete(this.shell, left),
@@ -34,6 +39,13 @@ export class TermModel {
     });
     this.shell = new PG.Shell(store.sim, this.term); store.sim.shells.push(this.shell);
     if (id === 1) this.term.print(store.dojo ? DOJO_BANNER : BANNER, 'dim');
+  }
+  // `man docker run`, `man curl`: the Academy's command dictionaries as short man pages (headings green, examples white)
+  man(name) {
+    if (!name) { this.term.print('What manual page do you want? For example: man docker run', 'err'); return; }
+    const text = manText(name, MAN);
+    if (!text) { this.term.print(`No manual entry for ${name}`, 'err'); this.term.print(`Try: man ${Object.keys(DOCKER).slice(0, 4).join(', man ')} …`, 'dim'); return; }
+    for (const l of text.trimEnd().split('\n')) this.term.print(l, /^[A-Z][A-Z -]*$/.test(l) ? 'ok' : /^ {4}\$ /.test(l) ? 'cmd' : '');
   }
   get lines() { return this.term.lines; }
   get hist() { return this.term.hist; }

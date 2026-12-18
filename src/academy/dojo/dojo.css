@@ -63,9 +63,9 @@
   .pg-root.dj-play, .dojo .dj-ex .ex-page { grid-template-rows: minmax(0, 1fr); }
 }
 /* The Linux course (src/linux, from linux-dojo): its terminal over its live picture, and its scene player inside a lesson card. */
-.dojo .dj-lx { height: 100%; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+.dojo .dj-lx { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); } /* wide output (man pages, tables) scrolls inside the terminal instead of widening the pane */
 .dojo .dj-lx .term { min-height: 0; }
-.lx .kt { --kt-bg: var(--term-bg); --kt-fg: var(--term-fg); --kt-cmd: var(--term-fg); --kt-dim: var(--term-dim); --kt-err: var(--term-err); --kt-ok: var(--term-ok); --kt-ps: var(--term-prompt); --kt-font: 13.5px/1.45 var(--mono); }
+.lx .kt { --kt-bg: var(--term-bg); --kt-fg: var(--term-fg); --kt-cmd: var(--term-fg); --kt-dim: var(--term-dim); --kt-err: var(--term-err); --kt-ok: var(--term-ok); --kt-ps: var(--term-prompt); --kt-font: 13px/1.6 var(--mono); }
 .dojo .dj-lx .viz { min-height: 0; border-top: 1px solid var(--line); }
 .dj-scene { margin-top: 12px; }
 .dj-scene .predict > p { max-width: 68ch; margin: 0 0 12px; font: 650 1.15rem/1.45 var(--display); }
@@ -103,3 +103,18 @@
 }
 .dojo .dj-ex .ex-inspector .lab-acts button:nth-child(n+4) { display: none; } /* three commands are plenty for a box; the rest are in the lesson */
 .dojo .dj-play .empty { padding: 10px 4px; } .dojo .dj-play .empty-actions { margin: 8px 0 2px; } /* empty states without the big padding: the picture fits */
+
+/* Lesson typography: developer-docs sans for reading, mono for anything you could type. Short inline code never breaks at its
+   hyphens (`grep -c` stays whole); long code (class "long") may wrap. Clickable code (code.put) goes on the terminal prompt. */
+.dj-card .prose { font: 400 1rem/1.68 var(--sans); letter-spacing: -.003em; color: var(--ink); }
+.dj-card .prose h2 { font: 650 1.28rem/1.3 var(--display); letter-spacing: -.02em; margin: 0 0 10px; padding: 0; border: 0; }
+.dj-card .prose h3 { font: 650 1.02rem/1.35 var(--display); margin: 22px 0 8px; }
+.dj-card :not(pre) > code { white-space: nowrap; overflow-wrap: normal; font-size: .86em; }
+.dj-card :not(pre) > code.long { white-space: normal; overflow-wrap: anywhere; }
+.dj-card code.put { cursor: pointer; transition: border-color .12s, background .12s; }
+.dj-card code.put:hover, .dj-card code.put:focus-visible { border-color: var(--ac); background: var(--ac-soft); outline: none; }
+.dj-card .dj-tasks p { font: 400 .98rem/1.6 var(--sans); }
+.dj-cheat { table-layout: fixed; } .dj-cheat td:first-child { width: 52%; } .dj-cheat td:first-child code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dj-card pre, .dj-card .cmd pre { font: 400 .84rem/1.6 var(--mono); }
+
+/* "Meet the commands" (src/linux/commands.js): one man-page-like block per command. */

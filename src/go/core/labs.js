@@ -338,7 +338,7 @@
 
   function toGantt(parsed, width = 800) {
     const W = Math.max(200, +width || 800), labelW = 44, axisH = 22, rowH = 16, padR = 12;
-    const style = '<style>.gtg-l{fill:var(--text-dim);font:10px ui-monospace,monospace}.gtg-a{stroke:var(--text-dim);stroke-opacity:.35}' +
+    const style = '<style>.gtg-l{fill:var(--text-dim);font:10px "JetBrains Mono",ui-monospace,monospace}.gtg-a{stroke:var(--text-dim);stroke-opacity:.35}' +
       '.gtg-running{fill:var(--c-gor)}.gtg-runnable{fill:color-mix(in srgb,var(--c-gor) 32%,transparent)}' +
       '.gtg-waiting{fill:var(--signal)}.gtg-syscall{fill:var(--c-chan)}</style>';
     if (!parsed || parsed.error || !parsed.goroutines || !parsed.goroutines.length) {

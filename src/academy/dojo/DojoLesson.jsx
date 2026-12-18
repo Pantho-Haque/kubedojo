@@ -20,8 +20,9 @@ const AppPlayground = lazy(() => import('./AppPlayground.jsx'));
 const ExplorerPlayground = lazy(() => import('./ExplorerPlayground.jsx'));
 const LinuxPlayground = lazy(() => import('./LinuxPlayground.jsx'));
 const SPLIT = 'kd.dojo.split.v1'; const [MIN, MAX] = [25, 70];
-const KICKER = { scene: 'Watch it happen', idea: 'The idea', turn: 'Your turn · in the terminal', check: 'Quick check', recap: 'Recap' };
-const code = s => s.split('`').map((t, i) => (i % 2 ? <code key={i}>{t}</code> : t)); // `like this` in a task's text or hint
+const KICKER = { scene: 'Watch it happen', idea: 'The idea', ref: 'Meet the commands', turn: 'Your turn · in the terminal', check: 'Quick check', recap: 'Recap' };
+const bold = (t, k) => t.split('**').map((x, j) => (j % 2 ? <b key={k + '.' + j}>{x}</b> : x));
+const code = s => s.split('`').map((t, i) => (i % 2 ? <code key={i} className={t.length > 28 ? 'long' : undefined}>{t}</code> : bold(t, i))); // `like this` and **this** in a task's text or hint
 
 export default function DojoLesson({ course, slug }) {
   const all = useCourseLessons(course.slug); const lesson = all?.lessons[slug];
@@ -33,7 +34,7 @@ export default function DojoLesson({ course, slug }) {
 
   const tasks = lesson?.tasks || [], quiz = lesson?.quiz || [];
   const dataKeys = lesson ? [...lesson.html.matchAll(/data-task="([^"]+)"/g)].map(m => m[1]) : []; // "on your laptop" checklists stay in the Idea card
-  const steps = !lesson ? [] : lesson.cards || [{ k: 'idea' }, ...(tasks.length ? [{ k: 'turn' }] : []), ...quiz.map((_, qi) => ({ k: 'check', qi })), ...(lesson.recap || tasks.length ? [{ k: 'recap' }] : [])];
+  const steps = !lesson ? [] : lesson.cards || [{ k: 'idea' }, ...(lesson.ref ? [{ k: 'ref', html: lesson.ref }] : []), ...(tasks.length ? [{ k: 'turn' }] : []), ...quiz.map((_, qi) => ({ k: 'check', qi })), ...(lesson.recap || tasks.length ? [{ k: 'recap' }] : [])];
   const at = (() => { const m = /^#s(\d+)$/.exec(hash); return m ? +m[1] - 1 : steps.findIndex(s => s.k === (hash === '#quiz' ? 'check' : hash === '#practice' ? 'turn' : '')); })(); // #quiz and #practice: older links
   const step = !mounted ? 0 : Math.max(0, Math.min(steps.length - 1, at >= 0 ? at : p.step?.[lesson?.id] ?? 0)); // the server and hydration show card 1; the saved step comes right after
   const tick = j => !!p.tasks[lesson.id + ':t' + j];
@@ -125,9 +126,9 @@ export default function DojoLesson({ course, slug }) {
           <div className="dj-dots" role="group" aria-label="Steps">
             {steps.map((s, k) => <button key={k} type="button" aria-current={k === step ? 'step' : undefined} aria-label={`${k + 1}: ${KICKER[s.k]}${dotDone(s) ? ' (done)' : ''}`} className={dotDone(s) ? 'done' : ''} onClick={() => go(k)} />)}
           </div>
-          <article className="dj-card" aria-label={KICKER[cur.k]} onClick={cur.k === 'idea' ? undefined : onClick}>
+          <article className="dj-card" aria-label={KICKER[cur.k]} onClick={cur.k === 'idea' || cur.k === 'ref' ? undefined : onClick}>
             <p className="ac-label">{KICKER[cur.k]}</p>
-            {cur.k === 'idea' && (/* the body is this repo's own content, checked at build time for scripts and event handlers */
+            {(cur.k === 'idea' || cur.k === 'ref') && (/* the body is this repo's own content, checked at build time for scripts and event handlers */
               <div className="prose ac-prose" ref={body} onClick={onClick} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('dj-l')) { e.preventDefault(); put(e.target.textContent); } }} onChange={e => { const k = e.target.dataset?.task; if (k) setTask(lesson.id, k, e.target.checked); }} dangerouslySetInnerHTML={{ __html: cur.html ?? lesson.html }} />
             )}
             {cur.k === 'scene' && <SceneCard key={lesson.id + step} card={cur} />}

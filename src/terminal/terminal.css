@@ -2,9 +2,10 @@
 .kt {
   --kt-bg: #0b0d10; --kt-fg: #d5d9de; --kt-cmd: #fff; --kt-dim: #8a919b; --kt-err: #ff9a90; --kt-ok: #7ee2a8; --kt-warn: #f2c66d;
   --kt-tip: #c4b5fd; --kt-ps: #86e3b2; --kt-ghost: #5d6672; --kt-caret: #e6edf3; --kt-pad: 10px 12px 28px;
-  --kt-font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --kt-font: 400 13px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
   background: var(--kt-bg); color: var(--kt-fg); font: var(--kt-font); text-align: left;
+  -webkit-font-smoothing: antialiased; /* the bundled JetBrains Mono has its ligatures removed: != and >= look exactly as typed */
 }
 .kt-host { position: relative; min-height: 0; height: 100%; }
 .kt-host[hidden] { display: none; }

@@ -4,8 +4,8 @@
   --acc: #2563eb; --acc-soft: #e5edff; --ok: #15803d; --ok-soft: #e3f5e9; --warn: #b45309; --warn-soft: #fdf1df; --bad: #c2410c; --bad-soft: #fde8df; --info: #7c3aed; --info-soft: #efe7ff;
   --term-bg: #0f1318; --term-fg: #d6dbe1; --term-dim: #8b95a1; --term-err: #ff8f73; --term-ok: #7ee2a8; --term-acc: #8ab4ff; --term-prompt: #7ee2a8; --term-sel: #2b3a55;
   --k-a: #2563eb; --k-b: #7c3aed; --k-c: #0f9488; --k-d: #c27c0e; --k-e: #db2777; --k-n: #64748b;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --r: 10px;
   color-scheme: light;
 }
