@@ -301,7 +301,8 @@ textarea.expl{width:100%;max-width:760px;min-height:120px;border:2px solid var(-
 table.cheat{border-collapse:collapse;width:100%;max-width:760px;font-size:15px}
 table.cheat td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 table.cheat td:first-child{font-family:var(--mono);font-size:14px;color:var(--accent);white-space:nowrap;width:1%}
-@media (max-width:800px){table.cheat td:first-child{white-space:normal}}
+@media (max-width:800px){table.cheat td:first-child{white-space:normal;width:40%}}
+@media (max-width:560px){table.cheat,table.cheat tbody,table.cheat tr,table.cheat td{display:block;width:auto}table.cheat td:first-child{width:auto;border-bottom:0;padding-bottom:0}}
 .donev{max-width:680px;margin:0 auto;padding:44px 16px 96px;text-align:center;position:relative}
 .bigck{width:104px;height:104px;margin:0 auto 16px;display:block}
 .bigck circle{fill:var(--ok);transform-origin:center;animation:popin .5s var(--spring)}
@@ -659,6 +660,12 @@ main{container-type:inline-size;container-name:studio} /* layouts follow the col
 /* the playground: diagram and tools on the left, goals and the terminal (or controls, or the editor) on the right; the diagram takes the height left */
 .lpane .play{flex:1;min-height:0;margin-top:0;grid-template-columns:minmax(0,1fr) minmax(260px,38%);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:14px}
 .lpane .play.solo{grid-template-columns:minmax(0,1fr)}
+.lpane .play.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);gap:10px} /* wide diagram on top, its terminal or controls below */
+.lpane .play.wide .stage-col>.tryrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}.lpane .play.wide .tryrow>*{flex:none;white-space:nowrap}
+.lpane .play.wide .side>.termw,.lpane .play.wide .side>.codew{margin-top:0}
+.lpane .play.wide .ctrls-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 18px} /* the pane is wide here: controls side by side */
+.lpane .play.wide .ctl{margin-bottom:8px}
+.lpane .play.wide.k-controls .side{overflow-y:auto} /* never clipped: a panel with very many controls scrolls on its own */
 .lpane .stage-col{display:flex;flex-direction:column;min-height:0;min-width:0}
 .lpane .stage-col>*{flex-shrink:0}
 .lpane .stage-col>.stage{flex:1 1 0;min-height:120px}
@@ -686,3 +693,62 @@ main{container-type:inline-size;container-name:studio} /* layouts follow the col
 .split .pres{align-items:center;font-size:15px}
 .split .pres strong+div{display:inline;margin-left:6px}
 .split .pres strong{display:inline}
+/* Academy: command dictionary ("Meet the commands" cards, cheat-sheet reference) */
+.cxs{display:grid;gap:14px;margin-top:14px}
+.cx{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;min-width:0}
+.cx-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.cx-name{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+.cx-kind{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--raised);color:var(--dim);border:1px solid var(--line)}
+.cx-kind.k-playgroundonly,.cx-kind.k-sandbox{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.cx-say{flex-basis:100%;font-size:13px;color:var(--dim);font-style:italic}
+.cx-what{margin:8px 0 6px}
+.cx-syn{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:6px 0}
+.cx-syn>span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);font-weight:700}
+.cx-syn code,.cx-c,.cx-also code,.cx-flags code,.cx-keys code{font-family:var(--mono);font-size:13.5px;overflow-wrap:anywhere}
+.cx-syn code{background:var(--term-bg);color:var(--term-fg);padding:3px 8px;border-radius:6px}
+.cx-h{margin:12px 0 4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.cx-h small{text-transform:none;letter-spacing:0;font-family:var(--mono);font-weight:400}
+table.cx-flags{border-collapse:collapse;width:100%;font-size:14px}
+table.cx-flags td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+table.cx-flags td:first-child{width:34%;color:var(--accent)}
+tr.cx-here td{background:var(--ok-soft)}
+.cx-tag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ok);letter-spacing:.04em}
+.cx-ex{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.cx-ex li{display:grid;gap:2px}
+.cx-c{background:var(--term-bg);color:var(--term-fg);padding:4px 8px;border-radius:6px;justify-self:start;max-width:100%}
+.cx-ex li span{font-size:14px;color:var(--dim);padding-left:2px}
+.cx-out{background:var(--term-bg);color:var(--term-fg);font-family:var(--mono);font-size:12.5px;padding:10px 12px;border-radius:8px;overflow:auto;max-height:240px;margin:0}
+.cx-keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0;font-size:14px}
+.cx-keys dd{margin:0}
+.cx-trap{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);font-size:14px}
+.cx-trap svg{flex:none;color:var(--warn);width:18px;height:18px;margin-top:1px}
+.cx-also{margin:10px 0 0;font-size:13px;color:var(--dim)}
+.cx-also code{margin-right:6px;color:var(--accent)}
+.cx-mini{background:var(--raised)}
+details.cx-more{margin-top:10px}
+details.cx-more>summary{cursor:pointer;font-size:13.5px;color:var(--accent);font-weight:600}
+.cx-ref{margin-top:32px}
+.cx-group h3{margin:18px 0 8px}
+details.cx-ref-i{border-bottom:1px solid var(--line)}
+details.cx-ref-i>summary{cursor:pointer;display:flex;gap:12px;align-items:baseline;padding:8px 2px;list-style-position:outside}
+details.cx-ref-i>summary code{font-family:var(--mono);color:var(--accent);flex:none;max-width:45%;overflow-wrap:anywhere}
+details.cx-ref-i>summary span{font-size:14px;color:var(--dim)}
+details.cx-ref-i>.cx{margin:4px 0 12px}
+@media (max-width:560px){.cx{padding:12px}table.cx-flags td:first-child{width:42%}.cx-keys{grid-template-columns:1fr}.cx-keys dd{margin-bottom:6px}details.cx-ref-i>summary{flex-direction:column;gap:2px}details.cx-ref-i>summary code{max-width:100%}}
+@media print{details.cx-ref-i>.cx{display:block}}
+/* Academy: short screens (1280×800 and the like): the animated figure in the lesson column keeps its room, so its labels stay readable.
+   The legend becomes one small row, the step caption tightens, and the bar's tip is one line. */
+@media (min-width:901px) and (max-height:860px){
+  .split .t-viz .legend{flex-wrap:nowrap;overflow-x:auto;gap:10px;margin-top:6px;font-size:12px;scrollbar-width:none}
+  .split .t-viz .legend span{flex:none;gap:5px}
+  .split .t-viz .legend svg{width:18px;height:auto}
+  .split .card.t-viz{padding-top:12px;padding-bottom:12px}
+  .split .card.t-viz h2{font-size:19px;margin-bottom:4px}
+  .split .t-viz .prose p{margin:0 0 4px;line-height:1.45}
+  .split .t-viz .ctrls{padding-top:6px}
+  .split .t-viz details.tx{margin-top:4px}
+  .split .bar .fb{font-size:14px}
+  .split .t-viz .stage{position:relative}
+  .split .t-viz .stage .vars{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:0;background:none;border:0;pointer-events:none}
+  .split .t-viz .stage .vars>*{pointer-events:auto;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+}

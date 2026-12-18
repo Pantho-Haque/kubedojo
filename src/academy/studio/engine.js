@@ -541,7 +541,7 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   /* terminal */
   if (kind === 'terminal') {
     // Academy: the site's one terminal (src/terminal) instead of the runtime's own; this lesson's commands are its shell
-    const names = () => c.cmds.map(x => x.help).concat(['help', 'clear']);
+    const names = () => c.cmds.map(x => x.help).concat(['help', 'clear'], CMD_KEYS.length ? ['man <command>'] : []);
     const lit = x => x.split(/\s*[<\[]/)[0]; // "kubectl scale <name>" -> "kubectl scale"
     term = new Terminal({
       shell: { prompt: () => (c.prompt || '$') + ' ', run: cmd => run(cmd.trim()), complete: left => { const m = [...new Set(names().filter(x => x.startsWith(left)).map(lit))]; return { word: left, matches: m }; } },
@@ -549,7 +549,15 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
     });
     function run(cmd) {
       if (!cmd) return;
-      if (cmd === 'help') return print('Commands you can try:\n' + c.cmds.map(x => '  ' + x.help + (x.desc ? '   ' + x.desc : '')).join('\n') + '\n  clear   clear the screen', 'd');
+      if (cmd === 'help') return print('Commands you can try:\n' + c.cmds.map(x => '  ' + x.help + (x.desc ? '   ' + x.desc : '')).join('\n') + (CMD_KEYS.length ? '\n  man <command>   the course manual for a command, e.g. man ' + (Object.keys(cmdUse(l))[0] || CMD_KEYS[0]) : '') + '\n  clear   clear the screen', 'd');
+      const mm = CMD_KEYS.length && /^(?:man|tldr)(?:\s+(.+))?$/i.exec(cmd);
+      if (mm) { // Academy: the course's own manual, the same entries as the "Meet the commands" cards
+        if (!mm[1]) return print('Usage: man <command>\nIn this lesson: ' + (Object.keys(cmdUse(l)).join(', ') || 'see the cheat sheet') + '\nAll ' + CMD_KEYS.length + ' entries are in the Cheat sheet → Command reference.', 'd');
+        const hit = manLookup(mm[1]);
+        if (hit.length === 1) return print(manText(hit[0]), 'o');
+        if (hit.length > 1) return print('Several entries match "' + mm[1] + '":\n  ' + hit.join('\n  ') + '\nType the full name, e.g. man ' + hit[0], 'd');
+        return print('No manual entry for ' + mm[1] + '. In this lesson: ' + (Object.keys(cmdUse(l)).join(', ') || 'see the cheat sheet'), 'e');
+      }
       if (cmd === 'clear') return term.clear();
       for (const x of c.cmds) {
         const m = cmd.match(x.re); if (!m) continue;
@@ -641,7 +649,8 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   main.append(hintBox); // hints sit under the diagram so they never squeeze the terminal or editor
   if (kind === 'terminal') side.append(termEl); // terminal and editor sit beside the diagram, under the goals
   if (kind === 'code' && c.view) side.append(codeEl);
-  host.append(h('div', { class: 'play k-' + kind + (stage || kind !== 'controls' ? '' : ' solo') }, main, side));
+  const wide = stage && W / H >= 1.4; // Academy: a wide diagram stacks above its tools in the playground pane, so it gets the pane's full width
+  host.append(h('div', { class: 'play k-' + kind + (stage || kind !== 'controls' ? '' : ' solo') + (wide ? ' wide' : '') }, main, side));
   refresh(0);
   return { destroy() { stage && stage.destroy(); }, showMe, get state() { return s; }, done };
 }
@@ -741,7 +750,7 @@ function makeBar(onBack) {
 }
 
 /* ---------- card renderers ---------- */
-const TYPE = { read: ['book', 'Concept'], viz: ['film', 'Watch it work'], quiz: ['quiz', 'Check yourself'], play: ['sliders', 'Try it yourself'], recap: ['check', 'Recap'], check: ['target', 'Make it real'] };
+const TYPE = { cmds: ['sheet', 'Meet the commands'], read: ['book', 'Concept'], viz: ['film', 'Watch it work'], quiz: ['quiz', 'Check yourself'], play: ['sliders', 'Try it yourself'], recap: ['check', 'Recap'], check: ['target', 'Make it real'] };
 const kick = (t, txt) => h('div', { class: 'kicker' }, icon(TYPE[t][0]), txt || TYPE[t][1]);
 const cardLabel = c => plain(c.h || c.q || TYPE[c.t][1]);
 const CARD = {
@@ -796,12 +805,89 @@ const CARD = {
         h('span', { class: 'cbx', 'aria-hidden': 'true' }, icon('check')), h('span', { html: rt(it) }))))));
     upd();
   },
+  cmds(host, c, l, ci, bar, next) { // Academy: "Meet the commands", from the course's command dictionary (COURSE.commands)
+    host.append(kick('cmds', c.kicker), h('h2', { id: 'card-h', html: rt(c.h || 'Meet the commands') }));
+    if (c.body) host.append(h('div', { class: 'prose', html: paras(c.body) }));
+    const used = cmdUse(l);
+    host.append(h('div', { class: 'cxs' }, c.list.map(k => { const f = cmdFirst(k); return cxEntry(k, used[k] || [], f && f !== l ? f : null); })));
+    bar.set('Continue', next);
+  },
   recap(host, c, l, ci, bar, next) {
     host.append(kick('recap', c.kicker), h('h2', { id: 'card-h', html: rt(c.h || 'What you learned') }), h('ul', { class: 'recap' }, c.points.map((p, i) => h('li', { style: { animationDelay: (i * 70) + 'ms' } }, icon('check'), h('span', { html: rt(p) })))));
     if (c.cheat) host.append(h('h3', { text: 'Cheat sheet' }), cheatTable(c.cheat));
     bar.set(ci === l.cards.length - 1 ? 'Finish lesson' : 'Continue', next, { icon: 'check' });
   }
 };
+/* ---------- Academy: the command dictionary (COURSE.commands) ----------
+   Entry: { kind, name (where the name comes from: the memory hook), what, use (the shape of the line), flags: [[flag, meaning]],
+            sub: [[subcommand, meaning]], ex: [[command, what you will see]], out: { cmd, text, keys: [[piece, meaning]] },
+            trap (the mistake people really make), also: [keys], sim (a playground stand-in for an editor button), match (regex source) }
+   A lesson's "cmds" card shows the full entry where a command is first met and a short refresher after that; terminals answer
+   "man <command>" from the same entries; the cheat sheet lists them all. scripts/lib/academy.mjs checks that every command and
+   flag a terminal playground uses is explained. */
+const CMDS = C.commands || {};
+const CMD_KEYS = Object.keys(CMDS).sort((a, b) => b.length - a.length);
+const cxId = k => 'cx-' + k.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+const cxRe = k => new RegExp(CMDS[k] && CMDS[k].match ? CMDS[k].match : '(^|[\\s|;&(])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s=])');
+let FIRST = null;
+function cmdFirst(k) { if (!FIRST) { FIRST = {}; L.forEach(l => l.cards.forEach(c => { if (c.t === 'cmds') c.list.forEach(x => { FIRST[x] = FIRST[x] || l; }); })); } return FIRST[k]; }
+const flagNames = spec => String(spec).split(/[\s,|]+/).filter(x => /^-/.test(x)).map(x => x.replace(/[=[].*$/, ''));
+// every command line a lesson's terminal playgrounds type (goal solutions and Try chips) → { key: [flags used] }
+// the dictionary commands in one typed line, left to right, each with the dash flags that follow it (up to the next command)
+function cmdSpans(line) {
+  const hits = [];
+  for (const k of CMD_KEYS) { const re = new RegExp(cxRe(k).source, 'g'); let m; while ((m = re.exec(line))) { const st = m.index + m[0].length - m[0].trimStart().length, en = m.index + m[0].length; if (!hits.some(x => st < x.en && en > x.st)) hits.push({ k, st, en }); if (!m[0].length) re.lastIndex++; } }
+  hits.sort((x, y) => x.st - y.st);
+  return hits.map((x, i) => ({ k: x.k, flags: line.slice(x.en, i + 1 < hits.length ? hits[i + 1].st : line.length).replace(/'[^']*'|"[^"]*"/g, ' ').split(/\s+/).filter(t => /^--?[A-Za-z]/.test(t)).map(t => t.replace(/=.*$/, '')) }));
+}
+function cmdUse(l) {
+  const lines = []; l.cards.forEach(c => { if (c.t === 'play' && c.kind === 'terminal') { (c.goals || []).forEach(g => (g.solve || []).forEach(x => typeof x === 'string' && lines.push(x))); (c.try || []).forEach(x => lines.push(x)); } });
+  const used = {};
+  for (const line of lines) cmdSpans(line).forEach(({ k, flags }) => { used[k] = (used[k] || []).concat(flags); });
+  return used;
+}
+const cxKind = e => h('span', { class: 'cx-kind k-' + String(e.kind || 'cli').toLowerCase().replace(/\W+/g, '') , text: e.sim ? 'Playground only' : e.kind || 'CLI' });
+function cxRows(rows, here, title) {
+  return h('table', { class: 'cx-flags', 'aria-label': title }, h('tbody', null, rows.map(([k, v]) => { const on = here(k); return h('tr', { class: on ? 'cx-here' : null }, h('td', null, h('code', { text: k })), h('td', null, h('span', { html: rt(v) }), on ? h('span', { class: 'cx-tag', text: 'used here' }) : null)); })));
+}
+function cxEntry(k, usedFlags, firstIn, opts = {}) {
+  const e = CMDS[k]; if (!e) return h('p', { class: 'cx-miss', text: 'No entry for ' + k });
+  const here = f => usedFlags.length > 0 && flagNames(f).some(n => usedFlags.includes(n));
+  const fl = e.flags || [], hereF = fl.filter(([f]) => here(f)), restF = fl.filter(([f]) => !here(f));
+  const ft = e.flagsTitle || (e.kind === 'Node' ? 'Parameters' : e.kind === 'Expression' ? 'Methods and fields' : e.kind === 'Env var' ? 'Values' : 'Options');
+  const head = h('header', { class: 'cx-head' }, h('code', { class: 'cx-name', text: k }), cxKind(e), h('span', { class: 'cx-say', html: rt(e.name || '') }));
+  const syn = h('p', { class: 'cx-syn' }, h('span', { text: e.kind === 'Node' ? 'in the editor' : 'usage' }), h('code', { text: e.use || k }));
+  const body = [];
+  if (e.sub && e.sub.length) body.push(h('p', { class: 'cx-h', text: 'Subcommands' }), cxRows(e.sub, () => false, 'Subcommands of ' + k));
+  if (fl.length) body.push(h('p', { class: 'cx-h', text: ft }), hereF.length && restF.length > 2 ? [cxRows(hereF, () => true, ft), h('details', { class: 'cx-more' }, h('summary', { text: restF.length + ' more ' + ft.toLowerCase() }), cxRows(restF, () => false, ft))] : cxRows(fl, here, ft));
+  if (e.ex && e.ex.length) body.push(h('p', { class: 'cx-h', text: 'Examples' }), h('ul', { class: 'cx-ex' }, e.ex.map(([c, d]) => h('li', null, h('code', { class: 'cx-c' + (e.kind === 'Node' || e.kind === 'Expression' || e.kind === 'Env var' ? ' nop' : ''), text: c }), h('span', { html: rt(d || '') })))));
+  if (e.out) body.push(h('p', { class: 'cx-h' }, 'Reading the output ', h('small', { text: e.out.cmd })), h('pre', { class: 'cx-out', tabindex: '0', text: e.out.text }), h('dl', { class: 'cx-keys' }, e.out.keys.map(([a, b]) => [h('dt', null, h('code', { text: a })), h('dd', { html: rt(b) })])));
+  if (e.trap) body.push(h('div', { class: 'cx-trap' }, icon('bulb'), h('div', null, h('b', { text: 'Watch out. ' }), h('span', { html: rt(e.trap) }))));
+  if (e.also && e.also.length) body.push(h('p', { class: 'cx-also' }, 'Related: ', e.also.map(a => h('code', { text: a }))));
+  if (firstIn && !opts.full) return h('section', { class: 'cx cx-mini', id: cxId(k) }, head, h('p', { class: 'cx-what', html: rt(e.what) }), syn,
+    hereF.length ? [h('p', { class: 'cx-h', text: 'Used in this lesson' }), cxRows(hereF, () => true, ft)] : null,
+    h('details', { class: 'cx-more' }, h('summary', null, 'Full entry · first met in ', h('b', { text: firstIn.title })), body));
+  return h('section', { class: 'cx', id: cxId(k) }, head, h('p', { class: 'cx-what', html: rt(e.what) }), syn, body);
+}
+// plain-text entry for "man <command>" in a terminal playground
+function manText(k) {
+  // man-page layout (option, then its meaning indented below): no column gaps, so the terminal wraps every line on a narrow pane
+  const e = CMDS[k], out = [k + ' — ' + (e.sim ? 'playground only. ' : '') + plain(e.name || ''), '', plain(e.what), '', 'USAGE', '  ' + (e.use || k)];
+  const tbl = (t, rows) => { if (!rows || !rows.length) return; out.push('', t.toUpperCase()); rows.forEach(([a, b]) => out.push('  ' + a, '      ' + plain(b))); };
+  tbl('Subcommands', e.sub); tbl(e.kind === 'Node' ? 'Parameters' : 'Options', e.flags);
+  if (e.ex && e.ex.length) { out.push('', 'EXAMPLES'); e.ex.forEach(([c, d]) => out.push('  ' + c, '      ' + plain(d || ''))); }
+  if (e.trap) out.push('', 'WATCH OUT', '  ' + plain(e.trap));
+  if (e.also && e.also.length) out.push('', 'SEE ALSO', '  ' + e.also.join(', '));
+  return out.join('\n');
+}
+function manLookup(q) {
+  q = q.trim().replace(/^["']|["']$/g, ''); if (CMDS[q]) return [q];
+  const low = q.toLowerCase(), exact = CMD_KEYS.filter(k => k.toLowerCase() === low); if (exact.length) return exact;
+  const pre = CMD_KEYS.filter(k => cxRe(k).test(q)); if (pre.length) return [pre[0]];
+  const tail = CMD_KEYS.filter(k => k.toLowerCase().endsWith(' ' + low)); if (tail.length === 1) return tail; // "man export:workflow" → n8n export:workflow
+  const near = CMD_KEYS.filter(k => k.toLowerCase().startsWith(low) || k.toLowerCase().split(/[\s:]/).includes(low)); if (near.length) return near.sort();
+  return CMD_KEYS.filter(k => k.toLowerCase().includes(low)).sort();
+}
 const cheatTable = rows => h('table', { class: 'cheat' }, h('tbody', null, rows.map(r => h('tr', null, h('td', { text: r[0] }), h('td', { html: rt(r[1]) })))));
 
 /* ---------- project modules: an app architecture that grows step by step ---------- */
@@ -1055,8 +1141,10 @@ function viewGlossary(pre) {
   return () => cleanups.forEach(f => f());
 }
 function viewCheat() {
-  $('#main').append(h('div', { class: 'wrap view-in' }, h('div', { class: 'ph' }, h('h1', { text: 'Cheat sheet' }), h('button', { class: 'btn sm noprint', type: 'button', onclick: () => print() }, icon('print'), 'Print'), h('p', { text: 'The key points and commands from every lesson on one page.' })),
-    C.modules.map((m, mi) => h('section', null, h('h2', { text: 'Module ' + (mi + 1) + ': ' + m.title }), m.lessons.map(l => { const r = l.cards.find(c => c.t === 'recap'); return h('div', { class: 'cs-l' }, h('h3', null, h('a', { href: '#/l/' + l.id + '/0', text: l.title }), isDone(l) ? h('span', { class: 'tag ok', style: { marginLeft: '8px' }, text: 'Done' }) : null), r ? h('ul', null, r.points.map(p => h('li', { html: rt(p) }))) : null, r && r.cheat ? cheatTable(r.cheat) : null); })))));
+  $('#main').append(h('div', { class: 'wrap view-in' }, h('div', { class: 'ph' }, h('h1', { text: 'Cheat sheet' }), h('button', { class: 'btn sm noprint', type: 'button', onclick: () => print() }, icon('print'), 'Print'), h('p', { text: 'The key points and commands from every lesson on one page.' + (CMD_KEYS.length ? ' The full command reference is at the end.' : '') })),
+    C.modules.map((m, mi) => h('section', null, h('h2', { text: 'Module ' + (mi + 1) + ': ' + m.title }), m.lessons.map(l => { const r = l.cards.find(c => c.t === 'recap'); return h('div', { class: 'cs-l' }, h('h3', null, h('a', { href: '#/l/' + l.id + '/0', text: l.title }), isDone(l) ? h('span', { class: 'tag ok', style: { marginLeft: '8px' }, text: 'Done' }) : null), r ? h('ul', null, r.points.map(p => h('li', { html: rt(p) }))) : null, r && r.cheat ? cheatTable(r.cheat) : null); }))),
+    CMD_KEYS.length ? h('section', { class: 'cx-ref' }, h('h2', { id: 'command-reference', text: 'Command reference' }), h('p', { class: 'dim', text: 'Every command, node, expression and setting the course teaches. Open one for the full entry; type man <name> in any terminal playground for the same text.' }),
+      [...new Set(Object.values(CMDS).map(e => e.kind || 'CLI'))].map(kd => h('div', { class: 'cx-group' }, h('h3', { text: kd }), Object.keys(CMDS).filter(k => (CMDS[k].kind || 'CLI') === kd).sort((x, y) => x.localeCompare(y)).map(k => h('details', { class: 'cx-ref-i' }, h('summary', null, h('code', { text: k }), h('span', { html: rt(CMDS[k].what) })), cxEntry(k, [], null, { full: true })))))) : null));
 }
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }

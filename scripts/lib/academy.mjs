@@ -169,12 +169,46 @@ function linux(problems) {
   return { stages: L.MODULES.map(m => m.title), lessons, met };
 }
 
+// A studio course with a command dictionary (COURSE.commands): every entry is complete, every "cmds" card names real entries,
+// and every command and flag a terminal playground types (goal solutions, Try chips) is explained in that lesson's cmds card.
+// The span logic matches cmdSpans() in src/academy/studio/engine.js.
+export function checkCommands(C, slug, problems) {
+  const D = C.commands, keys = Object.keys(D).sort((a, b) => b.length - a.length), at = m => problems.push(`${slug}: ${m}`);
+  const re = k => new RegExp(D[k].match || '(^|[\\s|;&(])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s=])', 'g');
+  const flagNames = spec => String(spec).split(/[\s,|]+/).filter(x => /^-/.test(x)).map(x => x.replace(/[=[].*$/, ''));
+  const spans = line => { const hits = []; for (const k of keys) { const r = re(k); let m; while ((m = r.exec(line))) { const st = m.index + m[0].length - m[0].trimStart().length, en = m.index + m[0].length; if (!hits.some(x => st < x.en && en > x.st)) hits.push({ k, st, en }); if (!m[0].length) r.lastIndex++; } } hits.sort((x, y) => x.st - y.st); return hits.map((x, i) => ({ k: x.k, flags: line.slice(x.en, i + 1 < hits.length ? hits[i + 1].st : line.length).replace(/'[^']*'|"[^"]*"/g, ' ').split(/\s+/).filter(t => /^--?[A-Za-z]/.test(t)).map(t => t.replace(/=.*$/, '')) })); };
+  const listed = new Set();
+  for (const [k, e] of Object.entries(D)) {
+    for (const f of ['name', 'what', 'use', 'ex', 'trap']) if (!e[f] || (Array.isArray(e[f]) && !e[f].length)) at(`command "${k}" has no ${f}`);
+    for (const a of e.also || []) if (!D[a]) at(`command "${k}" links to unknown "${a}"`);
+    if (e.match) try { new RegExp(e.match); } catch { at(`command "${k}" has a bad match regex`); }
+  }
+  for (const m of C.modules) for (const l of m.lessons) {
+    const card = l.cards.find(c => c.t === 'cmds'), here = new Set(card ? card.list : []);
+    for (const k of here) { if (!D[k]) at(`${l.id}: cmds card lists unknown "${k}"`); listed.add(k); }
+    for (const c of l.cards) if (c.t === 'play' && c.kind === 'terminal') {
+      const lines = [...(c.goals || []).flatMap(g => (g.solve || []).filter(x => typeof x === 'string')), ...(c.try || [])].filter(x => !/^(man|tldr)\b/.test(x));
+      if (lines.length && !card) at(`${l.id}: the terminal playground needs a "cmds" card`);
+      for (const line of lines) {
+        const sp = spans(line); if (!sp.length) at(`${l.id}: no dictionary entry explains "${line}"`);
+        for (const { k, flags } of sp) {
+          if (!here.has(k)) at(`${l.id}: "${k}" (in "${line}") is not in the lesson's cmds card`);
+          const known = new Set((D[k].flags || []).flatMap(([f]) => flagNames(f)));
+          for (const f of flags) if (!known.has(f)) at(`${l.id}: flag ${f} of "${k}" is used but not explained`);
+        }
+      }
+    }
+  }
+  for (const k of Object.keys(D)) if (!listed.has(k)) at(`command "${k}" is in no lesson's cmds card`);
+}
+
 // A studio course: run its modules (data and pure functions, no DOM) to read COURSE.
 function studio(dir, slug, meta, problems) {
   const files = meta.files || []; if (!files.length) { problems.push(`${slug}/index.md: a studio course lists its files`); return null; }
   let src; try { src = files.map(f => readFileSync(join(dir, slug, f), 'utf8')).join('\n;\n'); } catch (e) { problems.push(`${slug}: ${e.message}`); return null; }
   let C; try { C = vm.runInNewContext(src + '\n;COURSE', { console }); } catch (e) { problems.push(`${slug}: the course modules do not run: ${e.message}`); return null; }
   if (!C?.id || !C.title || !Array.isArray(C.modules)) { problems.push(`${slug}: COURSE needs id, title and modules`); return null; }
+  if (C.commands) checkCommands(C, slug, problems);
   const lessons = C.modules.flatMap((m, stage) => m.lessons.map(l => {
     const read = l.cards.find(c => c.t === 'read');
     const html = l.cards.map(c => c.t === 'read' ? (c.h ? `<h2>${rich(c.h)}</h2>` : '') + paras(c.body) : c.t === 'recap' ? `<ul>${(c.points || []).map(p => `<li>${rich(p)}</li>`).join('')}</ul>` : '').join('');

@@ -70,7 +70,7 @@
 .ac-prose .cmd { position: relative; margin: 14px 0; }
 .ac-prose .cmd pre, .ac-prose details.file pre { margin: 0; background: #0a1424; color: #cfe2f6; border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; padding-right: 76px; font: 12.5px/1.6 var(--mono); overflow-x: auto; white-space: pre; }
 .ac-prose .cmd .copy, .ac-prose .cmd .try { position: absolute; top: 8px; font: 600 .72rem var(--display); border-radius: 2px; cursor: pointer; padding: 4px 9px; }
-.ac-prose .cmd .copy { right: 8px; background: transparent; color: #cfe2f6; border: 1px solid #3c5a7d; }
+.ac-prose .cmd .copy { right: 8px; background: #0a1424; color: #cfe2f6; border: 1px solid #3c5a7d; }
 .ac-prose .cmd .try { position: static; display: inline-block; margin-top: 6px; background: var(--ac); color: var(--paper); border: 1px solid var(--ac); padding: 6px 12px; }
 .ac-prose .cmd .copy:hover { border-color: #cfe2f6; }
 .ac-prose details.file { border: 1px solid var(--rule-strong); border-radius: 2px; padding: 8px 12px; background: var(--paper-2); }
