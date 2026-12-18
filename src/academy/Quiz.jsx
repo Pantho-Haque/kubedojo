@@ -9,7 +9,7 @@ export default function Quiz({ lesson, picked, only }) {
     const got = picked?.[qi]; const right = got === q.answer;
     return (
       <div key={qi} className={'ac-q' + (right ? ' ok' : '')}>
-        <p dangerouslySetInnerHTML={{ __html: q.q }} />
+        <div className="ac-qt" dangerouslySetInnerHTML={{ __html: q.q }} />{/* a div, not a p: questions may hold <pre>, which a <p> cannot contain (the HTML parser splits it and hydration fails) */}
         <div className="ac-opts" role="group" aria-label={`Question ${qi + 1}`}>
           {q.options.map((o, oi) => (
             <button key={oi} type="button" className={got === oi ? (oi === q.answer ? 'right' : 'wrong') : ''} aria-pressed={got === oi} onClick={() => { event('quiz_answer', { lesson: lesson.id, q: qi + 1, correct: oi === q.answer }); answer(lesson.id, qi, oi); }} dangerouslySetInnerHTML={{ __html: o }} />

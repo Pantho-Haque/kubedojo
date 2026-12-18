@@ -7,7 +7,18 @@ import { event } from '@pantho075/trackima';
 const KEY = 'kd.academy.v1';
 const EMPTY = Object.freeze({ done: {}, quiz: {}, tasks: {}, ch: {}, step: {}, last: null });
 let state = null; const subs = new Set();
-const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d && d.v === 1 ? { ...EMPTY, ...d } : { ...EMPTY }; } catch { return { ...EMPTY }; } };
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+// Field by field, so a save edited by hand (or from an old version) cannot put a null where a page expects an object.
+function clean(d) {
+  if (!isObj(d) || d.v !== 1) return { ...EMPTY };
+  const out = { ...EMPTY, ...d }; // unknown keys (resets) are kept for the account sync
+  for (const k of ['done', 'quiz', 'tasks', 'ch', 'step']) if (!isObj(out[k])) out[k] = {};
+  out.quiz = Object.fromEntries(Object.entries(out.quiz).filter(([, v]) => isObj(v)));
+  if (!(isObj(out.last) && typeof out.last.href === 'string')) out.last = null;
+  if ('resets' in out && !isObj(out.resets)) delete out.resets;
+  return out;
+}
+const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return { ...EMPTY }; } };
 const write = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state })); } catch { /* private mode or full: progress lives for this visit only */ } };
 const get = () => (state ||= read());
 function update(fn) { const next = structuredClone(get()); fn(next); state = next; write(); subs.forEach(f => f()); }

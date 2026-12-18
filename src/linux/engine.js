@@ -1189,7 +1189,18 @@ function complete(w, line) {
   }
   return { word, cands };
 }
-function load(json) { try { const w = JSON.parse(json); if (w && w.v === WORLD.W_VERSION && w.at && w.at.length) return w; } catch (e) { } return null; }
+// A save edited by hand or cut short starts a fresh world instead of breaking the prompt: check what every command reads first.
+// ponytail: top-level shape only; a deeper corruption still surfaces as a command error, not a blank page.
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const okHost = h => isObj(h) && isObj(h.fs) && isObj(h.users) && Array.isArray(h.procs);
+function load(json) {
+  try {
+    const w = JSON.parse(json);
+    if (isObj(w) && w.v === WORLD.W_VERSION && isObj(w.hosts) && Object.values(w.hosts).every(okHost) && isObj(w.k8s) && Array.isArray(w.ev)
+      && Array.isArray(w.at) && w.at.length && w.at.every(x => isObj(x) && isObj(w.hosts[x.h]) && isObj(x.vars) && typeof x.cwd === 'string')) return w;
+  } catch (e) { }
+  return null;
+}
 
 /* vi's :w goes through the same permission rules as a redirect */
 function saveFile(w, path, text) {

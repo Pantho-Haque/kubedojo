@@ -1,10 +1,12 @@
 import type { Hono } from "hono";
 import { meRow, requireUser, sameOrigin, signOutCookies, type AppEnv } from "./auth";
-import { mergeScope } from "./merge";
+import { depthOf, mergeScope } from "./merge";
 
 const SCOPES = new Set(["academy", "blog", "go", "playground"]);
 // Progress is small (≈20 KB with every course done); the cap keeps parsing well inside the free plan's 10 ms of CPU.
 const MAX_SYNC_BYTES = 128 * 1024;
+// Real progress nests about 6 levels deep; anything far deeper is hostile and would overflow the stack in mergeScope.
+const MAX_DEPTH = 32;
 
 type ProgressRow = { scope: string; data: string; updated_at: number };
 type Obj = Record<string, unknown>;
@@ -38,6 +40,7 @@ export function progressRoutes(app: Hono<AppEnv>) {
     for (const [scope, data] of Object.entries(incoming)) {
       if (!SCOPES.has(scope)) return c.json({ error: `unknown progress scope: ${scope}` }, 400);
       if (!isObj(data)) return c.json({ error: `progress for ${scope} must be a JSON object` }, 400);
+      if (depthOf(data, MAX_DEPTH) > MAX_DEPTH) return c.json({ error: `progress for ${scope} is nested too deeply` }, 400);
     }
 
     const userId = c.get("userId"), db = c.env.DB;

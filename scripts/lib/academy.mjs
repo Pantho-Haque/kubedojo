@@ -214,7 +214,7 @@ function studio(dir, slug, meta, problems) {
     const html = l.cards.map(c => c.t === 'read' ? (c.h ? `<h2>${rich(c.h)}</h2>` : '') + paras(c.body) : c.t === 'recap' ? `<ul>${(c.points || []).map(p => `<li>${rich(p)}</li>`).join('')}</ul>` : '').join('');
     return { id: l.id, slug: l.id, title: l.title, emoji: '', stage, description: clip(plain(l.goal ? 'Learn to ' + l.goal : read ? String(read.body) : l.title)), html, quiz: [], practice: null, tries: [], quizN: l.cards.filter(c => c.t === 'quiz').length };
   }));
-  return { course: { title: C.title, subtitle: C.subtitle, description: C.tagline || C.subtitle, stages: C.modules.map(m => m.title), practice: null }, lessons,
+  return { course: { title: C.title, subtitle: C.subtitle, description: C.tagline || C.subtitle, stages: C.modules.map(m => m.title), practice: null, ...(C.modules.some(m => m.project) ? { project: true } : {}) }, lessons,
     module: `/* eslint-disable */\n// Generated from content/academy/${slug}/ (${files.join(', ')}) by scripts/build-academy.mjs. Do not edit.\n${src}\nexport default COURSE;\n` };
 }
 

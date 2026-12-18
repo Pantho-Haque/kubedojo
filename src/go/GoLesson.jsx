@@ -32,7 +32,7 @@ export default function GoLesson({ course, slug }) {
           {next ? <Link to={lessonHref(course.slug, next.slug)} title={next.title}>Next →</Link> : <Link to={`/academy/${course.slug}`}>Back to the course</Link>}
         </span>
       </nav>
-      <div className="ac-go-bench">{client ? <Suspense fallback={text}><Bench id={meta.id} /></Suspense> : text}</div>
+      <div className="ac-go-bench">{client ? <><h1 className="sr-only">{meta.title}</h1><Suspense fallback={text}><Bench id={meta.id} /></Suspense></> : text}</div>
     </div>
   );
 }

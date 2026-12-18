@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from '../../lib/router';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import { View } from '../View';
+import NotFound from '../../pages/NotFound';
 import type { Lesson } from '../../lib/data';
 import { useCatalog, program } from '../../lib/packs';
 import { href } from '../../lib/routes';
@@ -188,7 +189,7 @@ export function LessonWorkbench({ id }: { id: string }) {
   const { lessons } = useCatalog(), hydrated = useHydrated();
   const lesson = lessons.find((l) => l.id === id) || null;
   if (!lesson && hydrated) return (
-    <View><div className="page empty"><h3>That page doesn&apos;t exist.</h3><p>The link may be old or mistyped.</p><Link className="btn primary" href={href.learn}>Go to Learn</Link></div></View>
+    <NotFound />
   );
   return <Workbench mode="lesson" lesson={lesson} />;
 }

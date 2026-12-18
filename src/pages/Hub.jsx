@@ -62,7 +62,7 @@ function Bench() {
 
 function JumpBack() {
   const [last, setLast] = useState([]); // read after hydrating: the prerendered HTML has no history
-  useEffect(() => { try { const l = JSON.parse(localStorage.getItem('tinkerlab:last') || '{}'); setLast(T.filter(t => l[t.id]).map(t => ({ t, ...l[t.id] })).sort((a, b) => b.at - a.at)); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { try { const l = JSON.parse(localStorage.getItem('tinkerlab:last') || '{}'); setLast(T.filter(t => typeof l?.[t.id]?.href === 'string' && typeof l[t.id].title === 'string').map(t => ({ t, ...l[t.id] })).sort((a, b) => b.at - a.at)); } catch { /* storage blocked */ } }, []);
   if (!last.length) return null;
   return (
     <section className="wrap tl-back" aria-labelledby="tl-back">

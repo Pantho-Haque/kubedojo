@@ -19,7 +19,8 @@ function say(term, text, cls, man) {
 }
 // the scrollback is saved as linux-dojo saved it (kd.linux.term.v1): [tone, text, promptLength], promptLength only on commands
 const toSaved = lines => lines.slice(-300).map(l => (l.cmd ? ['c', (l.prompt || '') + l.text, (l.prompt || '').length] : [l.cls || 'o', l.text]));
-const fromSaved = s => (Array.isArray(s) ? s : []).map(([c, t, pl]) => (c === 'c' && pl ? { cmd: true, prompt: t.slice(0, pl), text: t.slice(pl) } : { text: t, cls: c }));
+// each saved line is [cls, text, promptLength?]; anything else (an edited or old save) is skipped
+const fromSaved = s => (Array.isArray(s) ? s : []).filter(x => Array.isArray(x) && typeof x[1] === 'string').map(([c, t, pl]) => (c === 'c' && pl ? { cmd: true, prompt: t.slice(0, pl), text: t.slice(pl) } : { text: t, cls: c }));
 
 export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
   const viz = useRef(null), check = useRef(() => {}), cur = useRef({ lessonId, onCommand }), W = useRef(null), after = useRef(() => {});

@@ -7,5 +7,5 @@ import NotFound from './NotFound';
 export default function CertificatePage() {
   const { track = '' } = useParams();
   if (!D.track(track)) return <NotFound />;
-  return <View><Certificate track={track} /></View>;
+  return <View><h1 className="sr-only">Certificate: {D.track(track)?.title}</h1><Certificate track={track} /></View>;
 }

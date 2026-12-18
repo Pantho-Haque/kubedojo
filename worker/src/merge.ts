@@ -18,6 +18,17 @@ type Obj = Record<string, unknown>;
 export type Reset = { id: string; at?: number; ids: string[] | "*" };
 
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const own = (o: Obj, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** How deeply `v` nests (iterative, so a hostile body cannot overflow the stack while we measure it). */
+export function depthOf(v: unknown, limit = Infinity): number {
+  let max = 0; const stack: [unknown, number][] = [[v, 0]];
+  while (stack.length) {
+    const [x, d] = stack.pop()!; if (d > max) { max = d; if (max > limit) return max; }
+    if (x && typeof x === "object") for (const y of Object.values(x as Obj)) if (y && typeof y === "object") stack.push([y, d + 1]);
+  }
+  return max;
+}
 const scalar = (v: unknown) => v === null || typeof v !== "object";
 
 export function deepMerge(a: unknown, b: unknown, inQuiz = false): unknown {
@@ -25,7 +36,10 @@ export function deepMerge(a: unknown, b: unknown, inQuiz = false): unknown {
   if (isObj(a) && isObj(b)) {
     if (typeof a.at === "number" && typeof b.at === "number") return b.at >= a.at ? b : a;
     const out: Obj = { ...a };
-    for (const [k, v] of Object.entries(b)) out[k] = k in a ? deepMerge(a[k], v, inQuiz || k === "quiz") : v;
+    for (const [k, v] of Object.entries(b)) {
+      if (k === "__proto__") continue; // never app data; assigning it would swap the object's prototype
+      out[k] = own(a, k) ? deepMerge(a[k], v, inQuiz || k === "quiz") : v; // own keys only: "constructor" or "toString" are data here
+    }
     return out;
   }
   if (Array.isArray(a) && Array.isArray(b) && a.every(scalar) && b.every(scalar)) return [...new Set([...a, ...b])];

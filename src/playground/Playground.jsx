@@ -39,6 +39,7 @@ export default function Playground() {
   return (
     <div className={'pg-root' + (noside ? ' noside' : '')} data-pane={pane} style={{ '--side-w': side + 'px', '--viz-w': viz ? viz + 'px' : 'minmax(420px, 1.15fr)' }}>
       <Header />
+      <h1 className="sr-only">Kubernetes playground</h1>
       <main>
         <Sidebar />
         <Gutter which="side" />

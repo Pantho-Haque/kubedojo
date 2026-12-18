@@ -8,7 +8,7 @@ import { Article } from './Article';
 export function ImportedArticle({ id }: { id: string }) {
   const { lessons, programs } = useCatalog(), i = lessons.findIndex((l) => l.id === id);
   if (!useHydrated()) return null;
-  if (i < 0) return <div className="page empty"><h3>No such article.</h3><p>It may belong to a lesson pack that is not installed in this browser.</p><Link className="btn primary" href={href.articles}>All articles</Link></div>;
+  if (i < 0) return <div className="page empty"><h1>No such article.</h1><p>It may belong to a lesson pack that is not installed in this browser.</p><Link className="btn primary" href={href.articles}>All articles</Link></div>;
   const l = lessons[i];
   return <Article lesson={l} prog={programs.find((p) => p.id === l.examples?.[0])} prev={lessons[i - 1]} next={lessons[i + 1]} />;
 }

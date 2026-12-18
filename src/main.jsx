@@ -21,7 +21,7 @@ const tree = <StrictMode><Router><App /></Router></StrictMode>;
 
 async function start() {
   const path = location.pathname.replace(/\/+$/, '');
-  if (!hash && root.hasAttribute('data-prerendered') && !path.startsWith('/app')) {
+  if (!hash && root.hasAttribute('data-prerendered') && !root.hasAttribute('data-not-found') && !path.startsWith('/app')) { // 404.html: markup is for another URL, so render, not hydrate
     const m = /^\/blog\/([\w-]+)$/.exec(path); if (m) await loadPost(m[1]); // the post must be in memory before hydrating, or the markup would not match
     const a = /^\/academy(?:\/([\w-]+))?/.exec(path); if (a) { const A = await loadAcademy(); await A.preloadRoute(path); if (a[1]) await (await import('./academy/data.js')).loadCourse(a[1]); } // same for an Academy page: its chunk and its course
     if (/^\/go(\/|$)/.test(path)) await loadGo(); // gothik's chunk too

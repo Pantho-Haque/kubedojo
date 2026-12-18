@@ -314,7 +314,7 @@
 :scope .badge.core { color: var(--accent); } :scope .badge.extended { color: var(--info); } :scope .badge.advanced { color: var(--c-heap); }
 
 :scope .empty { display: grid; place-items: center; text-align: center; gap: var(--s3); padding: var(--s8); color: var(--text-dim); }
-:scope .empty h3 { color: var(--text); font-size: var(--fs-lg); }
+:scope .empty h3, :scope .empty h1 { color: var(--text); font-size: var(--fs-lg); }
 
 /* toasts */
 :scope #toasts { position: fixed; right: var(--s4); bottom: calc(var(--status-h) + var(--s4)); display: grid; gap: var(--s2); z-index: 60; pointer-events: none; }

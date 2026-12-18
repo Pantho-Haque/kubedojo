@@ -22,3 +22,7 @@ src/go/generated/
 worker/.dev.vars
 worker/.wrangler
 .env*
+
+# browser test reports
+qa-report.json
+e2e-edge-report.json

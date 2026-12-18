@@ -35,7 +35,8 @@ const page = (path, html) => template.replace('<!--app-head-->', head(metaFor(pa
 const list = routes();
 for (const r of list) write(r === '/' ? 'index.html' : join(r.slice(1), 'index.html'), page(r, await render(r)));
 for (const r of shells()) write(join(r.slice(1), 'index.html'), page(r, '')); // the playground and Simulate are client-only: empty shells with the right title
-write('404.html', page('/__not-found__', await render('/__not-found__')));
+// served for every unknown URL, so the browser renders it fresh at that URL instead of hydrating (the trees differ per section: site, Academy, Go)
+write('404.html', page('/__not-found__', await render('/__not-found__')).replace('<div id="root" data-prerendered>', '<div id="root" data-prerendered data-not-found>'));
 console.log(`prerender: ${list.length} routes + ${shells().length} client-only shells + 404`);
 
 // ---- SEO files

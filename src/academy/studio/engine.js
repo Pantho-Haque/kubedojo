@@ -173,10 +173,17 @@ function load() {
   if (!raw) return blank();
   try {
     const o = JSON.parse(raw);
-    if (!o || typeof o !== 'object' || typeof o.les !== 'object' || !Array.isArray(o.days)) throw new Error('shape');
+    const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (!isO(o) || !isO(o.les) || !Array.isArray(o.days)) throw new Error('shape');
     // ponytail: one schema version; add `if (o.v === 1) o = migrate1to2(o)` when the shape changes.
     if (o.v !== VER) throw new Error('version');
-    const b = blank(); return Object.assign(b, o, { set: Object.assign(b.set, o.set) });
+    // field by field: a value of the wrong type (null, a string, an array) falls back to the default instead of crashing a render later
+    const b = blank(), same = (x, d) => d === null ? x === null || isO(x) : Array.isArray(d) ? Array.isArray(x) : isO(d) ? isO(x) : typeof x === typeof d;
+    for (const k of Object.keys(o)) if (!(k in b) || same(o[k], b[k])) b[k] = k === 'set' ? Object.assign(b.set, o.set) : o[k];
+    for (const [id, l] of Object.entries(b.les)) if (!isO(l) || !Array.isArray(l.c)) delete b.les[id];
+    if (b.pos && typeof b.pos.l !== 'string') b.pos = null;
+    b.days = b.days.filter(Number.isFinite);
+    return b;
   } catch (e) { corrupt = true; try { localStorage.setItem(KEY + ':backup', raw); } catch (_) {} return blank(); }
 }
 let S = load();

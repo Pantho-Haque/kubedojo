@@ -191,8 +191,9 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
   // 2. One Tap / "Continue as …": the page posts Google's credential here.
   app.post("/auth/one-tap", async (c) => {
     if (!sameOrigin(c)) return c.json({ error: "cross-site request refused" }, 403);
-    const { credential } = await c.req.json<{ credential?: string }>().catch(() => ({ credential: undefined }));
-    if (!credential) return c.json({ error: "missing credential" }, 400);
+    const body: unknown = await c.req.json().catch(() => null);
+    const credential = body && typeof body === "object" ? (body as { credential?: unknown }).credential : undefined; // the body may be null, a string, a number
+    if (typeof credential !== "string" || !credential) return c.json({ error: "missing credential" }, 400);
     try {
       const user = await login(c, await verifyGoogleIdToken(credential, c.env.GOOGLE_CLIENT_ID));
       return c.json({ isNew: user.isNew });
@@ -228,11 +229,13 @@ export function authRoutes(app: import("hono").Hono<AppEnv>) {
   //   { displayName: "Ada" } sets it; { displayName: null } goes back to the Google name.
   app.patch("/api/me", requireUser, async (c) => {
     if (!sameOrigin(c)) return c.json({ error: "cross-site request refused" }, 403);
-    const body = await c.req.json<{ displayName?: unknown }>().catch(() => null);
-    if (!body || !("displayName" in body)) return c.json({ error: "expected { displayName }" }, 400);
-    const v = body.displayName;
+    const body: unknown = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body) || !("displayName" in body)) return c.json({ error: "expected { displayName }" }, 400);
+    const v = (body as { displayName: unknown }).displayName;
     const name = v === null ? null : typeof v === "string" ? v.replace(/\s+/g, " ").trim() : undefined;
     if (name === undefined || (name !== null && (name.length < 1 || name.length > 60))) return c.json({ error: "a display name is 1 to 60 characters" }, 400);
+    // control characters, and direction overrides that can make a name read backwards ("abc\u202Egnp.exe")
+    if (name !== null && /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/.test(name)) return c.json({ error: "a display name cannot contain control or direction characters" }, 400);
     await c.env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(name, c.get("userId")).run();
     const me = await meRow(c.env.DB, c.get("userId"));
     if (!me) { signOutCookies(c); return c.json({ error: "sign in required" }, 401); }

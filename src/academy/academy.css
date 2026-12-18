@@ -138,7 +138,7 @@
 .ac-quiz h2 { font: 600 1.25rem var(--display); margin-bottom: 12px; }
 .ac-q { border: 1px solid var(--rule-strong); border-radius: 2px; padding: 14px 16px; margin: 12px 0; background: var(--paper); }
 .ac-q.ok { border-color: var(--good); }
-.ac-q > p:first-child { font-weight: 600; margin-bottom: 10px; }
+.ac-q > .ac-qt { font-weight: 600; margin-bottom: 10px; } .ac-qt pre { font-weight: 400; }
 .ac-opts { display: grid; gap: 6px; }
 .ac-opts button { text-align: left; font: inherit; color: var(--ink); background: var(--paper-2); border: 1px solid var(--rule-strong); border-radius: 2px; padding: 9px 12px; cursor: pointer; }
 .ac-opts button:hover { border-color: var(--ac); }
