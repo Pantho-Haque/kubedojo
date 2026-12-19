@@ -278,7 +278,8 @@ function Stage(W, H, title, opt) {
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     const fixedNow = opt.h && !mqNarrow.matches; // fixed-height boards fall back to normal panning stages on phones
     sv.style.height = fixedNow ? opt.h + 'px' : '';
-    if (!(mqFit.matches && (doc.body.classList.contains('has-ol') || !!sv.closest('.split'))) && !fixedNow) { svi.style.width = svi.style.height = ''; svi.style.maxWidth = 'calc(50vh * ' + (W / H).toFixed(3) + ')'; return; }
+    const L = sv.closest('.lesson.split'), splitFit = !!L && getComputedStyle(L).gridTemplateColumns.trim().split(/\s+/).length > 1; // two columns = the lesson has the screen's height, whatever the window size
+    if (!((mqFit.matches && doc.body.classList.contains('has-ol')) || splitFit) && !fixedNow) { svi.style.width = svi.style.height = ''; svi.style.maxWidth = 'calc(50vh * ' + (W / H).toFixed(3) + ')'; return; }
     const cw = sv.clientWidth, ch = sv.clientHeight; if (!cw || !ch) return;
     const w = Math.min(cw, ch * W / H); svi.style.maxWidth = 'none'; svi.style.width = w + 'px'; svi.style.height = (w * H / W) + 'px';
   }) : null;

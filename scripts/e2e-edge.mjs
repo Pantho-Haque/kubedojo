@@ -137,7 +137,7 @@ if (on('input')) {
   if (!targets.length) targets = ['/app', '/blog', '/go/playground', '/go/glossary', '/academy/n8n-automation/webhooks', '/academy/n8n-automation/self-host', '/academy/n8n-automation/expressions', '/academy/n8n-automation/items', '/academy/n8n-automation/glossary', routes.find(r => /^\/academy\/linux\/[^/]+$/.test(r)), routes.find(r => /^\/academy\/docker\/[^/]+$/.test(r)), routes.find(r => /^\/academy\/kubernetes\/[^/]+$/.test(r))].filter(Boolean);
   // one route per course / section is enough: same component, same inputs
   const pick = new Map(); for (const r of targets) { const k = r.split('/').slice(0, 3).join('/') + ':' + inputRoutes.get(r); if (!pick.has(k)) pick.set(k, r); }
-  for (const extra of ['/academy/n8n-automation/webhooks', '/academy/n8n-automation/self-host', '/academy/n8n-automation/expressions', '/academy/n8n-automation/ai-agent']) pick.set(extra, extra);
+  for (const extra of ['/academy/n8n-automation/webhooks', '/academy/n8n-automation/self-host', '/academy/n8n-automation/expressions', '/academy/n8n-automation/ai-agent', '/academy/mcp/json-rpc', '/academy/mcp/transports', '/academy/mcp/hosts-config', '/academy/mcp/debug-ship', '/academy/mcp/build-server']) pick.set(extra, extra);
   console.log('input targets:', pick.size);
   await pool([...pick.values()], 3, { width: 1280, height: 860 }, async (p, r) => {
     await p.goto(base + r, { wait: 1500 });

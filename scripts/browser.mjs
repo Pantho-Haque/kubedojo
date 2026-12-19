@@ -22,7 +22,7 @@ async function openPage(port, { width = 1440, height = 900, mobile = false, sche
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const pending = new Map(); const handlers = {};
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); } else if (d.method && handlers[d.method]) for (const h of handlers[d.method]) h(d.params); };
-  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; const tm = setTimeout(() => { if (pending.delete(i)) rej(new Error('CDP ' + method + ' got no reply in 30 s')); }, 30000); pending.set(i, { res: v => { clearTimeout(tm); res(v); }, rej: e => { clearTimeout(tm); rej(e); } }); ws.send(JSON.stringify({ id: i, method, params })); }); // a lost reply fails the probe instead of hanging the suite
   const on = (ev, cb) => { (handlers[ev] ||= []).push(cb); };
   const page = { errors: [], requests: [], send, on };
   on('Runtime.exceptionThrown', p => page.errors.push('exception: ' + (p.exceptionDetails.exception?.description || p.exceptionDetails.text)));

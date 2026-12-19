@@ -26,3 +26,4 @@ worker/.wrangler
 # browser test reports
 qa-report.json
 e2e-edge-report.json
+e2e-*-report.json

@@ -643,16 +643,17 @@ main{container-type:inline-size;container-name:studio} /* layouts follow the col
 .split .card h2{font-size:22px;margin:0 0 8px}
 .split .card .goalbox{margin-bottom:12px;padding:10px 14px}
 /* an animated figure never scrolls: that card does not scroll either, and the figure takes the room left */
-.split .card.t-viz{overflow:hidden}
+.split .card.t-viz{overflow-y:auto} /* fits on tall screens; on a short window the card scrolls so the figure keeps a readable size */
 .split .card.t-viz:has(details[open]){overflow-y:auto} /* "Read every step as text" opened: that text may scroll */
-.split .t-viz .viz{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:4px!important}
+.split .t-viz .viz{flex:1 1 0;min-height:auto;display:flex;flex-direction:column;margin-top:4px!important}
 .split .t-viz .viz>*{flex-shrink:0}
-.split .t-viz .viz>.stage{flex:1 1 0;min-height:70px}
+.split .t-viz .viz>.stage{flex:1 1 0;min-height:min(200px,32vh)}
 .split .stage,.lpane .stage{display:flex;flex-direction:column}
 .split .stage .sv,.lpane .stage .sv{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .split .stage .vars,.lpane .stage .vars{flex:none;padding:5px 10px}
 .split .t-viz .prose p{margin:0 0 6px}
 .split .bar{position:static;margin-top:10px;flex:none}
+@container studio (max-width:1100px){.split .bar-in{flex-wrap:wrap}.split .fb{order:-1;flex-basis:100%;max-height:22vh}.split .bar .pri{flex:1}} /* the lesson column is narrow: the message gets its own row, not one word per line */
 .lpane{min-height:0;height:100%;overflow:hidden;display:flex;flex-direction:column;container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px}
 .pane-in{flex:1;min-height:0;display:flex;flex-direction:column}
 .pane-h{flex:none;display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
@@ -682,7 +683,7 @@ main{container-type:inline-size;container-name:studio} /* layouts follow the col
 .lpane .codew .out{max-height:90px;min-height:36px;margin-top:6px}
 .turn-n{margin:12px 0 8px;color:var(--dim);font-size:15px}
 /* narrow: one column and the page scrolls (the host is not given a height there) */
-@container studio (max-width:900px){.lesson.split{grid-template-columns:minmax(0,1fr);height:auto}.split .lmain{height:auto}.split .card{overflow:visible}.lpane{height:auto;overflow:visible}.lpane .play{grid-template-columns:minmax(0,1fr)}.lpane .side{overflow:visible}.lpane .side>.termw{flex:none;height:260px}}
+@container studio (max-width:900px){.lesson.split{grid-template-columns:minmax(0,1fr);height:auto}.split .lmain{height:auto}.split .card{overflow:visible}.lpane{height:auto;overflow:visible}.lpane .play{grid-template-columns:minmax(0,1fr)}.lpane .side{overflow:visible}.lpane .side>.termw{flex:none;height:260px}.split .card.t-viz{overflow:visible}.split .t-viz .viz,.split .t-viz .viz>.stage,.lpane .stage-col>.stage{flex:none;min-height:0}.split .stage .sv,.lpane .stage .sv{flex:none;display:block;overflow-x:auto;overflow-y:hidden}} /* narrow: figures take their natural height and pan sideways, instead of being squeezed into the flex room left (they were 70px tall on phones) */
 .split .card pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden} /* code wraps in the card: no sideways scroll */
 /* the figure's caption, controls and "predict" box, compact as in the original full-window layout */
 .split .cap{min-height:0;padding:6px 2px 2px}

@@ -21,6 +21,7 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "qa": "node scripts/qa.mjs",
     "e2e:edge": "node scripts/e2e-edge.mjs",
+    "e2e:course": "node scripts/e2e-course.mjs",
     "typecheck": "tsc -p src/go && pnpm -C worker typecheck",
     "wrangler": "pnpm -C worker exec wrangler",
     "worker:dev": "pnpm -C worker dev",
