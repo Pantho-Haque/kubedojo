@@ -2,7 +2,7 @@
 // Every card of every lesson, at desktop and phone size: no errors, the page never scrolls on desktop (phones stack and scroll), figures fit their box,
 // nothing overflows sideways, no "undefined"/"NaN" text; every playground goal is reached by its "Show me", and
 // no terminal line it types is "command not found".
-//   usage: npm run build && node scripts/e2e-course.mjs <slug>      writes e2e-<slug>-report.json; exits 1 if anything failed
+//   usage: npm run build && [ONLY=lesson,ids] node scripts/e2e-course.mjs <slug>      writes e2e-<slug>-report.json; exits 1 if anything failed
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +16,8 @@ const slug = process.argv[2]; if (!slug || !/^[\w-]+$/.test(slug)) { console.err
 const dir = join(root, 'content/academy/' + slug + '/');
 const files = matter(readFileSync(dir + 'index.md', 'utf8')).data.files;
 const C = vm.runInNewContext(files.map(f => readFileSync(dir + f, 'utf8')).join('\n;\n') + '\n;COURSE', {});
-const lessons = C.modules.flatMap(m => m.lessons);
+const only = (process.env.ONLY || '').split(',').filter(Boolean); // ONLY=id1,id2 re-checks just those lessons
+const lessons = C.modules.flatMap(m => m.lessons).filter(l => !only.length || only.includes(l.id));
 const server = spawn('node', [join(root, 'scripts/serve.mjs'), String(PORT)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const b = await launch(); const findings = []; let checks = 0; const t0 = Date.now();
 const fail = (where, what, detail = '') => { findings.push({ where, what, detail: String(detail).slice(0, 300) }); console.log(`FAIL ${where}: ${what}${detail ? '  ' + String(detail).slice(0, 200) : ''}`); };
@@ -35,7 +36,7 @@ async function card(p, l, i, phone) {
       if (st.getClientRects().length && sv.clientHeight < 150) out.push('figure squeezed to ' + sv.clientHeight + 'px');
       if (getComputedStyle(sv).overflowY !== 'visible' && g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom > 2 && sv.scrollWidth <= sv.clientWidth + 2) out.push('figure clipped by ' + Math.round(g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom) + 'px'); }
     const txt = r.textContent; if (/\\bundefined\\b|\\bNaN\\b|\\[object Object\\]/.test(txt)) out.push('bad text: ' + (txt.match(/.{0,40}(undefined|NaN|\\[object Object\\]).{0,40}/) || [''])[0]);
-    if (/\\[\\[[^\\]]+\\]\\]/.test(txt)) out.push('unrendered glossary link: ' + txt.match(/\\[\\[[^\\]]+\\]\\]/)[0]);
+    const prose = [...r.querySelectorAll('pre, code')].reduce((t, c) => t.replace(c.textContent, ''), txt); if (/\\[\\[[^\\]]+\\]\\]/.test(prose)) out.push('unrendered glossary link: ' + prose.match(/\\[\\[[^\\]]+\\]\\]/)[0]);
     return out; })()`);
   checks++; for (const x of m) fail(where, x);
   if (c.t === 'play' && !phone) {

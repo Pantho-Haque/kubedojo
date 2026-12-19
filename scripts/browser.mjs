@@ -7,6 +7,10 @@ import { join } from 'node:path';
 
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Chrome never recovers from some stalls (for example after the Mac sleeps with the lid closed): every later call would
+// wait 30 s and a suite could run for hours. After 10 timeouts in a row with no reply in between (short stalls of 4–5 do recover), stop with a clear message.
+let stalls = 0;
+const stalled = method => { if (++stalls < 10) return; console.error(`FATAL Chrome stopped answering DevTools calls (last: ${method}). Did the machine sleep? Re-run the suite.`); process.exit(3); };
 
 export async function launch() {
   const port = 9300 + Math.floor(Math.random() * 500); const dir = mkdtempSync(join(tmpdir(), 'kd-chrome-'));
@@ -21,8 +25,8 @@ async function openPage(port, { width = 1440, height = 900, mobile = false, sche
   const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const pending = new Map(); const handlers = {};
-  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); } else if (d.method && handlers[d.method]) for (const h of handlers[d.method]) h(d.params); };
-  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; const tm = setTimeout(() => { if (pending.delete(i)) rej(new Error('CDP ' + method + ' got no reply in 30 s')); }, 30000); pending.set(i, { res: v => { clearTimeout(tm); res(v); }, rej: e => { clearTimeout(tm); rej(e); } }); ws.send(JSON.stringify({ id: i, method, params })); }); // a lost reply fails the probe instead of hanging the suite
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { stalls = 0; const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); } else if (d.method && handlers[d.method]) for (const h of handlers[d.method]) h(d.params); };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; const tm = setTimeout(() => { if (pending.delete(i)) { stalled(method); rej(new Error('CDP ' + method + ' got no reply in 30 s')); } }, 30000); pending.set(i, { res: v => { clearTimeout(tm); res(v); }, rej: e => { clearTimeout(tm); rej(e); } }); ws.send(JSON.stringify({ id: i, method, params })); }); // a lost reply fails the probe instead of hanging the suite
   const on = (ev, cb) => { (handlers[ev] ||= []).push(cb); };
   const page = { errors: [], requests: [], send, on };
   on('Runtime.exceptionThrown', p => page.errors.push('exception: ' + (p.exceptionDetails.exception?.description || p.exceptionDetails.text)));

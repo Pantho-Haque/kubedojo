@@ -19,7 +19,7 @@ This repo is **Tinkerlab**: KubeDojo, gothik (Go) and the Full-Stack AI courses 
 | Path | What |
 | --- | --- |
 | `/` | Home: every course, playground and practice page, by category (`src/pages/Hub.jsx`, catalogue in `src/site/catalog.js`) |
-| `/academy` | **The Academy: all 18 courses in 3 categories**: Kubernetes & DevOps, Go, AI & ML |
+| `/academy` | **The Academy: all 20 courses in 3 categories**: Kubernetes & DevOps, Go, AI & ML |
 | `/academy/<course>/<lesson>` | Every lesson, whatever its engine |
 | `/kubernetes`, `/app`, `/blog` | KubeDojo's home, cluster playground and guides |
 | `/go/*` | gothik's playground, internals labs, compare, practice and reference (`src/go/`) |
