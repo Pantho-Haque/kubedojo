@@ -87,6 +87,14 @@ Also update:
 - the course count in `README.md`;
 - `e2e-edge.mjs`: add the new terminal and code lessons to the input-phase `extra` list.
 
+### The Quiz arena's knowledge base: `content/quiz/<slug>.json`
+Every course's quiz cards go into the Quiz arena (`/academy/quiz`) automatically (`scripts/lib/quizbank.mjs`). Top it up so every lesson has **at least 4 questions**:
+- Shape: a studio quiz card plus `l` (the lesson id) and optional `try` (one command for the practice window that shows the answer). Every wrong mcq option needs a `whyNot`.
+- Questions must make sense out of context: the learner meets them shuffled with other courses.
+- A `try` must run in that lesson's own playground. Check it the way the unit tests run lines.
+- The arena shuffles the options, so don't rely on position. Options like "both of the above" keep their order.
+- Check: `node --test scripts/quiz-bank.test.mjs`.
+
 ## Phase 6: browser tests and the bug hunt
 Chrome is not installed on this Mac. Use the headless shell:
 ```bash
@@ -96,6 +104,7 @@ npm run build
 ```
 Then run the same way:
 - `node scripts/e2e-edge.mjs` (about 20 minutes);
+- `ONLY=<slug> node scripts/e2e-quiz.mjs courses` (a few minutes): a full quiz on the course, every question answered from the bank, every `try` run in the practice window;
 - `node scripts/qa.mjs` (about 6 minutes).
 
 Rules for running them:

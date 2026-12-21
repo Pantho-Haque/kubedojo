@@ -1,0 +1,803 @@
+[
+ {
+  "l": "git-objects",
+  "q": "You commit `a/notes.txt` and `b/copy.txt`, and both files contain exactly the same bytes. How many blob objects does Git create for them?",
+  "options": [
+   "Two: the folders differ, so the ids differ",
+   "Two: one blob per file name",
+   "Three: one per file and one for the commit",
+   "One: both names point to the same blob"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "A blob id comes from the content only. The folder is recorded in a tree, not in the blob.",
+   "1": "File names are not stored in a blob. They live in the tree that lists the blob, so a second name costs nothing.",
+   "2": "A commit is its own kind of object, not a blob. And the two files share one blob."
+  },
+  "why": "A blob is named by the hash of its content. Same bytes, same id, one object. The names `a/notes.txt` and `b/copy.txt` are entries in two different trees that both list that one blob id. This is why copying a big file into two folders does not double the repository."
+ },
+ {
+  "l": "git-objects",
+  "q": "Look at the commit object printed by `git cat-file -p HEAD`. How can you tell this is the very first commit of the repository?",
+  "code": "tree aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7\nauthor You <you@example.com> 1765000000 +0000\ncommitter You <you@example.com> 1765000000 +0000\n\nAdd hello",
+  "options": [
+   "The `tree` line is missing",
+   "There is no `parent` line, so it has no parent",
+   "The timestamp is a round number",
+   "The author and the committer are the same person"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Every commit has exactly one `tree` line: it names the snapshot. Without it there would be nothing to check out.",
+   "2": "The number is just a Unix timestamp (seconds). It is the same format on every commit.",
+   "3": "Author and committer are usually the same person on any commit. That says nothing about history."
+  },
+  "why": "A commit lists one `parent` line for each parent: one for a normal commit, two for a merge, none for a root commit. The tree line is always there, and the author and committer lines are just who and when."
+ },
+ {
+  "l": "git-objects",
+  "t": "multi",
+  "q": "Which of these are stored inside a commit object itself? (choose all that apply)",
+  "options": [
+   "The id of one tree: the snapshot of the whole project",
+   "The full content of every file in the snapshot",
+   "The ids of its parent commits",
+   "The name of the branch it was made on",
+   "The author, committer, dates and message"
+  ],
+  "answer": [
+   0,
+   2,
+   4
+  ],
+  "whyNot": {
+   "1": "File content lives in blobs. The commit only points to the tree, which points to the blobs.",
+   "3": "Branch names live in `.git/refs/heads/`. A commit does not know which branches point at it."
+  },
+  "why": "A commit is a small text object: tree, parents, author, committer, message. Everything else is reached by following ids. Because the id is a hash of all of that, changing the message, the parent or the tree gives a **new** commit."
+ },
+ {
+  "l": "git-objects",
+  "t": "order",
+  "q": "Order the objects Git follows to print the content of `hello.txt` as of the latest commit on main.",
+  "items": [
+   "`.git/HEAD` names the branch (`refs/heads/main`)",
+   "The branch file holds a commit id",
+   "The commit points to its root tree",
+   "The tree lists `hello.txt` with a blob id",
+   "The blob holds the bytes of the file"
+  ],
+  "why": "ref, then commit, then tree, then blob. Each step is a lookup by id in `.git/objects`. This chain is also why `git cat-file -p HEAD^{tree}` shows names and blob ids but not the file content."
+ },
+ {
+  "l": "git-staging",
+  "q": "The working tree looks like this in `git status -s`. You now run `git commit -am \"Fix totals\"`. Which files go into the commit?",
+  "code": " M README.md\n M cart.js\n?? notes.txt",
+  "options": [
+   "Nothing: no file was staged first",
+   "Only cart.js",
+   "README.md, cart.js and notes.txt",
+   "README.md and cart.js"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "`-a` does the staging itself (for tracked files), so no earlier `git add` is needed.",
+   "1": "`-a` stages every modified tracked file, not a chosen one. README.md goes in too, whether you wanted it or not.",
+   "2": "Files marked `??` are untracked. `-a` never adds new files; you need `git add notes.txt` for that."
+  },
+  "why": "`git commit -a` stages all modified and deleted **tracked** files, then commits. It skips untracked files. That makes it quick and also how a stray debug edit in README.md ships. Stage by name and check `git diff --staged` first.",
+  "try": "git status -s"
+ },
+ {
+  "l": "git-staging",
+  "q": "After a few edits you run `git diff --stat`. `notes.txt` exists in the folder but is not in this output. Why?",
+  "code": " README.md | 1 +\n cart.js   | 2 +-\n 2 files changed, 2 insertions(+), 1 deletion(-)",
+  "options": [
+   "The `--stat` option hides new files",
+   "It is already staged",
+   "It is ignored by `.gitignore`",
+   "It is untracked: `git diff` only compares files Git already tracks"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "`--stat` only summarises the diff. Files that have a diff are all listed, new tracked files included once they are added.",
+   "1": "A staged file would show in `git diff --staged`, and `git status -s` would mark it `A`.",
+   "2": "An ignored file would not show in `git status` either. Here `git status -s` lists it as `??`, so it is untracked, not ignored."
+  },
+  "why": "`git diff` compares the working tree with the index, file by file, for files the index knows. A brand-new file is unknown until `git add`, so it has no diff. `git status` is the command that lists untracked files.",
+  "try": "git diff --stat"
+ },
+ {
+  "l": "git-staging",
+  "q": "`git status -s` prints `MM cart.js`. What happened to cart.js?",
+  "options": [
+   "The file was staged and then deleted",
+   "You staged a change, then edited the file again",
+   "The file is new and staged",
+   "The file has a merge conflict"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A deletion shows as `D` in one of the columns, not `M`.",
+   "2": "A new staged file shows `A ` (an A in the first column).",
+   "3": "Conflicts show as `UU` (or `AA`, `DU` and so on), not `MM`."
+  },
+  "why": "The first column is the index versus HEAD, the second is the working tree versus the index. `MM` means both differ: the staged version is not the version on disk. Committing now would commit the staged one and leave the later edit behind."
+ },
+ {
+  "l": "git-staging",
+  "t": "fill",
+  "q": "Complete the command that shows what is staged, that is, what the next commit would contain.",
+  "answer": [
+   "--staged",
+   "--cached"
+  ],
+  "pre": "git diff ",
+  "why": "`git diff` alone shows unstaged edits. `--staged` (older name `--cached`) compares the index with HEAD. Run it right before `git commit` to see exactly what you are about to commit."
+ },
+ {
+  "l": "git-staging",
+  "t": "order",
+  "q": "Order the careful way to commit one fix: see which files changed, read the unstaged changes, stage the file by name, review what is staged, then commit.",
+  "items": [
+   "git status",
+   "git diff",
+   "git add cart.js",
+   "git diff --staged",
+   "git commit -m \"Fix totals\""
+  ],
+  "why": "Look, stage on purpose, look again, commit. The second look (`git diff --staged`) is the one people skip, and it is where a stray `console.log` gets caught."
+ },
+ {
+  "l": "git-refs",
+  "t": "fill",
+  "q": "A branch is a file holding one commit id: 40 hex characters plus a newline. How many bytes is that?",
+  "answer": [
+   "41"
+  ],
+  "why": "40 characters for the SHA-1 id and 1 for the newline: 41 bytes. Creating a branch writes only that file, which is why branches are free. (Repositories using SHA-256 would use 64 characters, but the default is still SHA-1.)",
+  "try": "cat .git/refs/heads/main"
+ },
+ {
+  "l": "git-refs",
+  "q": "This is the history on main. Which commit does `git rev-parse HEAD~2` print the full id of?",
+  "code": "25d8c94 (HEAD -> main) Add payments\n101f0f2 Add cart\n18eaa02 Add README",
+  "options": [
+   "18eaa02 Add README",
+   "101f0f2 Add cart",
+   "25d8c94 Add payments",
+   "Nothing: only HEAD~1 exists"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is `HEAD~1`, one step back.",
+   "2": "That is `HEAD` itself (the same as `HEAD~0`).",
+   "3": "`~N` goes N first-parents back, for any N the history is long enough for."
+  },
+  "why": "`HEAD~2` is the grandparent of HEAD: the commit two steps back along first parents. `git rev-parse` turns any revision expression into the full 40-character id.",
+  "try": "git rev-parse HEAD~2"
+ },
+ {
+  "l": "git-refs",
+  "q": "You are on `main`. You run `git branch hotfix` and then make one commit. Which branch contains the new commit?",
+  "options": [
+   "Both main and hotfix",
+   "main only",
+   "Neither: you are on a detached HEAD",
+   "hotfix only"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Only the branch HEAD names moves when you commit. hotfix stays where it was created.",
+   "2": "HEAD still holds `ref: refs/heads/main`, so it is attached to main, not detached.",
+   "3": "`git branch hotfix` creates the pointer but does **not** switch to it. HEAD still names main."
+  },
+  "why": "`git branch <name>` only writes a new ref. `git switch <name>` (or `git switch -c <name>`, which does both) changes what HEAD names. The commit moves the branch HEAD names, here main, and hotfix is left one commit behind."
+ },
+ {
+  "l": "git-refs",
+  "t": "multi",
+  "q": "You committed on a detached HEAD, then ran `git switch main`. Git warned that commit f45e43d is not connected to any branch. Which actions keep that commit? (choose all that apply)",
+  "options": [
+   "`git switch -c rescue f45e43d`",
+   "`git switch main` again",
+   "`git branch rescue f45e43d`",
+   "`git gc`",
+   "Find the id in `git reflog` if you lost the warning, then run `git branch` on it"
+  ],
+  "answer": [
+   0,
+   2,
+   4
+  ],
+  "whyNot": {
+   "1": "Main never contained the commit, so switching back does not bring it in.",
+   "3": "`gc` removes unreachable objects (after their reflog entries expire). It is the opposite of saving the commit."
+  },
+  "why": "A commit is kept as long as a ref (or the reflog) can reach it. Give it a branch name before it expires and it is safe. The warning prints the exact `git branch` command, and the reflog remembers the id if you scrolled past it."
+ },
+ {
+  "l": "git-merge",
+  "q": "main is at cf78fe0 and `fix-typo` is one commit ahead of it. You run `git merge --no-ff fix-typo`. What is the result?",
+  "options": [
+   "A fast-forward: main moves to fix-typo and no commit is created",
+   "A conflict, because both branches touched README.md",
+   "A new merge commit with two parents; main no longer just slides forward",
+   "Nothing: `--no-ff` only works on diverged branches"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That is what happens **without** `--no-ff`. The flag forbids the fast-forward.",
+   "1": "Only fix-typo changed anything since the common ancestor, so there is nothing to conflict.",
+   "3": "`--no-ff` is exactly for the case where a fast-forward was possible: it forces a merge commit anyway."
+  },
+  "why": "`--no-ff` always records a merge commit, even when Git could slide the pointer. Teams use it to keep a visible \"this branch landed here\" bubble in the graph. The merge commit has two parents: the old main tip and the branch tip.",
+  "try": "git merge --no-ff fix-typo"
+ },
+ {
+  "l": "git-merge",
+  "q": "You are on `main`. Which command lists the commits that `git merge discount` would bring in, meaning commits on `discount` that are not on `main`?",
+  "options": [
+   "`git log main discount --oneline`",
+   "`git diff main discount`",
+   "`git log main..discount --oneline`",
+   "`git log discount..main --oneline`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Listing both revisions shows everything reachable from either of them, not the difference.",
+   "1": "`git diff` shows changes in content, not the list of commits.",
+   "3": "That is the reverse: commits on main that discount lacks (what discount would get by merging main in)."
+  },
+  "why": "`A..B` means \"reachable from B but not from A\". So `main..discount` is the incoming work. The same notation works for `git push` previews (`origin/main..main`) and for what a rebase would replay.",
+  "try": "git log main..discount --oneline"
+ },
+ {
+  "l": "git-merge",
+  "q": "You are on `main` and run `git merge discount`. What does the part between `<<<<<<< HEAD` and `=======` hold?",
+  "code": "<<<<<<< HEAD\nexport const DISCOUNT = 5;\n=======\nexport const DISCOUNT = 10;\n>>>>>>> discount\nexport const TAX = 0.2;",
+  "options": [
+   "The common ancestor's value",
+   "The other side: the value on discount (`DISCOUNT = 10`)",
+   "Your side: the value on main (`DISCOUNT = 5`)",
+   "The line Git suggests as the answer"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The base is not shown by default. Set `merge.conflictStyle` to `zdiff3` to see it.",
+   "1": "That is the part between `=======` and `>>>>>>> discount`. The label after the arrows names the branch being merged in.",
+   "3": "Git never suggests an answer: it stops because it cannot decide."
+  },
+  "why": "Above `=======` is \"ours\" (HEAD, the branch you are on). Below is \"theirs\" (the branch you merged in). You edit the file into what you really want, delete all three marker lines, then `git add` and `git commit`."
+ },
+ {
+  "l": "git-merge",
+  "q": "`git merge discount` ends with \"Automatic merge failed; fix conflicts and then commit the result.\" What is the state of the repository?",
+  "options": [
+   "Git kept main's version of price.js and committed the merge",
+   "The discount branch was deleted",
+   "A merge is in progress: price.js has markers, and `git merge --abort` goes back",
+   "Nothing happened: the repository is exactly as before and there is nothing to clean up"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Git does not pick a side or commit when it cannot decide. That is the point of the conflict.",
+   "1": "The branch is untouched. Merging never deletes the branch you merged in.",
+   "3": "The merge stopped half-way. Other files may already be merged and staged, and the repo is marked as \"merging\" until you finish or abort."
+  },
+  "why": "A conflicted merge leaves you in the middle of a merge: conflicting files hold `<<<<<<<` markers, clean changes are staged, and `git status` says \"You have unmerged paths\". Finish with `git add` and `git commit`, or give up with `git merge --abort`.",
+  "try": "git merge discount"
+ },
+ {
+  "l": "git-merge",
+  "t": "fill",
+  "q": "Complete the command that gives up a conflicted merge and puts everything back as it was before `git merge`.",
+  "answer": [
+   "--abort"
+  ],
+  "pre": "git merge ",
+  "why": "`git merge --abort` restores the branch, index and working tree to the state before the merge started. If you had uncommitted edits before the merge, it may not be able to restore them perfectly, so merge from a clean tree."
+ },
+ {
+  "l": "git-rebase",
+  "q": "You are on `search` and run `git rebase main`. Which commits does Git replay on top of c25b031?",
+  "code": "* c25b031 (main) Add footer\n| * a752da8 (search) Search by name\n| * d6e5da3 Add search box\n|/\n* 35a81c4 Add shop page",
+  "options": [
+   "Add search box and Search by name",
+   "Add shop page, Add search box and Search by name",
+   "Only Search by name",
+   "Only Add footer"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "35a81c4 is the common ancestor and is already part of main's history. Only commits on search that main lacks are replayed.",
+   "2": "Add search box is also on search and not on main, so it is replayed first.",
+   "3": "Add footer is on main already. It is the new base, not something to replay."
+  },
+  "why": "Rebase takes the commits on your branch that are not on the target: `git log main..search`. Here that is two. Each is re-applied in order on top of main's tip and gets a new id; the old ones stay in the object database until garbage collection.",
+  "try": "git log --oneline main..search"
+ },
+ {
+  "l": "git-rebase",
+  "t": "order",
+  "q": "Order the steps when `git rebase main` stops with a conflict.",
+  "items": [
+   "`git rebase main` stops and reports a CONFLICT",
+   "Edit the file and remove the conflict markers",
+   "`git add` the fixed file",
+   "`git rebase --continue`"
+  ],
+  "why": "Like a merge, you resolve and stage, but you finish with `--continue` instead of `git commit`, because rebase is replaying a list of commits and will go on to the next one (or stop at the next conflict)."
+ },
+ {
+  "l": "git-rebase",
+  "t": "multi",
+  "q": "In the todo list of `git rebase -i HEAD~3`, which verbs fold a commit into the commit above it? (choose all that apply)",
+  "options": [
+   "`drop`",
+   "`reword`",
+   "`squash`",
+   "`pick`",
+   "`fixup`"
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "whyNot": {
+   "0": "`drop` throws the commit away; its changes are not folded into anything.",
+   "1": "`reword` keeps the commit but lets you change its message.",
+   "3": "`pick` keeps the commit as it is."
+  },
+  "why": "`squash` melts the commit into the previous one and lets you edit the combined message. `fixup` does the same but discards the commit's own message. `git commit --fixup <id>` with `git rebase -i --autosquash` sets the fixup lines up for you."
+ },
+ {
+  "l": "git-rebase",
+  "q": "You started `git rebase main`, hit conflicts in three files, and want to return to exactly how things were before you started. What do you run?",
+  "options": [
+   "`git reset --hard HEAD`",
+   "`git rebase --abort`",
+   "`git rebase --skip`",
+   "`git rebase --continue`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That resets the half-done rebase state of the files but leaves you in the middle of the rebase, on a detached HEAD.",
+   "2": "`--skip` drops the commit that is being replayed and carries on with the rest. You would lose that work.",
+   "3": "`--continue` goes on after you resolved the conflicts. It does not undo anything."
+  },
+  "why": "`git rebase --abort` restores your branch, index and files to the state before `git rebase`. Your original commits were never changed, so there is nothing to lose. Use `--skip` only when you really want to drop a commit."
+ },
+ {
+  "l": "git-undo",
+  "q": "You pushed commit B, then ran `git commit --amend` to fix its message. What does a plain `git push` say now?",
+  "options": [
+   "It is rejected: the amended commit has a new id, so the histories diverged",
+   "It pushes a second commit B' next to B",
+   "It succeeds and replaces B on the server",
+   "It says \"Everything up-to-date\" because amend edits B in place"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It would not add a second commit: B' replaces B in your branch, so your branch no longer contains B.",
+   "2": "A normal push only fast-forwards the server's branch. The server's tip (old B) is not an ancestor of the new B', so it refuses.",
+   "3": "Amend never edits a commit: it builds a new one with a new id, which the server does not have."
+  },
+  "why": "Amend, like reset and rebase, rewrites history. The old B stays on the server and your branch now has B' instead, so the push is not a fast-forward. Forcing it would rewrite what teammates may already have pulled, so on a shared branch use `git revert` instead."
+ },
+ {
+  "l": "git-undo",
+  "q": "You run `git reset HEAD~1` with no extra flag. What happens to the last commit's changes?",
+  "options": [
+   "They move to a new branch automatically",
+   "They are thrown away",
+   "They stay in your files, unstaged",
+   "They stay staged, ready to recommit"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Reset never creates a branch. The old commit is only reachable through the reflog until you name it.",
+   "1": "That is `--hard`, which makes your files match the target too.",
+   "3": "That is `--soft`. The default `--mixed` also resets the index."
+  },
+  "why": "The default mode is `--mixed`: the branch moves back and the index is reset, but your files keep the edits. `--soft` keeps them staged, `--hard` discards them. Think of the three modes as \"how far down do I reset\": ref only, ref and index, ref and index and files."
+ },
+ {
+  "l": "git-undo",
+  "t": "fill",
+  "q": "Complete the command that reverts a **merge** commit, telling Git to treat the first parent as the mainline.",
+  "answer": [
+   "1"
+  ],
+  "pre": "git revert -m ",
+  "post": " <merge-commit>",
+  "why": "A merge commit has two parents, so \"the change it introduced\" is ambiguous. `-m 1` says to undo relative to parent 1, which is normally the branch you merged into."
+ },
+ {
+  "l": "git-undo",
+  "t": "fill",
+  "q": "Complete the command that brings back pay.js as it was one commit ago, without moving any branch.",
+  "answer": [
+   "--source=HEAD~1",
+   "--source HEAD~1",
+   "-s HEAD~1"
+  ],
+  "pre": "git restore ",
+  "post": " pay.js",
+  "why": "`git restore --source=<rev> <file>` copies the file from any commit into your working tree (add `--staged` to also stage it). Branches and history are untouched, so it is a safe way to undo a change to one file."
+ },
+ {
+  "l": "git-remotes",
+  "q": "You run `git fetch` and Git prints this. What does it tell you?",
+  "code": "From github.com:acme/shop\n   18eaa02..5a5c553  main       -> origin/main",
+  "options": [
+   "origin/main moved from 18eaa02 to 5a5c553; your local main did not move",
+   "Your working tree now contains the files of 5a5c553",
+   "Your local main was fast-forwarded to 5a5c553",
+   "Your commits were pushed up to 5a5c553"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Fetch does not change the working tree. Nothing on disk changes until you merge or rebase.",
+   "2": "Fetch never touches your own branches. Moving main is what `git merge` or `git pull` does after the fetch.",
+   "3": "Fetch downloads. Uploading is `git push`."
+  },
+  "why": "The line reads `old..new  remote-branch -> remote-tracking-branch`. Only `origin/main` (a local copy of where the server's main was) moved. That is why `git status` can say \"ahead by 1\" and then, after a fetch, \"diverged\".",
+  "try": "git fetch"
+ },
+ {
+  "l": "git-remotes",
+  "q": "Your push is rejected with `! [rejected] main -> main (fetch first)`. What does \"fetch first\" mean?",
+  "options": [
+   "The server has commits you do not have locally; integrate them, then push again",
+   "The server does not know the branch main",
+   "Your commits are corrupt and must be fetched again",
+   "You must fetch before every push, as a rule"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The server knows main well: it has a main that moved on without you.",
+   "2": "Nothing is corrupt. Your commits are fine; they just are not a fast-forward of the server's branch.",
+   "3": "There is no such rule. Push is only refused when the server holds work you lack."
+  },
+  "why": "The remote branch contains commits your repository has never downloaded, so your push would not be a fast-forward. Run `git pull --rebase` (or fetch and merge), check the result, and push normally. Do not reach for `--force`.",
+  "try": "git push"
+ },
+ {
+  "l": "git-remotes",
+  "q": "In `git branch -vv`, what does `[origin/main: ahead 1]` mean?",
+  "code": "* main 50ec0bd [origin/main: ahead 1] Round cart totals",
+  "options": [
+   "origin/main has 1 commit that main lacks",
+   "The server confirmed just now that you are 1 commit ahead",
+   "main and origin/main differ by one file",
+   "main tracks origin/main and has 1 commit that origin/main (as of your last fetch) lacks"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "That would read `behind 1`. \"Ahead\" counts your local commits that the tracking branch does not have.",
+   "1": "Git does not contact the server for this. The number compares against the last fetched copy of origin/main.",
+   "2": "The count is in commits, not files."
+  },
+  "why": "The text in brackets is the upstream (what `git push` and `git pull` use by default), plus ahead/behind counts against your **local record** of it. Run `git fetch` to refresh that record. `diverged` shows up as `ahead 1, behind 1`.",
+  "try": "git branch -vv"
+ },
+ {
+  "l": "git-remotes",
+  "t": "multi",
+  "q": "`git pull` stops with \"Need to specify how to reconcile divergent branches\". Which of these resolve it? (choose all that apply)",
+  "options": [
+   "`git push --force`",
+   "`git pull --rebase`",
+   "`git config pull.rebase true`, then `git pull`",
+   "`git pull --ff-only`",
+   "`git pull --no-rebase` (merge)"
+  ],
+  "answer": [
+   1,
+   2,
+   4
+  ],
+  "whyNot": {
+   "0": "It does not reconcile anything: it overwrites the server's branch with yours and deletes your teammate's commit there.",
+   "3": "Fast-forward only refuses when the branches diverged (\"Not possible to fast-forward, aborting\")."
+  },
+  "why": "When both sides have new commits, Git needs to know whether to merge or rebase. Choose per command (`--rebase`, `--no-rebase`) or set a default with `pull.rebase`. `--ff-only` is a safe guard but it only works when a fast-forward is possible.",
+  "try": "git pull"
+ },
+ {
+  "l": "git-remotes",
+  "t": "fill",
+  "q": "Complete the flag that publishes a new branch and also makes `git push` and `git pull` work without arguments from then on.",
+  "answer": [
+   "-u",
+   "--set-upstream"
+  ],
+  "pre": "git push ",
+  "post": " origin search",
+  "why": "`git push -u origin search` pushes the branch and records `origin/search` as its upstream. After that a bare `git push` and `git pull` know where to go, and `git status` shows ahead/behind."
+ },
+ {
+  "l": "git-stash-cherry",
+  "q": "This is your working tree. You run a plain `git stash`. Which file does it NOT save?",
+  "code": " M search.js\n?? notes.md",
+  "options": [
+   "Both: stash only saves staged files",
+   "Neither: both are saved",
+   "search.js, because it is not staged",
+   "notes.md, because it is untracked"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Stash saves staged **and** unstaged changes. Staging is not required.",
+   "1": "Untracked files are left alone unless you add `-u`.",
+   "2": "Stash saves both staged and unstaged changes to tracked files, so ` M search.js` is saved and reverted."
+  },
+  "why": "By default stash handles tracked files only. `git stash -u` (`--include-untracked`) also takes `??` files, and `-a` takes ignored ones too. A leftover untracked file can also get in the way when you switch branches or pop the stash.",
+  "try": "git status -s"
+ },
+ {
+  "l": "git-stash-cherry",
+  "q": "You run `git stash` and Git prints `Saved working directory and index state WIP on search: 7e2667a Fix null crash in parse`. What does that label tell you?",
+  "options": [
+   "The stash is named \"Fix null crash in parse\"",
+   "The stash was made on branch search, whose tip was then 7e2667a",
+   "The stash contains the commit 7e2667a",
+   "Search was merged into 7e2667a"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That text is only the subject of the commit you were on. A custom name comes from `git stash push -m \"name\"`.",
+   "2": "The stash is a new commit of your uncommitted work. 7e2667a is its parent: the commit you were on.",
+   "3": "Stash never merges anything."
+  },
+  "why": "The default entry name is `WIP on <branch>: <short id> <subject of HEAD>`. With a dozen entries that is useless, so name them: `git stash push -m \"filters half done\"`.",
+  "try": "git stash"
+ },
+ {
+  "l": "git-stash-cherry",
+  "q": "`git stash pop` hits a conflict. What happens to the stash entry?",
+  "options": [
+   "It is kept, so you do not lose it while you sort out the conflict",
+   "It is turned into a branch",
+   "It is applied twice, once per file",
+   "It is dropped anyway, so you must resolve the conflict now"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is `git stash branch <name>`, a different command.",
+   "2": "Nothing is applied twice.",
+   "3": "Pop drops the entry only when it applied cleanly. After a conflict it stays in `git stash list`."
+  },
+  "why": "Pop is apply plus drop, but the drop only happens on success. After you resolve the conflict, remove the entry yourself with `git stash drop`."
+ },
+ {
+  "l": "git-stash-cherry",
+  "t": "fill",
+  "q": "Complete the flag that makes `git stash` save untracked files too.",
+  "answer": [
+   "-u",
+   "--include-untracked"
+  ],
+  "pre": "git stash ",
+  "why": "`-u` is short for `--include-untracked`. Use `-a` (`--all`) if you also want ignored files, which is rarely a good idea."
+ },
+ {
+  "l": "git-stash-cherry",
+  "q": "You back-port a fix to a release branch with `git cherry-pick -x <id>`. What does `-x` add?",
+  "options": [
+   "A line \"(cherry picked from commit ...)\" in the new commit's message",
+   "A second copy of the commit on the original branch",
+   "Permission to pick a commit that conflicts",
+   "A link that keeps both commits in sync"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The original branch is never touched by cherry-pick.",
+   "2": "Conflicts are still conflicts. You resolve them and run `git cherry-pick --continue`.",
+   "3": "There is no link. The copy is an independent commit with its own id."
+  },
+  "why": "The message trail (\"cherry picked from commit abc1234\") lets someone reading the release branch find the original. It is mostly for back-ports: when you can, merge the fix branch so history shows one commit instead of two copies."
+ },
+ {
+  "l": "git-reflog",
+  "q": "You ran `git reset --hard HEAD~2` by mistake. This is `git reflog`. Which entry is the state to go back to?",
+  "code": "101f0f2 (HEAD -> main) HEAD@{0}: reset: moving to HEAD~2\n77d4a4d HEAD@{1}: commit: Add gift cards\na7f84a5 HEAD@{2}: commit: Add coupons\n101f0f2 (HEAD -> main) HEAD@{3}: commit: Add cart\n18eaa02 HEAD@{4}: commit (initial): Add README",
+  "options": [
+   "HEAD@{1}: 77d4a4d (commit: Add gift cards)",
+   "HEAD@{0}: 101f0f2 (reset: moving to HEAD~2)",
+   "HEAD@{4}: 18eaa02 (commit (initial): Add README)",
+   "HEAD@{3}: 101f0f2 (commit: Add cart)"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That entry is the reset itself: where you are now.",
+   "2": "That is the very first commit. Going there would lose even more.",
+   "3": "That is the commit before the two lost ones, the place you are at now after the reset."
+  },
+  "why": "The reflog is newest first. The line just below the `reset` entry is where HEAD was **before** it: `77d4a4d Add gift cards`. Point a branch at it (`git branch rescue 77d4a4d`) or run `git reset --hard HEAD@{1}`.",
+  "try": "git reflog"
+ },
+ {
+  "l": "git-reflog",
+  "q": "You just ran a reset that moved main back two commits. Which single command undoes it, because Git saved the old position?",
+  "options": [
+   "`git reset --hard ORIG_HEAD`",
+   "`git checkout .`",
+   "`git revert HEAD`",
+   "`git stash pop`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`git checkout .` discards edits in the working tree. It does not move the branch.",
+   "2": "Revert makes a new commit that undoes the last one. That is not going back to where the branch pointed.",
+   "3": "There is no stash involved: reset does not create one."
+  },
+  "why": "`ORIG_HEAD` is set by commands that move HEAD in a big way (reset, merge, rebase, pull). `git reset --hard ORIG_HEAD` goes back to where you were before the last of them. The reflog is the fallback when ORIG_HEAD has been overwritten.",
+  "try": "git reset --hard ORIG_HEAD"
+ },
+ {
+  "l": "git-reflog",
+  "q": "After a bad reset you delete the folder and `git clone` the repository again, hoping the reflog will help. What do you find?",
+  "options": [
+   "The old reflog is merged into the new clone automatically",
+   "The reflog is copied from the server, so the lost commits are in it",
+   "The new clone has no record of the lost commits: only what was pushed",
+   "Git still has them, since `git clone` keeps unreachable objects"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "There is no merge of reflogs, and the old folder (with its reflog) is the one you deleted.",
+   "1": "The reflog is local. A server stores branches, not each person's HEAD movements.",
+   "3": "A clone copies objects reachable from the server's branches. Unreachable commits are not transferred."
+  },
+  "why": "The reflog lives in `.git/logs/` of **one** repository. That is why you stop, run `git reflog` in the damaged repo and make a rescue branch before doing anything destructive. Unpushed work in a deleted folder is gone."
+ },
+ {
+  "l": "git-reflog",
+  "t": "fill",
+  "q": "By default, reflog entries for commits that are no longer reachable from any branch expire after this many days. How many?",
+  "answer": [
+   "30"
+  ],
+  "why": "After 30 days (`gc.reflogExpireUnreachable`) the entries expire, and garbage collection may then delete the commits. Entries for commits still reachable from a branch last 90 days (`gc.reflogExpire`). So \"lost\" commits are recoverable for about a month."
+ },
+ {
+  "l": "git-bisect",
+  "t": "fill",
+  "q": "Bisect halves the range with every answer. About how many good/bad answers does it need for a range of 1,024 commits?",
+  "answer": [
+   "10"
+  ],
+  "why": "Binary search: 2 to the power of 10 is 1,024, so 10 halvings. That is why 200 commits take about 8 steps and 1,000 about 10. `git bisect run` does the steps for you."
+ },
+ {
+  "l": "git-bisect",
+  "q": "Bisect found the first bad commit, and you close your terminal without running `git bisect reset`. The next day you make a commit. Where does it land?",
+  "options": [
+   "It is refused: commits are blocked during a bisect",
+   "On main, as usual",
+   "On a detached HEAD at the culprit commit, on no branch",
+   "On a new branch called `bisect`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Git does not block commits. That is the trap.",
+   "1": "Bisect checks out commits for you to test, so HEAD is not on main until you reset.",
+   "3": "Git does create refs under `refs/bisect/`, but you are not on a branch there, and commits made are not on it."
+  },
+  "why": "During a bisect HEAD is detached at the commit under test. `git bisect reset` returns you to the branch you started on. Committing in between puts your work on no branch, where it can be lost."
+ },
+ {
+  "l": "git-bisect",
+  "q": "HEAD works, but v1.0 is broken, and you want the commit that **fixed** the bug. What is the cleanest way to run bisect?",
+  "options": [
+   "`git bisect start --reverse`",
+   "Mark HEAD \"bad\" and v1.0 \"good\" and remember it is inverted",
+   "`git bisect start --term-old=broken --term-new=fixed`, then mark HEAD `fixed` and v1.0 `broken`",
+   "It cannot be done: bisect only finds commits that introduce bugs"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "There is no `--reverse` option on `git bisect start`.",
+   "1": "It might give the right commit, but \"bad\" would mean \"works\" and every message would read backwards.",
+   "3": "Bisect finds the commit where any property changed. You choose what the two words mean."
+  },
+  "why": "The old and new states do not have to mean good and bad. `--term-old` and `--term-new` rename them (`git bisect old`/`new` are the generic forms), so the output reads \"first fixed commit\"."
+ },
+ {
+  "l": "git-bisect",
+  "q": "You run `git bisect run npm test`, and at the commit under test `npm test` prints this and exits with status 1. How does bisect treat that commit?",
+  "code": "✖ total adds 20% VAT\n  expected 12, got 120\n✖ 1 failed, 11 passed",
+  "options": [
+   "As good: the tests ran, so the commit builds",
+   "As bad: any exit status from 1 to 127 (except 125) means bad",
+   "It skips it: any failure means \"cannot test\"",
+   "It stops the whole bisect with an error"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Status 0 means good. A failing test run exits non-zero.",
+   "2": "Only exit status 125 means skip. Use it when the commit cannot be built or tested.",
+   "3": "Statuses of 128 and above abort the bisect. 1 is just \"bad\"."
+  },
+  "why": "The exit status is the whole protocol: 0 good, 1 to 127 bad, 125 skip, 128 and up abort. Write a script that tests the one symptom you are hunting and returns 125 for unrelated breakage.",
+  "try": "npm test"
+ },
+ {
+  "l": "git-config",
+  "q": "`ls -a` shows `.env` in the folder, but `git status -s` lists only `?? app.log`. There is no `.gitignore`. Why is `.env` not listed?",
+  "code": ".env  .git  README.md  app.log",
+  "options": [
+   "Git ignores files named `.env` by default",
+   "`git status` never lists files that start with a dot",
+   "It is ignored because it is hidden by the OS",
+   ".env is already tracked and has no changes"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "There is no built-in ignore list for any name. Ignoring comes from `.gitignore` and `.git/info/exclude` files.",
+   "1": "It lists hidden files fine (it shows `.gitignore` as `??` once you create one).",
+   "2": "Git does not care what the operating system hides."
+  },
+  "why": "Status shows untracked files and changes to tracked ones. An unchanged tracked file shows nothing. That is also why adding `.env` to `.gitignore` does not help once it has been committed: you must `git rm --cached .env` first.",
+  "try": "git status -s"
+ },
+ {
+  "l": "git-config",
+  "q": "Your `.gitignore` contains the line `/todo.txt`. Which file does it ignore?",
+  "options": [
+   "todo.txt in the repository root only",
+   "Every file whose path contains \"todo\"",
+   "Only docs/todo.txt",
+   "Every file named todo.txt in any folder"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Patterns match whole names, not substrings. Use `*todo*` for that.",
+   "2": "A leading `/` anchors the pattern to the folder of the `.gitignore` file, here the root.",
+   "3": "That is the pattern `todo.txt` without the leading slash."
+  },
+  "why": "A slash at the start anchors the pattern to the root. `build/` ignores a folder named build anywhere, `*.log` ignores log files anywhere, and `!keep.log` re-includes one file that an earlier rule ignored."
+ },
+ {
+  "l": "git-config",
+  "q": "You committed and pushed `.env` with an API key, then ran `git rm --cached .env`, committed, and pushed again. Is the key safe now?",
+  "options": [
+   "Yes, if you also run `git gc`",
+   "Yes: the file is removed from the repository",
+   "Yes, as long as `.env` is in `.gitignore` now",
+   "No: it is still in the earlier commits and in every clone, so rotate it"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "`gc` only deletes unreachable objects. The old commits are reachable from main.",
+   "1": "Only the newest snapshot lost the file. Every earlier commit still contains it.",
+   "2": "`.gitignore` only stops future adds. History and old clones are unaffected."
+  },
+  "why": "Treat a pushed secret as leaked: rotate it first. Removing it from history needs a rewrite (`git filter-repo --path .env --invert-paths`) and everyone re-cloning. Prevention is cheaper: ignore `.env` before the first commit and scan in a pre-commit hook."
+ },
+ {
+  "l": "git-config",
+  "t": "fill",
+  "q": "Complete the config key that points Git at a hooks folder you can commit, like `.githooks`.",
+  "answer": [
+   "core.hooksPath"
+  ],
+  "pre": "git config ",
+  "post": " .githooks",
+  "why": "`.git/hooks` is not part of what gets cloned, so a shared `.githooks` folder plus `core.hooksPath` (or a tool like husky, lefthook or pre-commit) gives the team the same hooks. `--no-verify` skips them, so CI must run the same checks."
+ },
+ {
+  "l": "git-config",
+  "t": "fill",
+  "q": "Complete the option that makes `git check-ignore` print which rule (file, line and pattern) ignores a path.",
+  "answer": [
+   "-v",
+   "--verbose"
+  ],
+  "pre": "git check-ignore ",
+  "post": " app.log",
+  "why": "With `-v` the output is `source:line:pattern`, then a tab and the path, for example `.gitignore:1:*.log` and `app.log`. It also helps when a global ignore file or `.git/info/exclude` is the culprit."
+ }
+]

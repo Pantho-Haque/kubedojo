@@ -1,0 +1,579 @@
+[
+  {
+    "l": "ci-start",
+    "q": "Which sentence best describes the idea of this course?",
+    "options": [
+      "A pipeline tests and packages every change; GitOps then deploys whatever git says should run and keeps the cluster that way",
+      "Developers deploy by running `kubectl apply` from their own laptops, as fast as possible",
+      "The cluster decides on its own which version of the app to run",
+      "Tests are optional as long as the pipeline is green"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Hand deployment is the problem the course replaces: nobody can tell what is running.",
+      "2": "The desired state is written in git, not chosen by the cluster.",
+      "3": "A green pipeline only proves what the tests and scans check, so tests matter."
+    },
+    "why": "CI checks and packages each change; GitOps makes git the source of truth for what runs, and Argo CD keeps the cluster matching it."
+  },
+  {
+    "l": "ci-start",
+    "q": "When do you first need to install anything on your computer for this course?",
+    "options": [
+      "In the final stage, the real exercise; everything before runs in the browser",
+      "Before lesson 1: Docker, kubectl, kind and gh are all required up front",
+      "Never: the course has no real exercise",
+      "Only when you reach the Argo CD lesson"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The early lessons use the simulator and need no installation.",
+      "2": "There is a real exercise with your own GitHub repository and a local cluster.",
+      "3": "Argo CD is first simulated in the browser. It is installed for real in the last stage."
+    },
+    "why": "You only need to know what an image, a Deployment and a git commit are. The tools are installed in the hands-on lesson."
+  },
+  {
+    "l": "ci-start",
+    "t": "order",
+    "q": "Put the journey of one change, from commit to running pod, in order.",
+    "items": [
+      "You commit and push",
+      "The pipeline runs the tests",
+      "The pipeline builds and scans the image",
+      "The image is pushed to the registry",
+      "The new tag is written to git",
+      "Argo CD notices and syncs",
+      "Kubernetes updates the pods"
+    ],
+    "why": "CI ends when a tested image is in the registry and its tag is in git. From there GitOps takes over: Argo CD pulls the change and Kubernetes rolls out the pods.",
+    "try": "git commit -am \"Update menu\" && git push"
+  },
+  {
+    "l": "ci-start",
+    "q": "Which tool from the earlier courses does the actual deployment in this pipeline, after the new tag lands in git?",
+    "options": [
+      "Argo CD, running inside the cluster",
+      "Docker, running on the GitHub runner",
+      "Terraform, running on every commit",
+      "Helm, run by hand on your laptop"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Docker builds the image on the runner. It does not deploy it.",
+      "2": "Terraform builds the ground (cluster, registry, network), usually in its own pipeline.",
+      "3": "Helm can be what Argo CD renders, but the deploy is done by Argo CD, not by hand."
+    },
+    "why": "Docker builds, the registry stores, git records the tag, and Argo CD applies it to the cluster."
+  },
+  {
+    "l": "ci-why",
+    "q": "Which description matches continuous deployment, as opposed to continuous delivery?",
+    "options": [
+      "Every change that passes the pipeline is released automatically",
+      "Every change that passes is ready to release, but a person approves it first",
+      "Changes are merged only once a quarter",
+      "Every change is tested on a developer's laptop only"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is continuous delivery: ready to release with one approval.",
+      "2": "The opposite of continuous: integration is meant to happen often.",
+      "3": "CI means automatic checks on a shared pipeline, not on one laptop."
+    },
+    "why": "Delivery stops one approval short of production; deployment goes all the way automatically. Both rely on CI having checked the change."
+  },
+  {
+    "l": "ci-why",
+    "q": "A teammate deploys by running `kubectl apply` from his laptop. What is the main danger the course points out?",
+    "options": [
+      "Nobody can tell which code is in production, tests can be skipped, and the steps live in one person's head",
+      "`kubectl apply` is a deprecated command",
+      "Laptops are not allowed to talk to clusters",
+      "It makes the pods run slower"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`kubectl apply` is current. The problem is the process around it.",
+      "2": "They can, which is exactly why this works until it goes wrong.",
+      "3": "Speed of the pods is unrelated."
+    },
+    "why": "A pipeline performs the same careful steps for every change and records what was deployed, so the knowledge no longer depends on one person."
+  },
+  {
+    "l": "ci-bridge",
+    "q": "In the course pipeline, which tool creates the cluster, the registry and the network themselves?",
+    "options": [
+      "Terraform, usually in its own pipeline",
+      "Argo CD",
+      "GitHub Actions in the same workflow as the build",
+      "Kustomize"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Argo CD deploys apps onto an existing cluster.",
+      "2": "The app workflow builds and ships images. Infrastructure changes slowly and has its own pipeline.",
+      "3": "Kustomize only customises Kubernetes YAML."
+    },
+    "why": "Terraform builds the ground floor. The app pipeline deploys onto it, so an app release cannot accidentally change the cluster."
+  },
+  {
+    "l": "ci-bridge",
+    "t": "multi",
+    "q": "What does CI hand over to GitOps when it finishes?",
+    "options": [
+      "A tested image in the registry",
+      "The image's new tag written to git",
+      "A kubeconfig for the production cluster",
+      "A copy of the cluster's admin password"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "With pull-based GitOps CI never needs a key to production.",
+      "3": "CI must never hold cluster admin credentials."
+    },
+    "why": "CI ends with an image in the registry and its tag in git. Argo CD, inside the cluster, pulls the rest."
+  },
+  {
+    "l": "ci-workflow",
+    "q": "The workflow runs on `pull_request` and on `push` to `main`. The `build` job has `needs: test` and `if: github.event_name == 'push'`. You open a pull request. Which jobs run?",
+    "options": [
+      "Only `test`: build is skipped because the event is not a push",
+      "`test` and `build`",
+      "None, because a pull request does not trigger the workflow",
+      "Only `build`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The `if` condition blocks build on pull requests, so nothing is built for unmerged code.",
+      "2": "`on: pull_request` triggers the workflow.",
+      "3": "`build` also waits for `test`, so it cannot run alone."
+    },
+    "why": "Pull requests should be checked, but only merged code should become an image that can reach the cluster."
+  },
+  {
+    "l": "ci-workflow",
+    "q": "The workflow has `paths-ignore: [\"deploy/**\"]` on `push`. A commit changes only `deploy/kustomization.yaml`. What happens?",
+    "options": [
+      "No workflow run starts for it, so a promotion or rollback does not trigger a rebuild",
+      "The whole pipeline runs again and builds a new image",
+      "GitHub blocks the commit",
+      "Only the `promote` job runs"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is what `paths-ignore` prevents.",
+      "2": "GitHub accepts the push. It only skips the workflow.",
+      "3": "No job runs at all for an ignored commit."
+    },
+    "why": "A commit that only edits `deploy/` needs no new image. Ignoring it avoids rebuild loops and makes git revert rollbacks instant."
+  },
+  {
+    "l": "ci-workflow",
+    "t": "fill",
+    "q": "Which job key makes `build` wait for `test` and skip if `test` fails?",
+    "post": ": test",
+    "answer": ["needs"],
+    "why": "`needs` sets the order between jobs. Without it, jobs run in parallel on separate runners."
+  },
+  {
+    "l": "ci-pipeline",
+    "t": "order",
+    "q": "Put the jobs of the course pipeline in order.",
+    "items": [
+      "test",
+      "build",
+      "scan",
+      "push",
+      "promote"
+    ],
+    "why": "Each job is a gate: a red job stops everything after it, so a broken or risky image never reaches the cluster.",
+    "try": "git commit -am \"Update menu\" && git push"
+  },
+  {
+    "l": "ci-pipeline",
+    "q": "A commit passes its tests, but the scan finds a fixable HIGH vulnerability in the base image. What reaches the registry and the cluster?",
+    "options": [
+      "Nothing: the push and promote jobs are skipped, and the cluster keeps the last good version",
+      "The image is pushed anyway and flagged in the registry",
+      "The image is pushed but not promoted",
+      "The scan only warns; the image is deployed"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The scan is a gate, not a label.",
+      "2": "Push comes after scan, so it never runs.",
+      "3": "With `--exit-code 1` the job fails, so nothing after it runs."
+    },
+    "why": "The scan job fails on fixable HIGH or CRITICAL findings, which skips push and promote. Fix the base image and push again.",
+    "try": "edit Dockerfile && git commit -am \"Older base image\" && git push"
+  },
+  {
+    "l": "ci-tags",
+    "q": "What is the difference between `pizza:v1.4.2` and `pizza@sha256:ab12…`?",
+    "options": [
+      "The digest is a fingerprint of the image content and can never point to anything else; the version tag can be overwritten unless the registry blocks it",
+      "They are the same thing written differently",
+      "The digest is only valid for 24 hours",
+      "The version tag is more secure than the digest"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A tag is a movable label; a digest is computed from the content.",
+      "2": "Digests do not expire.",
+      "3": "It is the other way round: only the digest guarantees the exact bytes."
+    },
+    "why": "Tags and versions are labels. A digest names the exact image, which is the strongest guarantee, and some teams deploy by digest."
+  },
+  {
+    "l": "ci-tags",
+    "q": "Production runs `pizza:latest`. After a node restart, two pods run different versions of the app. Why?",
+    "options": [
+      "The restarted pod pulled `latest` again, and someone had pushed a different image under that name since",
+      "Kubernetes randomly mixes versions",
+      "The registry deleted one version",
+      "The tests were skipped"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Kubernetes runs exactly what the image reference says. The reference itself moved.",
+      "2": "Nothing was deleted; the tag simply points somewhere else now.",
+      "3": "Tests have nothing to do with which image a tag resolves to."
+    },
+    "why": "`latest` is a mutable tag. A commit SHA tag always means one build of one commit, so every pod runs the same thing and rollbacks are clear."
+  },
+  {
+    "l": "ci-secrets",
+    "q": "A pull request from a fork runs your workflow, and a step uses `secrets.API_KEY`. What happens?",
+    "options": [
+      "The fork's workflow does not receive your secrets, by design",
+      "The secret is passed and printed in the logs",
+      "The secret is available but only to maintainers",
+      "GitHub asks the fork's author for the key"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Secrets are not given to fork workflows precisely to prevent that.",
+      "2": "Fork workflows get no secrets at all.",
+      "3": "There is no such prompt."
+    },
+    "why": "Do not work around it with `pull_request_target` unless you understand the risk: it can run untrusted code with your secrets."
+  },
+  {
+    "l": "ci-secrets",
+    "t": "multi",
+    "q": "Which practices follow the lesson's advice on secrets?",
+    "options": [
+      "Store them as encrypted repository or environment secrets",
+      "Give each job only the permissions it needs",
+      "Prefer OIDC and short-lived tokens to long-lived cloud keys",
+      "Print the secret in a step once, to check it is set",
+      "Paste the key into `ci.yaml` in a private repository"
+    ],
+    "answer": [0, 1, 2],
+    "whyNot": {
+      "3": "A step can leak a secret by printing it, especially in a changed form that log masking does not recognise.",
+      "4": "Files get copied, forked and made public. Never write secrets in files."
+    },
+    "why": "Nothing long-lived should sit in the repository, and each job should hold the smallest permissions that work."
+  },
+  {
+    "l": "ci-gitops",
+    "q": "An Argo CD Application has `syncPolicy.automated.prune: true`. What does `prune` do?",
+    "options": [
+      "It deletes cluster resources that you removed from git",
+      "It deletes old images from the registry",
+      "It removes unused branches in the repository",
+      "It restarts pods that are not ready"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Argo CD manages cluster objects, not registry contents.",
+      "2": "Argo CD does not touch branches.",
+      "3": "Restarting pods is the work of Kubernetes controllers."
+    },
+    "why": "Without `prune` a resource deleted from git stays in the cluster. With it, Argo CD removes it, so git is the whole truth."
+  },
+  {
+    "l": "ci-gitops",
+    "q": "Argo CD checks git about every 3 minutes by default. You pushed and do not want to wait. What can you do?",
+    "options": [
+      "Add a GitHub webhook, or ask Argo CD to refresh or sync the application now",
+      "Delete the Argo CD namespace",
+      "Run `docker build` again on your laptop",
+      "Nothing: the interval is fixed"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That removes the tool that does the deploy.",
+      "2": "The image is already built; the cluster just has not been told to look yet.",
+      "3": "The interval is only a default: a webhook reacts within seconds, and a refresh annotation or `argocd app sync` acts on demand."
+    },
+    "why": "Polling is only the default. A webhook from GitHub triggers a check immediately, and `argocd app sync pizza` applies git now.",
+    "try": "man argocd app"
+  },
+  {
+    "l": "ci-gitops",
+    "t": "fill",
+    "q": "Which command shows an application's sync status (Synced or OutOfSync) and its health?",
+    "answer": ["argocd app get pizza"],
+    "why": "`argocd app get APP` prints whether the cluster matches git and whether the resources are healthy: two separate questions.",
+    "try": "argocd app get pizza"
+  },
+  {
+    "l": "ci-repos",
+    "q": "The `promote` job commits the new tag with the workflow's `GITHUB_TOKEN`. Why does that not start an endless loop of builds?",
+    "options": [
+      "Commits made with `GITHUB_TOKEN` do not start new workflow runs, and `paths-ignore` skips commits that only change `deploy/`",
+      "GitHub limits every repository to one run per day",
+      "Argo CD cancels the workflow",
+      "The runner is turned off after the first job"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "There is no such limit.",
+      "2": "Argo CD never talks to GitHub Actions.",
+      "3": "Runners are fresh per job, but that does not stop new runs."
+    },
+    "why": "Two guards protect you: events caused by the automatic token do not trigger workflows, and the workflow ignores changes under `deploy/`."
+  },
+  {
+    "l": "ci-repos",
+    "t": "multi",
+    "q": "In `deploy/kustomization.yaml`, which values does CI change when it promotes a new build?",
+    "code": "images:\n  - name: pizza\n    newName: ghcr.io/owner/repo\n    newTag: not-built-yet",
+    "options": [
+      "`newName`, the image repository",
+      "`newTag`, the commit SHA of the build",
+      "`kind: Kustomization`",
+      "`namespace`"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "That line identifies the file type and never changes.",
+      "3": "The namespace is part of the deployment settings and stays as written."
+    },
+    "why": "CI changes only the two image lines. Everything else in `deploy/` is configuration that people review and change on purpose."
+  },
+  {
+    "l": "ci-drift",
+    "q": "selfHeal is **off**. Someone scales the app by hand from 2 to 5 replicas. What does Argo CD do?",
+    "options": [
+      "It shows the app as OutOfSync and waits; it does not change the cluster",
+      "It immediately scales back to 2",
+      "It deletes the Deployment",
+      "It commits `replicas: 5` to git"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is what selfHeal does.",
+      "2": "Argo CD does not delete a drifted object unless it was removed from git (with prune).",
+      "3": "Argo CD never writes to git on its own."
+    },
+    "why": "Without selfHeal, Argo CD only reports the drift. With it, hand-made changes are undone.",
+    "try": "man argocd app"
+  },
+  {
+    "l": "ci-drift",
+    "q": "`prune` is on. You delete `service.yaml` from `deploy/` and push. What happens to the Service in the cluster?",
+    "options": [
+      "Argo CD deletes it, because it is no longer in git",
+      "It stays forever",
+      "It is moved to another namespace",
+      "Argo CD asks you to recreate it"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is what happens without prune.",
+      "2": "Nothing moves objects between namespaces.",
+      "3": "Argo CD does not prompt. It makes the cluster match git."
+    },
+    "why": "Prune removes what git no longer lists. Know which options each of your apps uses before you delete files."
+  },
+  {
+    "l": "ci-rollback",
+    "q": "The newest release is bad, and the previous image is still in the registry. Which rollback is faster?",
+    "options": [
+      "Revert the deploy commit in `deploy/`: Argo CD redeploys the old image with no rebuild",
+      "Revert the code commit: CI builds a new image first",
+      "Delete the Deployment and wait",
+      "Run the build on a production server"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That works and is the right choice when you want the fix to go through the full pipeline, but it is slower.",
+      "2": "Deleting only removes the app until Argo CD recreates it with the same bad tag.",
+      "3": "Builds belong in CI, never on production."
+    },
+    "why": "A deploy is a commit, so a rollback is a commit: one line changes and the image already exists."
+  },
+  {
+    "l": "ci-rollback",
+    "q": "You ran `git revert` on the deploy commit of the very first version you ever shipped. What would the revert do?",
+    "options": [
+      "It would point `deploy/` back at its placeholder tag, because there is no earlier image to go back to",
+      "It would deploy the previous image, which exists",
+      "It would delete the repository",
+      "It would rebuild the app"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "There is none: this was the first release.",
+      "2": "A revert only creates a new commit that undoes an old one.",
+      "3": "Reverting a `deploy/`-only commit does not start a build."
+    },
+    "why": "A rollback needs something to roll back to. Ship two versions first, so the previous image exists.",
+    "try": "git revert --no-edit HEAD && git push"
+  },
+  {
+    "l": "ci-team",
+    "q": "What does a `CODEOWNERS` entry for `deploy/` do?",
+    "options": [
+      "It makes a review from the listed owners required for changes under `deploy/`",
+      "It encrypts the files in `deploy/`",
+      "It stops CI from running on those files",
+      "It gives the owners cluster-admin rights"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "CODEOWNERS is about who must review, not encryption.",
+      "2": "Skipping runs is the job of `paths-ignore`.",
+      "3": "Repository review rules do not grant Kubernetes permissions."
+    },
+    "why": "Combined with a rule requiring code-owner review, production changes cannot merge without the right person looking at them."
+  },
+  {
+    "l": "ci-team",
+    "t": "multi",
+    "q": "Which rules help protect `main`?",
+    "options": [
+      "Require a pull request and one approval",
+      "Require the `test` check to pass before merging",
+      "Block force pushes",
+      "Use an Environment with required reviewers for production deploys",
+      "Let anyone bypass the rules when they are in a hurry"
+    ],
+    "answer": [0, 1, 2, 3],
+    "whyNot": {
+      "4": "A rule that anyone can skip when busy protects nothing."
+    },
+    "why": "Make the safe path the only path: review, required checks, no history rewriting and a second pair of eyes before production."
+  },
+  {
+    "l": "ci-real",
+    "t": "order",
+    "q": "Put the real exercise in order.",
+    "items": [
+      "Install the tools and log in to GitHub",
+      "Create the kind cluster and install Argo CD",
+      "Create your repository and push it",
+      "Watch the first pipeline run to green",
+      "Apply `argocd/application.yaml` so Argo CD takes over",
+      "Ship a change and watch it deploy",
+      "Delete the practice cluster"
+    ],
+    "why": "The pipeline must produce an image and a tag in git before Argo CD has something to deploy. Cleanup is last."
+  },
+  {
+    "l": "ci-real",
+    "q": "Before installing Argo CD, `kubectl config current-context` prints a work cluster's name instead of `kind-gitops`. What do you do?",
+    "options": [
+      "Stop, and run `kubectl config use-context kind-gitops` first",
+      "Continue; Argo CD is harmless",
+      "Install Argo CD there, then delete it afterwards",
+      "Rename your work cluster to `kind-gitops`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`kubectl apply` installs cluster-wide components into whatever context you are on.",
+      "2": "Installing into a shared cluster is exactly the risk.",
+      "3": "Names do not matter. The context decides where commands run."
+    },
+    "why": "Your context decides which cluster your commands change. Always check it before you apply anything."
+  },
+  {
+    "l": "ci-real",
+    "q": "The pipeline pushed `ghcr.io/you/pizza-gitops:<sha>`, but the pods show `ImagePullBackOff`. The package says Private. What is the fix?",
+    "options": [
+      "Make the package public (Package settings, Change visibility), or give the cluster a pull secret",
+      "Change the tag back to `latest`",
+      "Delete the Argo CD application",
+      "Re-run the tests"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`latest` is a mutable tag and would not fix the permission problem.",
+      "2": "Argo CD is doing its job; the cluster simply cannot download the image.",
+      "3": "Tests passed, otherwise nothing would have been pushed."
+    },
+    "why": "A private image needs credentials in the cluster. For the practice project it is simpler to make the package public."
+  },
+  {
+    "l": "ci-real",
+    "t": "fill",
+    "q": "Which `gh` command follows the current pipeline run live until it finishes?",
+    "answer": ["gh run watch"],
+    "why": "`gh run watch` streams the progress of the current run, so you know when the new tag is in git.",
+    "try": "man gh run"
+  },
+  {
+    "l": "ci-grad",
+    "q": "`argocd app get pizza` shows `OutOfSync` and `Healthy`. What does that tell you?",
+    "options": [
+      "Git and the cluster differ, but the running resources work right now",
+      "Git and the cluster match, but the app is broken",
+      "The pipeline failed",
+      "Argo CD cannot reach the cluster"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That would be Synced and Degraded.",
+      "2": "A failed pipeline would simply not have promoted a new tag.",
+      "3": "An unreachable cluster shows an error or Unknown, not Healthy."
+    },
+    "why": "Sync status compares git with the cluster. Health says whether what is running works. They are separate questions."
+  },
+  {
+    "l": "ci-grad",
+    "t": "multi",
+    "q": "Which statements show you understand what the pipeline protects you from?",
+    "options": [
+      "A failing test blocks the release: build, scan, push and promote are skipped",
+      "A hand-made change in the cluster is undone by Argo CD when selfHeal is on",
+      "A bad release is rolled back by reverting the deploy commit, with no rebuild",
+      "A green pipeline proves the app has no bugs"
+    ],
+    "answer": [0, 1, 2],
+    "whyNot": {
+      "3": "A green pipeline only proves what your tests and scans check."
+    },
+    "why": "Gates, self-heal and git-based rollback are the three safety nets. Test coverage still decides how much a green run means."
+  },
+  {
+    "l": "ci-grad",
+    "q": "Which trigger setup matches the course workflow: test every pull request, and build, scan and push only merged code?",
+    "options": [
+      "`on: pull_request` plus `push` to `main`, with `build` limited to `push` events",
+      "`on: push` to every branch with no conditions",
+      "`on: schedule` every night",
+      "`on: pull_request_target` with secrets for every fork"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Building every branch would produce images from unreviewed code.",
+      "2": "A nightly schedule delays feedback by a day.",
+      "3": "That trigger can run untrusted code with your secrets."
+    },
+    "why": "Pull requests get checks; only code that reached `main` becomes an image that can be promoted."
+  },
+  {
+    "l": "ci-grad",
+    "t": "fill",
+    "q": "Complete the command that rolls back the latest deploy by making a new commit that undoes it.",
+    "pre": "git ",
+    "post": " --no-edit <deploy-commit>",
+    "answer": ["revert"],
+    "why": "`git revert` adds a new commit that does the opposite of an old one, so history stays honest. Push it and Argo CD deploys the previous tag.",
+    "try": "man git revert"
+  }
+]

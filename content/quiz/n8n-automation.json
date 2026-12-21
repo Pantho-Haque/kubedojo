@@ -1,0 +1,725 @@
+[
+ {
+  "l": "first-workflow",
+  "q": "In n8n 2.x you edit a published workflow, save, and leave it. Which version do its triggers use?",
+  "options": [
+   "Whichever version was edited last",
+   "The draft you just saved",
+   "Both, one after the other",
+   "The published version, until you publish again"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Edit time does not decide it. Publishing does.",
+   "1": "Since n8n 2.0, saving only changes the draft. Live triggers keep using the published version.",
+   "2": "A trigger runs one version of the workflow, the published one."
+  },
+  "why": "Editing and publishing are separate steps: your changes live in the **draft**, and **Publish** makes it the version that schedules, webhooks and other triggers use. After publishing, check the Executions list for the first production run."
+ },
+ {
+  "l": "first-workflow",
+  "q": "While you build, why do you pin data on a trigger or an API node?",
+  "options": [
+   "It makes the workflow run on a schedule",
+   "It freezes that node's output, so test runs reuse it instead of calling the real service every time",
+   "It encrypts the node's output",
+   "It publishes the node to production"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Scheduling comes from a Schedule Trigger node and publishing, not from pinning.",
+   "2": "Pinning does not encrypt anything. It stores the sample so the node is not called again.",
+   "3": "Pinning is a testing aid. Production runs ignore pinned data."
+  },
+  "why": "Pinned data lets you build the later nodes against a stable sample: no repeated calls to Slack, a CRM or a form tool, and no need to trigger real events. Unpin when you want live data again. The same mechanism powers **Debug in editor** for failed executions."
+ },
+ {
+  "l": "first-workflow",
+  "t": "fill",
+  "q": "In the lesson's Docker command, n8n listens on port 5678 inside the container. Which host port does `-p ____:5678` publish it on, so the editor opens at localhost:5678?",
+  "answer": [
+   "5678"
+  ],
+  "pre": "docker run -p ",
+  "post": ":5678 ... docker.n8n.io/n8nio/n8n",
+  "why": "The container publishes n8n on port 5678: `docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n`. Since n8n 3.0 Docker is the supported way to run it; old `npx n8n` guides no longer apply."
+ },
+ {
+  "l": "items",
+  "q": "An HTTP Request node gets one JSON reply holding an array of 50 users. How many items does the next node receive?",
+  "options": [
+   "1: one reply is one item, however big its array is",
+   "0: arrays cannot be items",
+   "It depends on the next node",
+   "50: n8n splits arrays automatically"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Items hold JSON of any shape, arrays included.",
+   "2": "The count is decided by the node that produces the output, not the one that receives it.",
+   "3": "n8n never splits for you. A **Split Out** node turns one item holding an array into one item per entry."
+  },
+  "why": "Every node receives a list of items and returns a list of items. A Slack node after one item sends one message. Put **Split Out** on the array field first to get 50 items and 50 messages, and check the item count in each node's output panel."
+ },
+ {
+  "l": "items",
+  "q": "A node after a 500-item node must call a rate-limited billing API only once per run. What setting does that?",
+  "options": [
+   "A Filter node with no conditions",
+   "A Wait node of 1 second before it",
+   "Settings, Execute Once on that node",
+   "Retry On Fail with Max Tries 1"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A Filter without conditions keeps everything, so 500 items still go through.",
+   "1": "A Wait delays the run, but all 500 items still pass through, one call each.",
+   "3": "Retries repeat a failed call. They do not limit how many items are processed."
+  },
+  "why": "**Execute Once** (node Settings) makes a node run for the first item only. To combine items into one, use Aggregate (to collect lists) or Summarize (for counts and totals). To run for each of 500 items, but slowly, use batching or Loop Over Items."
+ },
+ {
+  "l": "items",
+  "q": "You need the number of paid orders and the total revenue from 4 order items, without writing code. Which node?",
+  "options": [
+   "Aggregate",
+   "Split Out",
+   "Summarize",
+   "Edit Fields (Set)"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Aggregate only collects values into a list. It does not add or count them.",
+   "1": "Split Out goes the other way: one item with an array into many items.",
+   "3": "Edit Fields sets or renames fields on each item. It does not combine items."
+  },
+  "why": "Summarize groups items and computes counts, sums, averages and so on, returning one summary item. A Code node in Run Once for All Items mode can do the same, for example `return [{ json: { paidCount: 3, revenue: 201.5 } }]`."
+ },
+ {
+  "l": "expressions",
+  "q": "The node right after an enrichment step uses `{{ $json.body.name }}` and fails with \"Cannot read properties ... (reading 'name')\". Why?",
+  "options": [
+   "`$json` is the previous node's output, which has no `body`; reach the Webhook with `$('Webhook')`",
+   "Expressions cannot read nested fields",
+   "The Webhook node was not published",
+   "The name field is empty in the webhook data"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Nested fields work fine with dots, such as `$json.company.name`.",
+   "2": "Publishing has no effect on what an expression can read.",
+   "3": "An empty field would give an empty value, not a failure on `body`. `body` itself is missing from this node's input."
+  },
+  "why": "`$json` is the input of the node directly before this one, not the trigger's data. Two nodes later, use `$('Webhook').item.json.body.name`. A missing parent object (`$json.x.y` with `x` missing) throws.",
+  "try": "{{ $json.body.name }}"
+ },
+ {
+  "l": "expressions",
+  "t": "fill",
+  "q": "Today is 2026-12-18. What does `{{ $now.minus({ days: 7 }).toFormat('yyyy-LL-dd') }}` print?",
+  "answer": [
+   "2026-12-11"
+  ],
+  "why": "`$now` is a Luxon DateTime. Subtract 7 days from 18 December and you get 11 December. In the format string `yyyy` is the year, `LL` the month and `dd` the day. (`mm` would be minutes.)",
+  "try": "{{ $now.minus({ days: 7 }).toFormat('yyyy-LL-dd') }}"
+ },
+ {
+  "l": "expressions",
+  "q": "A lead's `plan` is `\"\"` (an empty string). What does `{{ $json.plan ?? 'free' }}` give?",
+  "options": [
+   "An empty string: `??` only replaces null and missing values",
+   "The text `missing`",
+   "An error, because the plan is empty",
+   "`free`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The field exists and is an empty string, so nothing is missing.",
+   "2": "No error: an empty string is a normal value.",
+   "3": "That is what `||` would do. `??` keeps `\"\"` and `0`."
+  },
+  "why": "`??` is \"nullish coalescing\": a fallback when the left side is `null` or missing. `||` also replaces `\"\"`, `0` and `false`. Pick on purpose: a plan of `0` might be legitimate, while an empty string probably is not."
+ },
+ {
+  "l": "webhooks",
+  "q": "You POST to `http://localhost:5678/webhook-test/lead` and get 404: \"The requested webhook \"lead\" is not registered\". What is missing?",
+  "options": [
+   "A Header Auth credential",
+   "The editor must be listening: click Execute workflow (or Listen for test event) first",
+   "The workflow must be published",
+   "You must use GET instead of POST"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Authentication is checked after the webhook is found. Here it is not registered.",
+   "2": "That is for the **production** URL (`/webhook/...`). The test URL works only while the editor listens, for one call.",
+   "3": "The 404 message is about registration. The method matters later, and a webhook set to POST needs POST."
+  },
+  "why": "The test URL (`/webhook-test/...`) exists only after you click Execute workflow, for one call, and shows the data on the canvas. The production URL (`/webhook/...`) works only while the workflow is published. Mixing them up is the most common first 404.",
+  "try": "curl -X POST http://localhost:5678/webhook-test/lead -H 'Content-Type: application/json' -d '{\"email\":\"ada@acme.io\"}'"
+ },
+ {
+  "l": "webhooks",
+  "q": "A caller sends `GET` to your webhook URL and gets 404 \"This webhook is not registered for GET requests. Did you mean to make a POST request?\" What does that tell you?",
+  "options": [
+   "The Webhook node is set to POST, so use POST or change the node's HTTP Method",
+   "The path is wrong",
+   "The server is down",
+   "The workflow is unpublished"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The path was found. It is the method that does not match.",
+   "2": "A down server would not answer with n8n's own JSON.",
+   "3": "An unpublished workflow gives a different \"not registered\" message with no mention of GET."
+  },
+  "why": "A Webhook node answers the HTTP method you set (GET, POST, PUT, ...). Anything else is a 404 that names the problem. Use `curl -X POST` with `Content-Type: application/json`, or enable multiple methods in the node settings if you need them.",
+  "try": "curl -i http://localhost:5678/webhook/lead"
+ },
+ {
+  "l": "webhooks",
+  "q": "After `n8n publish:workflow --id=lead01`, what do you do to make the production webhook live?",
+  "options": [
+   "Re-create the Webhook node",
+   "Restart n8n",
+   "Run `n8n update:workflow --active=true`",
+   "Nothing: it is picked up within about 15 seconds, with no restart"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The node is fine. Publishing registers it.",
+   "1": "No restart is needed. Triggers pick up the newly published version on their own.",
+   "2": "That older command is deprecated. Use `publish:workflow`."
+  },
+  "why": "`n8n publish:workflow --id=<ID>` does what the Publish button does. There is no `--all` for publish, but `unpublish:workflow --all` exists, handy before risky migrations. The ID is the part of the editor URL after `/workflow/`.",
+  "try": "n8n publish:workflow --id=lead01"
+ },
+ {
+  "l": "webhooks",
+  "q": "Your form tool times out after 30 seconds, retries, and you end up with two identical leads. What is the best fix?",
+  "options": [
+   "Turn off Retry On Fail",
+   "Use the test URL for retries",
+   "Respond to the caller quickly, then do the work, and store the event id so a repeat is skipped",
+   "Increase the form tool's timeout to 5 minutes"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Retry On Fail is on n8n nodes. The retry here comes from the caller.",
+   "1": "The test URL works for one call, and only while you listen. It is not for production.",
+   "3": "That helps one case but not duplicates caused by network retries or double deliveries. Assume any event can arrive twice."
+  },
+  "why": "Make the workflow idempotent: answer fast (Respond immediately, or a Respond to Webhook node early), keep the sender's event id, and skip ids you have seen. Also protect a public webhook with Header Auth or a signature check."
+ },
+ {
+  "l": "branching",
+  "q": "Hot leads go to Slack, and all the other leads must still reach the newsletter. Which node splits them?",
+  "options": [
+   "IF: the true and false outputs both continue",
+   "Merge in Append mode",
+   "Split Out",
+   "Filter: it sends rejected items down a second output"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Merge joins streams. It does not decide which stream an item belongs to.",
+   "2": "Split Out turns an array into items. It does not route by a condition.",
+   "3": "Filter drops items that fail. Dropped items are gone, not routed anywhere."
+  },
+  "why": "Filter = keep or drop. IF = two outputs (true and false), and Switch = many outputs, one per rule. When both groups still matter, use IF or Switch, and give every branch an end so no item disappears without a trace."
+ },
+ {
+  "l": "branching",
+  "q": "A Switch has rules for billing, bug and feature, and no fallback. A ticket with category \"refund\" arrives. What happens to it?",
+  "options": [
+   "It goes to the first output",
+   "It goes to all outputs",
+   "The workflow stops with an error",
+   "It is dropped silently, because no rule matches"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Without a rule that matches, no output is chosen.",
+   "1": "Only the \"send to all matching outputs\" option does that, and nothing matches here.",
+   "2": "No error is raised. That is what makes it dangerous."
+  },
+  "why": "In a Switch, **Fallback Output** is None by default. Set it to Extra Output (or an existing output) and send those items to a review step, so odd values are handled instead of vanishing."
+ },
+ {
+  "l": "branching",
+  "q": "You must keep all 6 leads and add the CRM owner where the lead is known to the CRM. How do you set the Merge node?",
+  "options": [
+   "Combine by Matching Fields on email, Output Type: Enrich Input 1 (the leads as input 1)",
+   "Choose Branch",
+   "Combine by Matching Fields on email, Output Type: Keep Matches",
+   "Append"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Choose Branch just passes one input through. It does not combine them.",
+   "2": "Keep Matches drops leads the CRM does not know, so you would lose some of the 6.",
+   "3": "Append stacks the two inputs into one list. It does not join leads with their CRM record."
+  },
+  "why": "**Enrich Input 1** keeps every item of input 1 and adds fields from matching items of input 2, like a left join. Keep Non-Matches finds the leads that are not in the CRM yet, and Keep Everything keeps both sides."
+ },
+ {
+  "l": "loops",
+  "q": "A CRM allows 10 requests per second. Which HTTP Request batching setting is safe?",
+  "options": [
+   "1 item per batch, 100 ms between batches",
+   "20 items per batch, 1,000 ms between batches",
+   "50 items per batch, 5,000 ms between batches",
+   "100 items per batch, 1,000 ms between batches"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "20 per second is twice the limit.",
+   "2": "The average is 10 per second but each batch sends 50 at once, a burst far over the limit, so you still get 429s.",
+   "3": "100 per second is ten times the limit."
+  },
+  "why": "A rate limit is about bursts as well as averages. One request every 100 ms is 10 per second and smooth. For one HTTP call per item, use the HTTP Request node's own **Batching** option; use Loop Over Items with a Wait only when several nodes must run per batch. Retry On Fail covers the occasional 429."
+ },
+ {
+  "l": "loops",
+  "q": "In a Loop Over Items node, where do the processed items come out once every batch is finished?",
+  "options": [
+   "The Wait node",
+   "The `loop` output",
+   "They stay inside the node",
+   "The `done` output"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The Wait node pauses inside the loop. It does not collect results.",
+   "1": "The `loop` output sends each batch out, to be processed and wired back in. It is not the exit.",
+   "2": "Items always leave through one of its two outputs."
+  },
+  "why": "`loop` sends one batch out and waits for it to return. When all batches are done, everything leaves once through `done`, combined. Connect the last node of the loop back into Loop Over Items, or it never advances."
+ },
+ {
+  "l": "loops",
+  "q": "An API returns results in pages and gives the URL of the next page in `{{ $response.body.next }}`. What is the best way to fetch all pages?",
+  "options": [
+   "Several HTTP Request nodes, one per page",
+   "The HTTP Request node's Pagination option",
+   "A Code node using `fetch` in a while loop",
+   "A hand-built loop with Wait nodes"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "You do not know how many pages there are.",
+   "2": "The Code node cannot make HTTP calls, and fetch would skip credentials, retries and batching.",
+   "3": "n8n already has a feature for this. A manual loop is more nodes to get wrong."
+  },
+  "why": "Use the node's **Pagination** option for paged APIs, with an expression for the next URL (here `{{ $response.body.next }}`) and a stop condition. Loops are for slowing down or batching, not for paging."
+ },
+ {
+  "l": "code-node",
+  "q": "A teammate wants to call an API with `fetch` inside a Code node. What is the better design?",
+  "options": [
+   "Use an HTTP Request node for the call, and keep Code for reshaping data",
+   "Run fetch in a loop of Code nodes",
+   "Allow fetch with `NODE_FUNCTION_ALLOW_BUILTIN=*`",
+   "Put the API key in `$env` and call it with fetch"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "More Code nodes do not give you credentials, retries or batching.",
+   "2": "The Code node runs in a locked-down task runner and does not make HTTP calls. Allowing built-ins is not the fix.",
+   "3": "`$env` is blocked by default since 2.0, and keys belong in credentials."
+  },
+  "why": "Built-in nodes handle credentials, retries, batching and pagination. The Code node is for shaping data: normalising names, deduplicating, grouping. Small, named Code nodes (\"Normalize leads\") also make executions easier to debug."
+ },
+ {
+  "l": "code-node",
+  "q": "Your Code node reads `$env.API_KEY` and fails because `$env` is blocked. What should you do?",
+  "options": [
+   "Put the key in a Set node field",
+   "Paste the key into the code",
+   "Store the key in an n8n credential and use a node that supports it",
+   "Set `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A field value is visible in execution data. Credentials are encrypted and hidden.",
+   "1": "Keys in code end up in exports, execution data and git.",
+   "3": "Turning it off lets any workflow read the server's secrets. Do not switch it off just to read an API key."
+  },
+  "why": "Since 2.0, `$env` is blocked by default for good reason: workflows should not be able to leak the server's secrets. Credentials are encrypted at rest with the instance's encryption key and never shown in execution data."
+ },
+ {
+  "l": "code-node",
+  "t": "fill",
+  "q": "Complete the environment variable that lets a self-hosted Code node `require` an npm package that is installed in the image.",
+  "answer": [
+   "NODE_FUNCTION_ALLOW_EXTERNAL"
+  ],
+  "post": "=lodash,dayjs",
+  "why": "By default the Code node can import nothing. `NODE_FUNCTION_ALLOW_EXTERNAL=lodash,dayjs` allows those npm packages, and `NODE_FUNCTION_ALLOW_BUILTIN=crypto` allows built-in modules. n8n Cloud does not allow external modules."
+ },
+ {
+  "l": "code-node",
+  "q": "In Run Once for All Items mode, how do you read the items?",
+  "options": [
+   "`$input.all()`, and you return a list of `{ json }` items",
+   "`items.current`, and you return nothing",
+   "`$input.item`, and you return one item",
+   "`$json`, and you return a string"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "There is no `items.current`, and a Code node must return items.",
+   "2": "That is the Run Once for Each Item mode. In All Items mode there is no current item.",
+   "3": "`$json` is the current item too, so it is not available in All Items mode, and the return must be a list of items."
+  },
+  "why": "All Items mode runs once: loop over `$input.all()` and return `[{ json: {...} }, ...]`. Each Item mode runs per item with `$input.item` and returns one item. Deduplicating across leads needs All Items, because each item must see the others."
+ },
+ {
+  "l": "errors",
+  "q": "You set On Error to \"Continue\" on every node \"so the workflow never fails\". What is the danger?",
+  "options": [
+   "The run is always green while bad data flows on silently",
+   "Retries stop working",
+   "n8n disables the error workflow",
+   "The workflow runs slower"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Retry On Fail is separate and still works. The issue is what happens after retries run out.",
+   "2": "The error workflow still exists, but it never fires because nothing fails.",
+   "3": "Speed is not affected. The risk is correctness."
+  },
+  "why": "Plain Continue passes on the last valid data as if nothing happened. Use **Continue (using error output)** to route failed items to a review branch, retry what is temporary, and use **Stop And Error** when your own checks fail so the alert fires."
+ },
+ {
+  "l": "errors",
+  "q": "You built an error workflow with an Error Trigger and Slack. Clicking Execute workflow on a broken workflow sends no alert. Why?",
+  "options": [
+   "Slack blocks error messages",
+   "The Error Trigger only works on Mondays",
+   "Error workflows need Postgres",
+   "The Error Trigger only fires for automatic runs, not manual test runs"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The cause is how the trigger works. Slack is fine.",
+   "1": "There is no such schedule.",
+   "2": "Error workflows work on SQLite too."
+  },
+  "why": "The error workflow runs when a production (automatic) execution fails, and it must itself be published. Test it by publishing a workflow that fails, then pick the error workflow in Workflow Settings."
+ },
+ {
+  "l": "errors",
+  "q": "The alert fired, and you open the failed run from the Executions list. How do you fix the failing node on the real data without triggering the workflow again?",
+  "options": [
+   "Debug in editor, which loads that run's data as pinned data",
+   "Copy the JSON by hand into a Set node",
+   "Turn on Retry On Fail and wait",
+   "Delete the execution and run the trigger again"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Debug in editor does that for you, node by node.",
+   "2": "Retry repeats the same failure if the cause is bad data.",
+   "3": "The data would be gone, and the trigger might not produce the same input."
+  },
+  "why": "Executions keep each node's exact input and output. **Debug in editor** (Copy to editor on some plans) loads them as pinned data, so you fix the node on the real failing input. Then go back to the execution and retry it with the saved workflow."
+ },
+ {
+  "l": "sub-workflows",
+  "q": "In Execute Sub-workflow you switch off \"Wait For Sub-Workflow Completion\". What does the parent do?",
+  "options": [
+   "Waits, but only 5 seconds",
+   "Stops, because it needs a result",
+   "Receives the child's output later as a new item",
+   "Continues at once with its own items: fire and forget"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "There is no short wait. Waiting is simply off.",
+   "1": "The parent keeps going. It just has no child output to use.",
+   "2": "Nothing arrives later. If you need the result, keep waiting on."
+  },
+  "why": "With waiting on, the child's last node output comes back as items. With it off, the parent continues with the items it had, which suits notifications and logging where the result does not matter."
+ },
+ {
+  "l": "sub-workflows",
+  "q": "Three leads reach an Execute Sub-workflow node, and you want three separate child executions. Which Mode?",
+  "options": [
+   "Run once for each item",
+   "Run once with all items",
+   "Fire and forget",
+   "Run on a schedule"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That sends all three items into one child run, the default since 3.0.",
+   "2": "That is a different setting (waiting), not a mode that splits the items.",
+   "3": "Schedules are for triggers, not for this node."
+  },
+  "why": "\"Run once for each item\" starts one child execution per item, which is useful if the child does something per lead and may fail independently. \"Run once with all items\" is cheaper when the child processes the whole list in one go."
+ },
+ {
+  "l": "sub-workflows",
+  "q": "A child workflow's trigger is set to \"Accept all data\". What is the downside?",
+  "options": [
+   "It publishes the child automatically",
+   "It makes the child run twice",
+   "The child cannot be called at all",
+   "There is no contract: a renamed field in a parent breaks the child silently"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Publishing is a separate step you do on purpose.",
+   "1": "It runs when called, once per call.",
+   "2": "It can be called, which is the problem: anything is accepted."
+  },
+  "why": "Define the input fields with types in **When Executed by Another Workflow**, so a caller that forgets or renames one gets a `null` you can check. Keep children small, named for one job, and publish them (and each new version) on purpose."
+ },
+ {
+  "l": "self-host",
+  "q": "In the lab, `docker ps` shows the n8n container with `VOLUME (none)`. What happens to your workflows and credentials when you `docker rm n8n`?",
+  "code": "NAME      STATUS     VOLUME\nn8n       Up         (none)",
+  "options": [
+   "They are deleted with the container, including the encryption key",
+   "Only the credentials are deleted",
+   "They stay on the server",
+   "They move to the next container automatically"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Workflows, credentials and the key all live in `/home/node/.n8n` in the container.",
+   "2": "Without a mounted volume, they live inside the container.",
+   "3": "Containers do not share data unless you mount the same volume."
+  },
+  "why": "n8n stores the SQLite database, settings and encryption key under `/home/node/.n8n`. Mount a volume there (`-v n8n_data:/home/node/.n8n`) and the data survives a container replacement. (The VOLUME column is added by the lab: real `docker ps` has none, and you check mounts with `docker inspect n8n`.)",
+  "try": "docker ps"
+ },
+ {
+  "l": "self-host",
+  "q": "You never set `N8N_ENCRYPTION_KEY`. `cat /home/node/.n8n/config` shows an `encryptionKey`. What is it, and what should you do?",
+  "options": [
+   "A random key n8n made on first start; save it and set it as `N8N_ENCRYPTION_KEY` on any new instance",
+   "A password for Postgres",
+   "A demo key you can ignore",
+   "A key that expires after 30 days"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Postgres uses `DB_POSTGRESDB_PASSWORD`. This key is for credentials.",
+   "2": "It is the real key that encrypts your saved credentials. Without it they cannot be decrypted.",
+   "3": "It does not expire. If you lose it you re-enter every credential."
+  },
+  "why": "If you leave the variable unset, n8n generates a key and writes it into the config file inside the data folder. A new server needs the same key to decrypt imported credentials (\"could not be decrypted\" otherwise). Keep it in a secrets store, never in git.",
+  "try": "docker exec n8n cat /home/node/.n8n/config"
+ },
+ {
+  "l": "self-host",
+  "q": "You run `docker exec n8n n8n export:workflow --backup --output=/home/node/backup/workflows/`. Where are the files?",
+  "options": [
+   "On your server in `/home/node/backup`",
+   "Inside the container; copy them out with `docker cp`",
+   "On n8n Cloud",
+   "In n8n's database only"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The path belongs to the container's file system, not to your server.",
+   "2": "Self-hosting has no Cloud involved.",
+   "3": "The export writes files. The database is where they came from."
+  },
+  "why": "Paths in `docker exec` commands are inside the container. Copy the backup out before you remove the container: `docker cp n8n:/home/node/backup ./backup`. `--backup` is shorthand for `--all --pretty --separate`, one file per workflow.",
+  "try": "docker exec n8n n8n export:workflow --backup --output=/home/node/backup/workflows/"
+ },
+ {
+  "l": "self-host",
+  "q": "You want n8n to use a new environment variable. You run `docker stop n8n` and then `docker start n8n`. Does the container pick the variable up?",
+  "options": [
+   "Yes: environment variables are read on every start",
+   "No: `start` reuses the old settings, so remove the container and run it again with the volume and the new `-e`",
+   "Yes, but only for `N8N_` variables",
+   "No: you must delete the volume too"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The container keeps the configuration it was created with.",
+   "2": "No variable is re-read from your notes. The prefix does not matter.",
+   "3": "Never delete the volume: that is where your data is."
+  },
+  "why": "`docker stop` and `docker start` keep the same container with the same settings. To change env vars or the image, `docker rm` the container (the volume stays) and `docker run` it again with the same `-v` and the same `N8N_ENCRYPTION_KEY`."
+ },
+ {
+  "l": "scaling",
+  "q": "In queue mode, which process actually runs the executions?",
+  "options": [
+   "Postgres",
+   "Workers, which take jobs from the Redis queue",
+   "The main instance",
+   "Redis"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Postgres is the shared database for workflows and execution data.",
+   "2": "The main instance takes triggers and webhooks and puts jobs on the queue.",
+   "3": "Redis only holds the queue."
+  },
+  "why": "Main takes triggers and webhooks and enqueues executions on Redis. Workers pull jobs and run them, all sharing one Postgres database. Need more power? Add workers, or raise each worker's `--concurrency`."
+ },
+ {
+  "l": "scaling",
+  "t": "fill",
+  "q": "What is the default `--concurrency` of an `n8n worker` (how many executions it runs at once)?",
+  "answer": [
+   "10"
+  ],
+  "pre": "n8n worker --concurrency=",
+  "why": "The default is 10, and the docs advise 5 or more. Raise the number of workers for more power, and match concurrency to what the database and the downstream APIs can take."
+ },
+ {
+  "l": "scaling",
+  "q": "You turn on queue mode and keep SQLite. What happens?",
+  "options": [
+   "It works, but slowly",
+   "It is not supported: queue mode needs Postgres",
+   "n8n switches to Redis for storage",
+   "It works the same as regular mode"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "It is not a performance matter. Queue mode requires Postgres, since several processes share one database.",
+   "2": "Redis holds the queue only, not your data.",
+   "3": "Regular mode and queue mode are not the same, and SQLite is a file for one process."
+  },
+  "why": "Every process (main, workers, webhook processors) must share the same Postgres, the same Redis, the same n8n version and the same `N8N_ENCRYPTION_KEY`, and `EXECUTIONS_MODE=queue` must be set on all of them."
+ },
+ {
+  "l": "scaling",
+  "q": "Jobs on one worker fail with credential decryption errors, while other workers are fine. What is the likely cause?",
+  "options": [
+   "That worker has a different `N8N_ENCRYPTION_KEY`",
+   "The workflow is unpublished",
+   "Redis is full",
+   "The worker has too much concurrency"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "An unpublished workflow would not be queued at all.",
+   "2": "A full Redis would affect all workers.",
+   "3": "High concurrency causes memory problems and slowness, not decrypt errors."
+  },
+  "why": "Credentials are encrypted with the instance key. Every worker needs the same key, database and Redis settings as main, or its jobs cannot read credentials."
+ },
+ {
+  "l": "ai-agent",
+  "q": "You ask the agent \"where is order 1042?\" and it says it has no access to order data. What is the fix?",
+  "options": [
+   "Use a larger chat model",
+   "Add Simple Memory",
+   "Attach a tool (for example an HTTP Request node) with a clear description of what it does",
+   "Increase Max Iterations"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A bigger model cannot reach data it has no tool for, and may invent an answer.",
+   "1": "Memory remembers the conversation. It does not give access to your shop API.",
+   "3": "More iterations only help an agent that already has tools to call."
+  },
+  "why": "The agent can only act through its tools. Give it one that looks up an order by number, and describe it like documentation: \"Look up an order's shipping status by its order number\" beats \"API call\". The model reads that description to decide when to call it.",
+  "try": "chat where is order 1042?"
+ },
+ {
+  "l": "ai-agent",
+  "q": "In a tool URL `https://shop.acme.io/api/orders/{{ $fromAI('orderId', 'the order number', 'string') }}`, who supplies `orderId`?",
+  "options": [
+   "The model, at call time, from the conversation",
+   "Memory",
+   "The Chat Trigger automatically",
+   "The person who builds the workflow, in advance"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Memory supplies earlier messages, not parameters of a tool call.",
+   "2": "The Chat Trigger provides the message and a session id. It does not fill tool parameters.",
+   "3": "If you knew it in advance, you would write it in. `$fromAI` marks what the model fills in."
+  },
+  "why": "`$fromAI(key, description, type)` marks a parameter the model must provide when it calls the tool, so the description matters. It only works in tools connected to an AI Agent, not in normal nodes."
+ },
+ {
+  "l": "ai-agent",
+  "q": "After `status` the agent shows `Memory: none`. The user asks \"where is order 1042?\" and then \"when will it arrive?\". What happens?",
+  "options": [
+   "It uses the last tool result automatically",
+   "It answers correctly, as it remembers the chat",
+   "The agent does not know which order \"it\" means and asks again",
+   "It crashes"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Tool results from an earlier execution are gone.",
+   "1": "Without a memory sub-node every message is a fresh execution, so nothing is remembered.",
+   "3": "The agent answers; it just does not have the context."
+  },
+  "why": "Every chat message is a new execution. Memory stores the conversation per session key (`{{ $json.sessionId }}` from the Chat Trigger). In production use Postgres or Redis Chat Memory, because Simple Memory is lost on restart and, in queue mode, is per worker.",
+  "try": "status"
+ },
+ {
+  "l": "ai-agent",
+  "t": "fill",
+  "q": "By default, how many model/tool rounds (Max Iterations) can the AI Agent take before it gives up?",
+  "answer": [
+   "10"
+  ],
+  "why": "The default is 10. Too low (like 2) breaks multi-step questions with \"Agent stopped due to max iterations\"; too high lets a confused agent burn tokens. Fix prompts and tools first, then tune the cap."
+ },
+ {
+  "l": "ai-pipelines",
+  "q": "The Information Extractor returns `amount: 4500` for a refund email, and a normal refund is below $100. What should the workflow do before paying?",
+  "options": [
+   "Ask the model again until it gives a smaller number",
+   "Check the value with an IF node, and send large amounts to a human",
+   "Trust it: the schema guarantees it is correct",
+   "Pay it and review later"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Retrying until you like the number is how scams get paid.",
+   "2": "A schema checks shape, not truth. The model can still invent or misread values.",
+   "3": "Money is hard to take back. Gate it before."
+  },
+  "why": "Let AI nodes extract fields, then let ordinary nodes (IF and Switch) decide with rules you can test. A human approves anything costly or permanent, with Send and Wait for Response."
+ },
+ {
+  "l": "ai-pipelines",
+  "q": "Your Text Classifier has categories billing, bug and feature. Emails that fit none of them silently vanish. What is the fix?",
+  "options": [
+   "Lower the model temperature",
+   "Turn on the Extra \"Other\" branch (When No Clear Match) and send it to a human",
+   "Add more categories until nothing is left over",
+   "Switch to an AI Agent"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Temperature changes randomness, not what happens to unmatched items.",
+   "2": "You cannot cover everything, and every new category makes the model's choice harder.",
+   "3": "An agent decides which tool to call. It is not a classifier with a safe fallback."
+  },
+  "why": "The default is Discard Item. Set **When No Clear Match** to output on the extra Other branch so odd messages reach a person, and write each category's description clearly, since that is what the model reads."
+ },
+ {
+  "l": "ai-pipelines",
+  "q": "After a person clicks Approve in a \"Send and Wait for Response\" message, which output field does an IF node check?",
+  "options": [
+   "`data.approved` (true or false)",
+   "`data.amount`",
+   "`$execution.id`",
+   "`json.status === 200`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The amount is part of your own data. It does not say whether a human approved.",
+   "2": "The execution id identifies the run. It carries no answer.",
+   "3": "There is no HTTP status in the approval output."
+  },
+  "why": "The run waits, saved and not running, until someone clicks Approve or Decline. The output has `data.approved` and `respondedAt`. n8n must be reachable over HTTPS so the button links can reach it."
+ }
+]

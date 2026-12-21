@@ -1,6 +1,6 @@
 // End-to-end walk of one studio course (content/academy/<slug>/) in the production build, in headless Chrome.
 // Every card of every lesson, at desktop and phone size: no errors, the page never scrolls on desktop (phones stack and scroll), figures fit their box,
-// nothing overflows sideways, no "undefined"/"NaN" text; every playground goal is reached by its "Show me", and
+// nothing overflows sideways, no "undefined"/"NaN" text (prose like "distance is NaN" is allowed); every playground goal is reached by its "Show me", and
 // no terminal line it types is "command not found".
 //   usage: npm run build && [ONLY=lesson,ids] node scripts/e2e-course.mjs <slug>      writes e2e-<slug>-report.json; exits 1 if anything failed
 import { spawn } from 'node:child_process';
@@ -35,7 +35,7 @@ async function card(p, l, i, phone) {
     for (const st of r.querySelectorAll('.viz > .stage, .stage-col > .stage')) { const sv = st.querySelector('.sv'), g = st.querySelector('.svi'); if (!sv || !g) continue;
       if (st.getClientRects().length && sv.clientHeight < 150) out.push('figure squeezed to ' + sv.clientHeight + 'px');
       if (getComputedStyle(sv).overflowY !== 'visible' && g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom > 2 && sv.scrollWidth <= sv.clientWidth + 2) out.push('figure clipped by ' + Math.round(g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom) + 'px'); }
-    const txt = r.textContent; if (/\\bundefined\\b|\\bNaN\\b|\\[object Object\\]/.test(txt)) out.push('bad text: ' + (txt.match(/.{0,40}(undefined|NaN|\\[object Object\\]).{0,40}/) || [''])[0]);
+    const txt = r.textContent; if (/\\bundefined\\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\\bNaN\\b|\\[object Object\\]/.test(txt)) out.push('bad text: ' + (txt.match(/.{0,40}(undefined|NaN|\\[object Object\\]).{0,40}/) || [''])[0]);
     const prose = [...r.querySelectorAll('pre, code')].reduce((t, c) => t.replace(c.textContent, ''), txt); if (/\\[\\[[^\\]]+\\]\\]/.test(prose)) out.push('unrendered glossary link: ' + prose.match(/\\[\\[[^\\]]+\\]\\]/)[0]);
     return out; })()`);
   checks++; for (const x of m) fail(where, x);
@@ -67,7 +67,7 @@ for (const u of ['/academy/' + slug, '/academy/' + slug + '/glossary', '/academy
   if (p.errors.length) fail(u, 'errors', p.errors.join(' | '));
   const t = await p.eval(`document.body.textContent + (${SR}?.textContent || '')`);
   if (u === '/academy' && !t.includes(C.title)) fail(u, 'the course is not listed: ' + C.title);
-  if (/\bundefined\b|\bNaN\b/.test(t)) fail(u, 'bad text', t.match(/.{0,40}(undefined|NaN).{0,40}/)?.[0]);
+  if (/\bundefined\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\bNaN\b/.test(t)) fail(u, 'bad text', t.match(/.{0,40}(undefined|NaN).{0,40}/)?.[0]);
 }
 await p.close(); await b.close(); server.kill();
 writeFileSync(join(root, 'e2e-' + slug + '-report.json'), JSON.stringify({ checks, failed: findings.length, seconds: Math.round((Date.now() - t0) / 1000), findings }, null, 2));

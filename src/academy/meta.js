@@ -9,6 +9,7 @@ export function academyMeta(path) {
   const p = path.replace(/\/+$/, '');
   const base = { path: p, type: 'website' };
   if (p === '/academy') return { ...base, title: `Academy · ${NAME}`, description: `Learn ${categories.map(c => c.title).join(', ').replace(/, ([^,]+)$/, ' and $1')} step by step: ${courses.length} courses, ${lessonCount()} short lessons, quizzes, and simulators that run in your browser.` };
+  if (p === '/academy/quiz') return { ...base, title: `Quiz arena · ${NAME} Academy`, description: `Pick any of the ${courses.length} courses and take a 20-question quiz on what you finished or the full syllabus, with the lessons' own simulators beside each question to check your answer.` };
   if (p === '/academy/progress') return { ...base, title: `Your profile · ${NAME}`, description: 'Moved to your profile page.', noindex: true };
   const [, slug, rest] = /^\/academy\/([\w-]+)(?:\/([\w-]+))?$/.exec(p) || [];
   const c = slug && courseBySlug(slug);

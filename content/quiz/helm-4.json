@@ -1,0 +1,479 @@
+[
+  {
+    "l": "h4-start",
+    "t": "multi",
+    "q": "Which of these are new or changed in Helm 4 compared with Helm 3?",
+    "options": [
+      "New releases are applied with server-side apply",
+      "`--wait` watches objects with kstatus",
+      "`--atomic` is renamed `--rollback-on-failure`",
+      "Plugins can optionally run as sandboxed WebAssembly",
+      "Charts must be rewritten as `apiVersion: v3`",
+      "A Tiller server is required again"
+    ],
+    "answer": [0, 1, 2, 3],
+    "whyNot": {
+      "4": "Chart `apiVersion: v2` works unchanged. Chart v3 is experimental and not required.",
+      "5": "Tiller was removed in Helm 3 and has not come back. `helm` talks to the Kubernetes API with your permissions."
+    },
+    "why": "The concepts (chart, values, release) are the same. What changed is how objects are applied, how Helm waits, some flag names, and plugins."
+  },
+  {
+    "l": "h4-start",
+    "t": "fill",
+    "q": "After `brew upgrade helm` you want to confirm you are really on Helm 4. Which command prints the client version?",
+    "answer": ["helm version", "helm version --short"],
+    "why": "`helm version` (or `--short`) prints the client version. Helm 3 and 4 have no server part, so there is only one line.",
+    "try": "helm version"
+  },
+  {
+    "l": "h4-start",
+    "q": "Your laptop now has Helm 4, but the cluster's releases were all created by Helm 3. Can Helm 4 see them with `helm list`?",
+    "options": [
+      "Yes: both versions keep releases as Secrets in the release's namespace, so Helm 4 reads them",
+      "No: you must convert them with `helm 2to3` first",
+      "No: Helm 4 can only see releases it installed itself",
+      "Yes, but only if you pass `--server-side`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`2to3` is for Helm 2 releases. Helm 3 releases need no conversion.",
+      "2": "Helm 4 uses the same release storage as Helm 3.",
+      "3": "`--server-side` chooses how objects are applied on install and upgrade. It has no effect on listing."
+    },
+    "why": "Same charts, same release records. That is what makes the move to Helm 4 mostly a matter of flags and a staging run."
+  },
+  {
+    "l": "h4-compare",
+    "t": "multi",
+    "q": "Which Helm 3 flags were renamed in Helm 4?",
+    "options": [
+      "`--atomic`, now `--rollback-on-failure`",
+      "`--force`, now `--force-replace`",
+      "`--wait`",
+      "`--timeout`"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "`--wait` keeps its name. It simply uses the kstatus watcher in Helm 4.",
+      "3": "`--timeout` is unchanged."
+    },
+    "why": "The old names still work for now but print a deprecation warning, so scripts keep running while you update them.",
+    "try": "helm upgrade pizza ./pizza-chart --atomic"
+  },
+  {
+    "l": "h4-compare",
+    "q": "An old runbook says `helm delete --purge pizza`. Which Helm is it written for, and what would you run today?",
+    "options": [
+      "Helm 2; today `helm uninstall pizza`",
+      "Helm 3; today `helm delete pizza`",
+      "Helm 4; today `helm remove pizza`",
+      "Helm 2; today `helm delete --purge pizza` is still the only way"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`--purge` was Helm 2. Helm 3 and 4 use `helm uninstall`.",
+      "2": "Helm 4 never had `--purge`, and there is no `helm remove`.",
+      "3": "`helm uninstall` replaced it in Helm 3, and it purges history by default."
+    },
+    "why": "`helm delete --purge` is a Helm 2 idiom. `helm uninstall` is the same job in Helm 3 and 4."
+  },
+  {
+    "l": "h4-install",
+    "q": "You run `helm install pizza ./pizza-chart` with Helm 4 and no extra flags. How are the objects applied?",
+    "options": [
+      "With server-side apply, the Helm 4 default for a new release",
+      "With client-side three-way merge, like Helm 3",
+      "Only after you approve each object",
+      "With `kubectl apply` run in the background"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That was Helm 3. In Helm 4 a new release defaults to server-side apply.",
+      "2": "Helm does not ask for approvals per object.",
+      "3": "Helm talks to the API directly and does not call `kubectl`."
+    },
+    "why": "A brand-new release in Helm 4 uses server-side apply: the API server merges the fields and records who owns them.",
+    "try": "helm install pizza ./pizza-chart"
+  },
+  {
+    "l": "h4-install",
+    "q": "With server-side apply, two field managers set the same field to different values. What happens to the one that applies second?",
+    "options": [
+      "It gets a visible conflict, unless it forces ownership",
+      "It silently overwrites the other manager",
+      "Its change is silently dropped",
+      "The API server deletes the object"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Silent overwrites were the Helm 3 problem. SSA turns them into a conflict.",
+      "2": "A dropped change would also be silent, which SSA avoids.",
+      "3": "A conflict does not remove the object."
+    },
+    "why": "Field ownership is the point of SSA: a field another manager owns becomes a conflict you can see, instead of an invisible overwrite."
+  },
+  {
+    "l": "h4-install",
+    "q": "On a real cluster, where do you look to prove which tool set a field of a Deployment that Helm 4 installed?",
+    "options": [
+      "`metadata.managedFields` (for example `kubectl get deploy pizza --show-managed-fields -o yaml`)",
+      "`metadata.labels`",
+      "`status.conditions`",
+      "`spec.template.spec.containers`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Labels are free-form tags and say nothing about who wrote which field.",
+      "2": "Conditions describe the object's health, not its authors.",
+      "3": "That is the Pod template itself, not the ownership records."
+    },
+    "why": "The API server records each field's manager in `metadata.managedFields`. Helm shows up as `manager: helm` with `operation: Apply`."
+  },
+  {
+    "l": "h4-install",
+    "t": "fill",
+    "q": "Which flag makes Helm 4 install a new release with the old client-side apply?",
+    "pre": "helm install pizza ./pizza-chart ",
+    "answer": ["--server-side=false"],
+    "why": "`--server-side=false` selects client-side apply. Plain `--server-side` (or no flag, for a new release) uses server-side apply.",
+    "try": "man helm install"
+  },
+  {
+    "l": "h4-wait",
+    "q": "A CI pipeline turns green after `helm upgrade`, but the new Pods are crash-looping a minute later. Which flags make Helm 4 fail the step in that case?",
+    "options": [
+      "`--wait --timeout 3m`, so Helm succeeds only when every object is Current in time",
+      "`--dry-run`",
+      "`--create-namespace`",
+      "`--server-side`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`--dry-run` applies nothing, so nothing could ever become ready.",
+      "2": "That only creates a missing namespace.",
+      "3": "That chooses how fields are merged. It does not wait for readiness."
+    },
+    "why": "Without `--wait`, success means \"the API accepted the YAML\". With it, Helm 4 watches the objects with kstatus and fails if they are not Current before the timeout."
+  },
+  {
+    "l": "h4-wait",
+    "q": "`helm upgrade --wait --timeout 3m` fails. The watcher last reported `Deployment/pizza  InProgress`. What do you do first?",
+    "options": [
+      "Look at the Pods: `kubectl get pods`, then `kubectl describe` the one that is not Ready",
+      "Re-run the same command with a timeout of 3 hours",
+      "Delete the release and install again with `--force`",
+      "Change `apiVersion` in `Chart.yaml`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "InProgress means something is not becoming ready. Waiting longer rarely fixes a bad image or a failing probe.",
+      "2": "Deleting removes the evidence, and `--force` is renamed anyway (`--force-replace`).",
+      "3": "The chart format has nothing to do with a Deployment that will not become ready."
+    },
+    "why": "InProgress forever points at the Pods: events show things like ImagePullBackOff, a failing readiness probe, or missing resources."
+  },
+  {
+    "l": "h4-wait",
+    "t": "multi",
+    "q": "In Helm 4, which statements about plain `--wait` are true?",
+    "options": [
+      "Helm watches every object it applied with kstatus",
+      "Success needs every object to be `Current` before `--timeout` ends",
+      "It checks only Pods and ignores other objects",
+      "It returns as soon as the API server has accepted the YAML"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "Helm 4 waits for every object, not just Pods.",
+      "3": "That is what happens without `--wait`."
+    },
+    "why": "kstatus reads each object's status. InProgress means still rolling out; Current means it matches what you asked for.",
+    "try": "man helm upgrade"
+  },
+  {
+    "l": "h4-rollback",
+    "t": "fill",
+    "q": "Complete the flag that makes Helm 4 undo a failed upgrade by itself. (It replaces the old `--atomic`.)",
+    "pre": "helm upgrade pizza ./pizza-chart ",
+    "post": " --wait --timeout 3m",
+    "answer": ["--rollback-on-failure"],
+    "why": "`--rollback-on-failure` rolls back to the last good revision if the upgrade does not become ready in time. For a failed install it uninstalls the release.",
+    "try": "helm upgrade pizza ./pizza-chart --atomic"
+  },
+  {
+    "l": "h4-rollback",
+    "q": "A new release is installed with `--rollback-on-failure --wait` and the Pods never become ready. What do you end up with?",
+    "options": [
+      "The failed install is removed (uninstalled)",
+      "A release rolled back to revision 0",
+      "A release left in `failed` state for you to inspect",
+      "The previous release of another name"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "There is no earlier revision to roll back to in a first install.",
+      "2": "That is what happens without the flag. With it, Helm cleans up for you.",
+      "3": "There is no other release involved."
+    },
+    "why": "For an upgrade, Helm rolls back to the last good revision. A first install has nothing to go back to, so Helm removes it."
+  },
+  {
+    "l": "h4-rollback",
+    "q": "An upgrade ran a database migration and then failed readiness. `--rollback-on-failure` rolls the release back. What is true afterwards?",
+    "options": [
+      "The manifests are back to the last good revision, but the migration that already ran stays run",
+      "The database is restored to its earlier state",
+      "Nothing changed at all, as if the upgrade never happened",
+      "The failed revision is deleted from the history"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Rollback restores manifests, not data.",
+      "2": "The failed revision and the rollback both stay in `helm history`.",
+      "3": "History is never rewritten."
+    },
+    "why": "Automatic rollback is still a rollback: it re-applies old manifests. Make migrations safe to re-run or reverse yourself."
+  },
+  {
+    "l": "h4-apply",
+    "q": "A release was installed by Helm 4 (server-side). You run `helm rollback pizza 1` with no `--server-side` flag. How is the rollback applied?",
+    "options": [
+      "Server-side, the method the release already uses",
+      "Client-side, because rollbacks never use server-side apply",
+      "It asks you which method to use",
+      "It fails until you pass `--server-side`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Helm 4 follows the release's existing method on upgrade and rollback.",
+      "2": "Helm does not prompt.",
+      "3": "No flag is required. It keeps what the release already uses."
+    },
+    "why": "Helm 4 \"latches\": install picks server-side for a new release, and every later upgrade or rollback keeps whatever the release uses unless you choose otherwise."
+  },
+  {
+    "l": "h4-apply",
+    "q": "You want to switch one staging release, installed by Helm 3, to server-side apply. What do you run?",
+    "options": [
+      "`helm upgrade pizza ./pizza-chart -n staging --server-side`",
+      "`helm rollback pizza --server-side-upgrade`",
+      "Nothing: the next Helm 4 upgrade switches it automatically",
+      "`helm uninstall` and reinstall with Helm 3"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "There is no such flag. Rollback also follows the release's current method.",
+      "2": "Helm 4 deliberately does not switch existing releases silently.",
+      "3": "Helm 3 cannot give you server-side apply, and reinstalling is unnecessary."
+    },
+    "why": "Pass `--server-side` on an upgrade to move that release. Do it on staging first and watch for conflicts before touching the rest.",
+    "try": "man helm upgrade"
+  },
+  {
+    "l": "h4-apply",
+    "q": "After switching a release to `--server-side`, the upgrade fails because a container lists the same environment variable twice. What is a sensible response?",
+    "options": [
+      "Fix the duplicate in the chart, or keep that release client-side until you do",
+      "Add `--force` to override the check",
+      "Delete the Deployment by hand and run the upgrade again",
+      "Nothing: server-side apply always lets the later entry win"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`--force` is the old name of `--force-replace`, which deletes and recreates objects. It does not make duplicate entries valid.",
+      "2": "Deleting only hides the problem. The same chart fails again on the next upgrade.",
+      "3": "That is client-side behaviour. Server-side apply treats duplicates as an error."
+    },
+    "why": "Server-side apply is stricter than the old merge. A chart with duplicate list entries has to be fixed, or its release left on client-side apply."
+  },
+  {
+    "l": "h4-oci",
+    "q": "A Helm 4 script runs `helm registry login https://registry.example.com/charts` and fails. What is the fix?",
+    "options": [
+      "Use the domain name only: `helm registry login registry.example.com`",
+      "Add `--insecure` and keep the URL",
+      "Use `helm repo add` instead",
+      "Log in with `docker login`; Helm cannot log in"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The problem is the URL, not TLS. Disabling checks is never the fix.",
+      "2": "`helm repo add` is for classic chart repositories, not OCI registries.",
+      "3": "Helm has its own `registry login` and stores credentials for `oci://` charts."
+    },
+    "why": "Helm 4 logs in with the registry's host name only. Scripts that pass a full URL must change.",
+    "try": "helm registry login https://registry.example.com/charts"
+  },
+  {
+    "l": "h4-oci",
+    "q": "You pinned `oci://registry.example.com/charts/pizza-chart@sha256:aaaa…`, but the registry now serves a chart with a different digest. What does Helm 4 do?",
+    "options": [
+      "It refuses to install and reports a digest mismatch; nothing is installed",
+      "It installs the newest chart and prints a warning",
+      "It installs the chart whose version matches `0.1.0`",
+      "It falls back to the last chart you installed"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Pinning exists to stop silently getting different content.",
+      "2": "A digest names exact bytes, not a version.",
+      "3": "There is no fallback."
+    },
+    "why": "The sha256 digest is computed from the chart's bytes, so different content can never match. That is the guarantee you pay for."
+  },
+  {
+    "l": "h4-oci",
+    "t": "order",
+    "q": "Put the steps for publishing a chart to an OCI registry and installing exactly that chart in order.",
+    "items": [
+      "`helm package ./pizza-chart` creates `pizza-chart-0.1.0.tgz`",
+      "`helm registry login registry.example.com`",
+      "`helm push pizza-chart-0.1.0.tgz oci://registry.example.com/charts`",
+      "Copy the digest that `helm push` prints",
+      "`helm install pizza oci://registry.example.com/charts/pizza-chart@sha256:<digest>`"
+    ],
+    "why": "You need a package, credentials, then the push, which prints the digest you pin the install to, the way you pin a container image."
+  },
+  {
+    "l": "h4-plugins",
+    "q": "What is the main advantage of a Wasm plugin over an old executable plugin?",
+    "options": [
+      "It runs sandboxed, with only what Helm gives it, instead of with all your permissions",
+      "It is written in Go, which executables cannot be",
+      "It makes `helm install` faster",
+      "It removes the need to log in to a registry"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Executable plugins can be written in any language. Wasm is about the runtime.",
+      "2": "Speed is not the point.",
+      "3": "Plugins and registry logins are separate topics."
+    },
+    "why": "An executable plugin runs as a normal program with your permissions. A Wasm plugin is sandboxed, so installing one needs less trust. Old executable plugins still work."
+  },
+  {
+    "l": "h4-plugins",
+    "t": "fill",
+    "q": "Which flag of `helm template` and `helm upgrade` passes the rendered YAML through a program or (in Helm 4) a plugin that edits it?",
+    "pre": "helm template pizza ./pizza-chart ",
+    "post": " my-kustomize-plugin",
+    "answer": ["--post-renderer"],
+    "why": "`--post-renderer` runs a post-renderer on the output. In Helm 4 it takes a post-renderer plugin name, not a script path.",
+    "try": "man helm template"
+  },
+  {
+    "l": "h4-plugins",
+    "q": "A colleague wants to try chart `apiVersion: v3` in a project. What is the right advice?",
+    "options": [
+      "Only as an experiment, enabled with `HELM_EXPERIMENTAL_CHART_V3`; keep v2 for anything you ship",
+      "Do it now: Helm 4 requires v3 for new charts",
+      "Do it now: v2 charts stop working in Helm 4",
+      "Never: v3 does not exist"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Nothing requires v3. Helm 4 installs v2 charts unchanged.",
+      "2": "v2 charts keep working.",
+      "3": "It exists, but it is experimental and may change."
+    },
+    "why": "Chart v3 is in early development behind an experimental switch. Shipping it now means rewriting again later."
+  },
+  {
+    "l": "h4-migrate",
+    "t": "multi",
+    "q": "Which lines in your Helm 3 CI scripts need attention before moving to Helm 4?",
+    "options": [
+      "`helm upgrade ... --atomic`",
+      "`helm upgrade ... --force`",
+      "`helm registry login https://registry.example.com/charts`",
+      "`helm template ... --post-renderer ./kustomize.sh`",
+      "`helm upgrade --install pizza ./pizza-chart --set image.tag=1.28`",
+      "`helm list -n staging`"
+    ],
+    "answer": [0, 1, 2, 3],
+    "whyNot": {
+      "4": "`upgrade --install` and `--set` work exactly as before.",
+      "5": "Listing releases is unchanged."
+    },
+    "why": "Renamed flags, a full-URL registry login and a script path for `--post-renderer` are the changes that touch Helm 3 pipelines."
+  },
+  {
+    "l": "h4-migrate",
+    "q": "Your first staging run with Helm 4 prints: `Flag --atomic has been deprecated, use --rollback-on-failure instead`. What does it mean?",
+    "options": [
+      "The command still worked, but you should rename the flag before a later Helm removes it",
+      "The upgrade failed and was not applied",
+      "Helm 4 ignored the flag, so no rollback protection exists",
+      "You must switch the release to server-side apply"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A deprecation is a warning. The old name is still honoured for now.",
+      "2": "It is treated as `--rollback-on-failure`, so protection stays.",
+      "3": "The apply method is unrelated to flag names."
+    },
+    "why": "Renames warn while things that were removed fail. That is why a staging run and reading every warning is the safest first step.",
+    "try": "helm upgrade pizza ./pizza-chart --atomic"
+  },
+  {
+    "l": "h4-migrate",
+    "t": "order",
+    "q": "Put a safe move from Helm 3 to Helm 4 in order.",
+    "items": [
+      "Install Helm 4 and check `helm version --short`",
+      "Rename flags in CI (`--atomic`, `--force`) and fix registry logins and post-renderers",
+      "Deploy to staging with Helm 4 and read every warning",
+      "Switch one staging release to `--server-side` and watch for conflicts",
+      "Decide how to move the remaining releases"
+    ],
+    "why": "Existing releases keep their client-side apply, so steps 1 to 3 change very little. Server-side apply is switched on deliberately, one release at a time, starting on staging."
+  },
+  {
+    "l": "h4-grad",
+    "q": "Which install is pinned to exact chart content?",
+    "options": [
+      "`helm install pizza oci://registry.example.com/charts/pizza-chart@sha256:<digest>`",
+      "`helm install pizza oci://registry.example.com/charts/pizza-chart --version 0.1.0`",
+      "`helm install pizza oci://registry.example.com/charts/pizza-chart`",
+      "`helm install pizza ./pizza-chart --wait`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A version is a label that can be pushed again with different content.",
+      "2": "With no pin at all you get whatever the registry serves.",
+      "3": "That is a local folder and says nothing about content integrity."
+    },
+    "why": "Only the digest is computed from the bytes of the chart, so only it guarantees you get exactly what you reviewed."
+  },
+  {
+    "l": "h4-grad",
+    "t": "multi",
+    "q": "Which statements are on your Helm 4 checklist?",
+    "options": [
+      "A new release is applied server-side; an existing one keeps its method",
+      "`--wait` succeeds only when every object is Current",
+      "`--rollback-on-failure` undoes a failed upgrade, and history keeps both revisions",
+      "`helm registry login` takes the full registry URL",
+      "Charts should now use `apiVersion: v3`"
+    ],
+    "answer": [0, 1, 2],
+    "whyNot": {
+      "3": "Helm 4 wants the domain name only.",
+      "4": "v3 is experimental. Keep v2 for charts you ship."
+    },
+    "why": "These are the behaviours that differ from Helm 3 and that your pipelines and runbooks rely on."
+  },
+  {
+    "l": "h4-grad",
+    "t": "order",
+    "q": "Put a careful Helm 4 release in order.",
+    "items": [
+      "`helm template pizza ./pizza-chart -f values-prod.yaml` to read what will be applied",
+      "`helm upgrade pizza ./pizza-chart --rollback-on-failure --wait --timeout 3m`",
+      "`helm history pizza -n helm-practice` to see the new revision (and a rollback, if it happened)",
+      "`kubectl get pods -n helm-practice` to confirm the app is Ready"
+    ],
+    "why": "Preview, release with automatic recovery and a real wait, then check both Helm's record and Kubernetes' reality."
+  }
+]

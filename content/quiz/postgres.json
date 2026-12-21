@@ -1,0 +1,800 @@
+[
+ {
+  "l": "pg-heap",
+  "t": "mcq",
+  "q": "In PostgreSQL, a table row at `ctid = (0,1)` is updated once with `UPDATE`. The page now holds the old and the new version. Where does the NEW version get stored, normally, if the page has free space?",
+  "options": [
+   "On the same page, in a new line pointer such as (0,3)",
+   "Over the old version at (0,1), which is edited in place",
+   "In a separate history table that PostgreSQL maintains",
+   "On a new page, always, so that old versions stay together"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "PostgreSQL never edits a tuple in place: readers with older snapshots may still need the old version.",
+   "2": "There is no history table. Old versions live in the same heap, as dead tuples after nobody needs them.",
+   "3": "A new page is only used when the current page is full. Same-page placement is preferred."
+  },
+  "why": "An UPDATE writes a complete new tuple. If the page has room it goes on the same page (which also allows a HOT update); the old tuple stays, with xmax set, until VACUUM."
+ },
+ {
+  "l": "pg-heap",
+  "t": "mcq",
+  "q": "What does the hidden column `xmax` hold for a row version that nobody has deleted, updated or locked?",
+  "options": [
+   "0",
+   "The id of the transaction that inserted it",
+   "The largest transaction id in the database",
+   "NULL"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is xmin, the creating transaction.",
+   "2": "xmax is per tuple, not a database-wide maximum.",
+   "3": "It is a plain number column: 0, not NULL."
+  },
+  "why": "xmax is 0 when no transaction has ended or locked the version. It is set by DELETE, UPDATE and SELECT … FOR UPDATE."
+ },
+ {
+  "l": "pg-heap",
+  "t": "multi",
+  "q": "Which of these are true about a heap page in PostgreSQL? (choose all that apply)",
+  "options": [
+   "The default page size is 8 kB",
+   "A tuple never spans two pages",
+   "Line pointers are stored at the start of the page and tuples are filled from the end",
+   "The primary key decides where rows are placed in the page"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "A heap table is unordered. Placement depends on free space, not on the key. (CLUSTER or REPACK can reorder once, but does not maintain it.)"
+  },
+  "why": "Pages are 8 kB blocks with a header, line pointers growing forward and tuples growing backward. A heap has no clustering: rows go wherever there is room."
+ },
+ {
+  "l": "pg-heap",
+  "t": "fill",
+  "q": "Complete the query that shows the physical address (page, line pointer) of every row of accounts.",
+  "pre": "SELECT ",
+  "post": " , * FROM accounts;",
+  "answer": [
+   "ctid"
+  ],
+  "why": "ctid is a hidden system column of type tid: (page number, line pointer number). It changes when the row is updated or the table is rewritten."
+ },
+ {
+  "l": "pg-mvcc",
+  "t": "mcq",
+  "q": "A row version has `xmin = 100` and `xmax = 0`. Transaction 100 aborted (rolled back). Can any snapshot see this version?",
+  "options": [
+   "No: its creating transaction never committed",
+   "Yes: xmax is 0, so nobody deleted it",
+   "Yes, but only inside transaction 100 itself",
+   "Only snapshots taken before 100 started"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "xmax = 0 is necessary but not sufficient: the creator must have committed.",
+   "2": "The transaction ended when it aborted; its own changes are discarded too.",
+   "3": "Snapshots before 100 started cannot see 100's work even when it commits. And this one never commits."
+  },
+  "why": "A version is visible only if its creator counts as committed for the snapshot. An aborted creator never counts, so the version is dead from the start."
+ },
+ {
+  "l": "pg-mvcc",
+  "t": "mcq",
+  "q": "A snapshot has `xmax = 105` and `xip = [103]`. Transaction 104 committed before the snapshot was taken. Does this snapshot treat 104 as committed?",
+  "options": [
+   "Yes: 104 is below xmax, not in xip, and committed",
+   "No: only transactions in xip count as committed",
+   "No: 104 is not the highest id",
+   "Only if 104 is also in xip"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "xip lists the transactions that were still RUNNING when the snapshot was taken: they do NOT count.",
+   "2": "The comparison is with the snapshot's xmax, not with the highest id that exists.",
+   "3": "Being in xip would make it NOT count."
+  },
+  "why": "A transaction counts for a snapshot when it is below the snapshot's xmax, is not in the list of transactions that were still running (xip) and is committed."
+ },
+ {
+  "l": "pg-mvcc",
+  "t": "multi",
+  "q": "Which statements about MVCC in PostgreSQL are true? (choose all that apply)",
+  "options": [
+   "A plain SELECT does not block a concurrent UPDATE of the same row",
+   "COMMIT does not rewrite the tuples that the transaction created",
+   "An open transaction can prevent VACUUM from removing dead tuples",
+   "Each UPDATE removes the old version immediately"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "The old version stays until VACUUM, because older snapshots may still need it."
+  },
+  "why": "Readers and writers do not block each other. Commit only records the new state in the commit log. Old versions are removed later by VACUUM, and not while an old snapshot might need them."
+ },
+ {
+  "l": "pg-mvcc",
+  "t": "fill",
+  "q": "Complete the setting that makes PostgreSQL end sessions that sit in an open transaction doing nothing for 5 minutes.",
+  "pre": "SET ",
+  "post": "= '5min';",
+  "answer": [
+   "idle_in_transaction_session_timeout"
+  ],
+  "why": "idle_in_transaction_session_timeout terminates sessions that stay idle inside a transaction too long. Such sessions hold an old snapshot and block VACUUM."
+ },
+ {
+  "l": "pg-isolation",
+  "t": "mcq",
+  "q": "In PostgreSQL's default isolation level, a transaction reads a balance (100), another session commits a change to 90, and the first transaction reads again. What does the second read return?",
+  "options": [
+   "90: READ COMMITTED takes a new snapshot for every statement",
+   "100: every transaction has one snapshot",
+   "An error: the row changed",
+   "It waits until the other transaction finishes"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That describes REPEATABLE READ, which has to be requested.",
+   "2": "Plain reads never raise an error here. Serialization errors need a write conflict at a higher level.",
+   "3": "Readers never wait for writers in MVCC. And the other session had already committed."
+  },
+  "why": "The default is READ COMMITTED, where each statement sees all data committed before that statement started. REPEATABLE READ would return 100 again."
+ },
+ {
+  "l": "pg-isolation",
+  "t": "mcq",
+  "q": "Two doctors each check that at least 2 doctors are on call, and each takes themselves off call in a REPEATABLE READ transaction. Both commit. Why does PostgreSQL allow it?",
+  "options": [
+   "Each transaction updated a different row, so there is no write conflict, and snapshot isolation does not track the read dependency",
+   "REPEATABLE READ locks the table so one waits for the other",
+   "PostgreSQL does not support write conflicts at all",
+   "The second commit is always rejected at this level"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Readers do not lock the rows they read, so nothing makes one wait.",
+   "2": "It does detect same-row write conflicts (error 40001). It does not detect this pattern.",
+   "3": "Only SERIALIZABLE rejects this."
+  },
+  "why": "This is write skew. REPEATABLE READ in PostgreSQL is snapshot isolation: it detects two transactions changing the same row, not the dependency between rows read and rows written. SERIALIZABLE detects it and cancels one."
+ },
+ {
+  "l": "pg-isolation",
+  "t": "multi",
+  "q": "Which are true for REPEATABLE READ in PostgreSQL? (choose all that apply)",
+  "options": [
+   "All statements see the snapshot taken by the first query of the transaction",
+   "Updating a row changed and committed by another transaction after the snapshot raises a serialization failure",
+   "The application should be ready to retry the whole transaction",
+   "It prevents write skew"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Snapshot isolation allows write skew. Use SERIALIZABLE for invariants that span several rows."
+  },
+  "why": "One snapshot per transaction, first-updater-wins errors, retry on SQLSTATE 40001. Write skew needs SERIALIZABLE."
+ },
+ {
+  "l": "pg-isolation",
+  "t": "fill",
+  "q": "Complete the SQLSTATE of a serialization failure, which means: retry the transaction.",
+  "pre": "SQLSTATE ",
+  "post": "",
+  "answer": [
+   "40001"
+  ],
+  "why": "40001 is serialization_failure, raised at REPEATABLE READ and SERIALIZABLE. 40P01 is deadlock_detected. Both call for a retry of the whole transaction."
+ },
+ {
+  "l": "pg-toast",
+  "t": "mcq",
+  "q": "A table has a `text` column. A row's total size would be 5 MB. Roughly what happens when it is inserted?",
+  "options": [
+   "Large values are compressed, and if still too big, moved out of line in chunks of about 2 kB to a TOAST table",
+   "The insert fails because rows are limited to 8 kB",
+   "The row is stored across several pages of the table",
+   "The value is truncated to fit in the page"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Rows can be far larger than a page thanks to TOAST. The limit is 1 GB per value.",
+   "2": "A heap tuple never spans pages. Big values go to the TOAST table instead.",
+   "3": "PostgreSQL never silently truncates text."
+  },
+  "why": "TOAST handles values up to 1 GB: compress first, then move out of line into the table's hidden TOAST relation. The row keeps a small pointer."
+ },
+ {
+  "l": "pg-toast",
+  "t": "mcq",
+  "q": "`pg_column_size(body)` returns 411 for a value where `length(body)` is 100000. What most likely explains the gap?",
+  "options": [
+   "The value is highly compressible and was stored compressed inline",
+   "pg_column_size counts characters, length counts bytes",
+   "The rest of the value is stored in another table and is not counted at all",
+   "The value was truncated on insert"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It is the other way round: length(text) counts characters and pg_column_size counts stored bytes.",
+   "2": "Out-of-line values report their stored (TOAST) size, not zero.",
+   "3": "Nothing was truncated: length(body) is still 100000."
+  },
+  "why": "pg_column_size reports the stored size, after compression. A run of identical characters compresses by a factor of about 250."
+ },
+ {
+  "l": "pg-toast",
+  "t": "multi",
+  "q": "Which statements about `SET STORAGE EXTERNAL` on a text column are true? (choose all that apply)",
+  "options": [
+   "New values are not compressed",
+   "Large new values are still moved to the TOAST table",
+   "Existing rows are rewritten immediately to match",
+   "It can make substr() on very large values faster"
+  ],
+  "answer": [
+   0,
+   1,
+   3
+  ],
+  "whyNot": {
+   "2": "The setting applies to new values only. Existing rows keep their old form until they are rewritten."
+  },
+  "why": "EXTERNAL means out-of-line allowed, compression not. It only affects rows written afterwards. Without compression a slice of the value can be fetched from a few chunks."
+ },
+ {
+  "l": "pg-toast",
+  "t": "fill",
+  "q": "Complete the function that returns the size of a table INCLUDING its TOAST table and indexes.",
+  "pre": "SELECT ",
+  "post": "('docs');",
+  "answer": [
+   "pg_total_relation_size"
+  ],
+  "why": "pg_relation_size counts only the main file. pg_total_relation_size adds TOAST, indexes and the free space and visibility maps."
+ },
+ {
+  "l": "pg-wal",
+  "t": "mcq",
+  "q": "With default settings, when does COMMIT return to the client?",
+  "options": [
+   "After the commit record has been flushed to the WAL on disk",
+   "After all modified data pages have been written to the table files",
+   "Immediately, before anything is written, with the flush following later",
+   "After the next checkpoint"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Page writes are deferred on purpose. Writing scattered pages at commit would be slow.",
+   "2": "That is synchronous_commit = off. It can lose the last moments of commits in a crash but cannot corrupt.",
+   "3": "Checkpoints happen on their own schedule, minutes apart."
+  },
+  "why": "synchronous_commit = on (the default) waits for the WAL flush. Data pages are written lazily, because WAL replay can rebuild them."
+ },
+ {
+  "l": "pg-wal",
+  "t": "mcq",
+  "q": "What is the consequence of setting `fsync = off` on a production server?",
+  "options": [
+   "After a crash the data files may be corrupted beyond repair; only a backup helps",
+   "Only the last second of commits can be lost, nothing else",
+   "Checkpoints become faster and nothing else changes",
+   "Queries return results in a different order"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That describes synchronous_commit = off, which is safe for consistency.",
+   "2": "The loss is not limited. It risks inconsistency of the whole cluster.",
+   "3": "Result order is unaffected: that is the planner's business."
+  },
+  "why": "With fsync off, PostgreSQL cannot guarantee that pages and WAL reach disk in order, so a crash can leave a corrupted cluster. It is for throw-away data only."
+ },
+ {
+  "l": "pg-wal",
+  "t": "order",
+  "q": "Order these steps of a normal transaction that updates a row, in the order they happen.",
+  "items": [
+   "The change is made to the page in shared buffers and described in a WAL record",
+   "The commit record is written and the WAL is flushed to disk",
+   "COMMIT returns to the client",
+   "Later, a checkpoint writes the dirty page to the table file"
+  ],
+  "why": "WAL before commit, commit before the data page. This write-ahead rule is what makes crash recovery possible."
+ },
+ {
+  "l": "pg-wal",
+  "t": "fill",
+  "q": "Complete the command that forces a checkpoint right now.",
+  "pre": "",
+  "post": "; ",
+  "answer": [
+   "CHECKPOINT"
+  ],
+  "why": "CHECKPOINT flushes all dirty pages and records a new redo point. It needs superuser (or pg_checkpoint) rights and is rarely needed in normal operation."
+ },
+ {
+  "l": "pg-vacuum",
+  "t": "mcq",
+  "q": "A table has 1,000,000 live rows spread over 10,000 pages. You delete 90% of the rows (spread evenly) and run a plain VACUUM. What happens to the file size?",
+  "options": [
+   "It stays about the same: the freed space is reusable but not returned to the OS",
+   "It shrinks to about 1,000 pages",
+   "It doubles while VACUUM copies the table",
+   "It becomes zero, then grows as rows are inserted"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That needs a rewrite: VACUUM FULL or REPACK.",
+   "2": "Plain VACUUM works in place and does not copy.",
+   "3": "The file never becomes empty by itself; space is reused, not released."
+  },
+  "why": "Plain VACUUM only truncates empty pages at the end of the file. Free space in the middle is recorded for reuse. VACUUM FULL or REPACK rewrite the table to shrink it."
+ },
+ {
+  "l": "pg-vacuum",
+  "t": "mcq",
+  "q": "Why does PostgreSQL need to 'freeze' old rows?",
+  "options": [
+   "Transaction ids are 32-bit and compared in a circle; unfrozen rows older than about 2 billion transactions would appear to be from the future",
+   "To make old rows read-only",
+   "To compress old rows",
+   "To move old rows to the TOAST table"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Frozen rows can still be updated, as normal.",
+   "2": "Freezing changes a flag in the header and saves no space.",
+   "3": "Nothing is moved by freezing."
+  },
+  "why": "Freezing marks a row as visible to everyone, whatever its xmin says, so the xmin can be forgotten. Without it, wraparound would make old rows disappear, and PostgreSQL refuses writes to prevent that."
+ },
+ {
+  "l": "pg-vacuum",
+  "t": "multi",
+  "q": "Which of these are true? (choose all that apply)",
+  "options": [
+   "Plain VACUUM does not block normal reads and writes on the table",
+   "VACUUM FULL takes an ACCESS EXCLUSIVE lock",
+   "A long-open transaction can stop VACUUM from removing dead tuples that its snapshot could still see",
+   "VACUUM FULL can run at the same time as writes to the same table"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "VACUUM FULL rewrites the table under ACCESS EXCLUSIVE: reads and writes wait."
+  },
+  "why": "Plain VACUUM takes a lock that allows reads and writes. VACUUM FULL blocks everything. Old snapshots pin dead tuples. Autovacuum starts at 50 + 20% of the rows changed (defaults)."
+ },
+ {
+  "l": "pg-vacuum",
+  "t": "fill",
+  "q": "Complete the function that shows how many transactions old a database's oldest unfrozen row may be.",
+  "pre": "SELECT datname, ",
+  "post": "(datfrozenxid) FROM pg_database;",
+  "answer": [
+   "age"
+  ],
+  "why": "age(datfrozenxid) is the distance to the oldest unfrozen xid. At autovacuum_freeze_max_age (200 million by default) autovacuum starts an anti-wraparound vacuum."
+ },
+ {
+  "l": "pg-indexes",
+  "t": "mcq",
+  "q": "A B-tree index exists on `(status, customer_id)`. Which query can use it as an efficient search?",
+  "options": [
+   "WHERE status = 'pending' AND customer_id = 7",
+   "WHERE customer_id = 7",
+   "WHERE customer_id = 7 OR total > 10",
+   "WHERE upper(status) = 'PENDING'"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Without status, matches are scattered across every status value: the planner can at best scan the whole index.",
+   "2": "The OR with an unindexed column forces looking at every row.",
+   "3": "The index holds status, not upper(status). An expression index would be needed."
+  },
+  "why": "A multicolumn B-tree is sorted by the first column, then by the second inside each value of the first. A search must constrain the leading column."
+ },
+ {
+  "l": "pg-indexes",
+  "t": "mcq",
+  "q": "What is the main benefit of `CREATE INDEX … INCLUDE (total)`?",
+  "options": [
+   "A query that needs only the indexed and INCLUDEd columns can be answered by an index-only scan without visiting the table",
+   "total becomes part of the sort order of the index",
+   "The index becomes unique on total",
+   "The index is smaller because total is compressed"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "INCLUDE columns are payload only: they are not part of the key or the order.",
+   "2": "INCLUDE has nothing to do with uniqueness.",
+   "3": "Extra columns make the index larger, not smaller."
+  },
+  "why": "INCLUDE adds payload columns to the leaf entries only. They are not search keys, but they let the index answer the query alone (when the visibility map allows)."
+ },
+ {
+  "l": "pg-indexes",
+  "t": "multi",
+  "q": "Which statements about indexes are true? (choose all that apply)",
+  "options": [
+   "Every extra index slows INSERT",
+   "A partial index contains only rows that satisfy its WHERE condition",
+   "A B-tree can return rows already sorted in its key order",
+   "The planner always uses an existing index on the filtered column"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "If a query returns a large part of the table, a sequential scan is cheaper than many index lookups, and the planner picks it."
+  },
+  "why": "Indexes trade write cost and space for read speed. Partial indexes are smaller. B-trees store keys in order. The planner decides by cost and may prefer a sequential scan."
+ },
+ {
+  "l": "pg-indexes",
+  "t": "fill",
+  "q": "Complete the statement that builds an index without blocking writes to the table.",
+  "pre": "CREATE INDEX ",
+  "post": " ON orders (customer_id);",
+  "answer": [
+   "CONCURRENTLY"
+  ],
+  "why": "CONCURRENTLY builds in several passes without blocking writes. It is slower, cannot run inside a transaction block, and can leave an INVALID index if it fails."
+ },
+ {
+  "l": "pg-planner",
+  "t": "mcq",
+  "q": "In PostgreSQL 19 with default cost settings, a sequential scan of a table with 64 pages and 10,000 rows with ONE filter condition has what estimated total cost?",
+  "options": [
+   "189: 64 × 1.0 + 10,000 × 0.01 + 10,000 × 0.0025",
+   "64: only the pages are counted",
+   "10,064: 1 per row plus pages",
+   "164: pages plus rows, the filter is free"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "CPU work is part of the cost as well.",
+   "2": "Rows cost 0.01 each, not 1.",
+   "3": "The filter is evaluated for every row and costs 0.0025 per row. 164 would be the cost with no WHERE clause."
+  },
+  "why": "seq_page_cost 1.0 per page, cpu_tuple_cost 0.01 per row and cpu_operator_cost 0.0025 per row per filter operator: 64 + 100 + 25 = 189."
+ },
+ {
+  "l": "pg-planner",
+  "t": "mcq",
+  "q": "A column `status` has these most-common values in pg_stats: shipped 0.75, pending 0.20, refunded 0.05. The table has 10,000 rows. How many rows does the planner estimate for `status = 'pending'`?",
+  "options": [
+   "2000",
+   "3333, one third because there are three values",
+   "10000",
+   "20"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Uniform distribution is only the fallback for values that are not in the most-common list.",
+   "2": "That would be the whole table.",
+   "3": "20 would be 0.2% of the table."
+  },
+  "why": "A most common value uses its measured frequency: 10,000 × 0.20 = 2,000."
+ },
+ {
+  "l": "pg-planner",
+  "t": "multi",
+  "q": "What can cause the planner to choose a bad plan? (choose all that apply)",
+  "options": [
+   "Statistics that are old after a big bulk change",
+   "Two correlated columns whose conditions are assumed to be independent",
+   "A skewed value that the ANALYZE sample did not see",
+   "A SELECT that has no WHERE clause"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Without a filter there is nothing to estimate wrongly: it reads all rows."
+  },
+  "why": "Bad plans nearly always come from bad row estimates: stale statistics, correlation and rare skewed values. A query with no filter simply reads the table."
+ },
+ {
+  "l": "pg-planner",
+  "t": "fill",
+  "q": "Complete the command that refreshes the planner's statistics for the orders table.",
+  "pre": "",
+  "post": " orders;",
+  "answer": [
+   "ANALYZE"
+  ],
+  "why": "ANALYZE samples the table and stores column statistics in pg_statistic (shown in pg_stats). Autovacuum does it automatically after enough changes."
+ },
+ {
+  "l": "pg-explain",
+  "t": "mcq",
+  "q": "In `Seq Scan on events (cost=0.00..1200.00 rows=1 width=40) (actual time=0.02..95.3 rows=48000.00 loops=1)`, what is the key problem?",
+  "options": [
+   "The planner expected 1 row but 48,000 came out: the estimate is wrong",
+   "The scan took 1,200 milliseconds",
+   "The scan should have used a hash join",
+   "The scan ran 48,000 times"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Cost is in planner units; the time is 95.3 ms.",
+   "2": "A scan node does not choose a join method; the join above it does, based on this wrong estimate.",
+   "3": "loops=1 says it ran once."
+  },
+  "why": "The first rows= is the estimate and the one after 'actual' is the truth. A gap like this usually comes from stale or insufficient statistics, and it misleads every plan decision above this node."
+ },
+ {
+  "l": "pg-explain",
+  "t": "mcq",
+  "q": "You want to see the real run time of an UPDATE using EXPLAIN ANALYZE without keeping its changes. What do you do?",
+  "options": [
+   "BEGIN; EXPLAIN ANALYZE UPDATE …; ROLLBACK;",
+   "Run EXPLAIN UPDATE …; with no ANALYZE",
+   "EXPLAIN ANALYZE only plans, it never changes data",
+   "Set enable_update = off"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Plain EXPLAIN gives only estimates, no real times.",
+   "2": "It really executes the statement.",
+   "3": "There is no such setting."
+  },
+  "why": "EXPLAIN ANALYZE executes the statement, so its changes are real. Wrapping it in a transaction you roll back measures it safely."
+ },
+ {
+  "l": "pg-explain",
+  "t": "multi",
+  "q": "Which are true about EXPLAIN ANALYZE output? (choose all that apply)",
+  "options": [
+   "cost values are in planner units, not milliseconds",
+   "actual time and rows of a node are per loop",
+   "'Rows Removed by Filter' shows work thrown away by a filter",
+   "Estimated and actual rows are always equal if statistics are fresh"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Estimates are statistical. Correlated columns and skew can cause gaps even after ANALYZE."
+  },
+  "why": "Costs are abstract, actual numbers are per loop (multiply by loops), and Rows Removed by Filter shows waste. Even fresh statistics cannot make every estimate exact."
+ },
+ {
+  "l": "pg-explain",
+  "t": "order",
+  "q": "Order a sensible way to investigate a slow query.",
+  "items": [
+   "Run EXPLAIN (ANALYZE) on the query, rolling back if it writes",
+   "Find the node with the biggest gap between estimated and actual rows, or the most time",
+   "Change one thing: run ANALYZE, add an index or rewrite the condition",
+   "Run EXPLAIN (ANALYZE) again and compare"
+  ],
+  "why": "Measure, locate, change one thing, measure again."
+ },
+ {
+  "l": "pg-locks",
+  "t": "mcq",
+  "q": "Session A holds a read transaction open on table t (ACCESS SHARE). Session B runs `ALTER TABLE t ADD COLUMN x int` and waits. Session C then runs a plain SELECT on t. What happens to C?",
+  "options": [
+   "C waits behind B",
+   "C runs immediately",
+   "C fails with a deadlock error",
+   "B is cancelled so C can run"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "ACCESS SHARE is compatible with A's lock, but granting it ahead of B could starve B forever, so the queue is respected.",
+   "2": "There is no cycle (C waits for B, B for A, A for nobody), so there is no deadlock.",
+   "3": "Nothing is cancelled unless a timeout or deadlock detection fires."
+  },
+  "why": "Lock requests queue in order. C's ACCESS SHARE conflicts with B's pending ACCESS EXCLUSIVE, so it waits behind it, although it does not conflict with A's lock."
+ },
+ {
+  "l": "pg-locks",
+  "t": "mcq",
+  "q": "What does `SELECT * FROM jobs WHERE state = 'new' LIMIT 1 FOR UPDATE SKIP LOCKED` do when several workers run it at the same time?",
+  "options": [
+   "Each worker gets a different unlocked row, and none waits",
+   "All workers wait for the first row to be released",
+   "All workers get the same row",
+   "It raises an error if any row is locked"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is the default FOR UPDATE behaviour. SKIP LOCKED avoids the wait.",
+   "2": "A row lock is exclusive: two workers cannot both hold it.",
+   "3": "That describes NOWAIT."
+  },
+  "why": "SKIP LOCKED leaves out rows that are locked by other transactions, so concurrent workers can take different jobs without waiting. NOWAIT would raise an error instead."
+ },
+ {
+  "l": "pg-locks",
+  "t": "multi",
+  "q": "Which statements about locks are true? (choose all that apply)",
+  "options": [
+   "A row lock from UPDATE is held until the transaction ends",
+   "A plain SELECT does not wait for row locks",
+   "On a deadlock PostgreSQL cancels one of the transactions with SQLSTATE 40P01",
+   "lock_timeout limits the total execution time of a statement"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "That is statement_timeout. lock_timeout only limits how long the statement waits to acquire a lock."
+  },
+  "why": "Row locks last until COMMIT/ROLLBACK. Readers take none. Deadlocks are broken by cancelling one. lock_timeout limits only waiting for a lock."
+ },
+ {
+  "l": "pg-locks",
+  "t": "fill",
+  "q": "Complete the function that lists the sessions blocking the given session (use pid).",
+  "pre": "SELECT ",
+  "post": "(pid) FROM pg_stat_activity;",
+  "answer": [
+   "pg_blocking_pids"
+  ],
+  "why": "pg_blocking_pids(pid) returns the process ids of the sessions that hold locks (or are ahead in the queue) that block this one."
+ },
+ {
+  "l": "pg-pooling",
+  "t": "mcq",
+  "q": "How does PostgreSQL serve client connections?",
+  "options": [
+   "One operating-system process per connection",
+   "One shared thread for all connections",
+   "One thread per connection, inside a single process",
+   "One process per CPU core, shared between clients"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Each connection has its own backend.",
+   "2": "Not shared: each has its own.",
+   "3": "It is process-per-connection, not thread-per-connection."
+  },
+  "why": "PostgreSQL forks a backend process for each connection. That is why a large number of connections costs memory and why poolers are common."
+ },
+ {
+  "l": "pg-pooling",
+  "t": "mcq",
+  "q": "With PgBouncer in transaction pooling mode, which of these will NOT work reliably?",
+  "options": [
+   "SET search_path = app; at session start, expecting it to apply to later transactions",
+   "BEGIN; UPDATE …; COMMIT;",
+   "A single SELECT with autocommit",
+   "SET LOCAL statement_timeout = '5s' inside a transaction"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A transaction keeps one server connection from BEGIN to COMMIT. That is the pooler's guarantee.",
+   "2": "Single statements are one-statement transactions: fine.",
+   "3": "SET LOCAL lasts exactly one transaction: safe."
+  },
+  "why": "In transaction mode the client may get a different server connection for each transaction, so session-level state set with SET is not guaranteed to persist. SET LOCAL lives inside one transaction and is safe."
+ },
+ {
+  "l": "pg-pooling",
+  "t": "multi",
+  "q": "Which statements about connection counts are true? (choose all that apply)",
+  "options": [
+   "The default max_connections is 100",
+   "Very many active connections can reduce total throughput",
+   "A pool lets many clients share few server connections",
+   "Raising max_connections to 5000 is a good first fix for 'too many clients'"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "More connections bring more memory use and CPU contention. Put a pooler in front instead."
+  },
+  "why": "100 is the default. Beyond a few active queries per core, contention reduces throughput. Pools share connections. Raising max_connections mostly adds memory use and contention."
+ },
+ {
+  "l": "pg-pooling",
+  "t": "fill",
+  "q": "What is the default value of max_connections?",
+  "pre": "max_connections = ",
+  "post": "",
+  "answer": [
+   "100"
+  ],
+  "why": "The default is 100. Changing it requires a server restart."
+ },
+ {
+  "l": "pg-ops",
+  "t": "mcq",
+  "q": "You need the statements that used the most total time in the last day. Which view do you query?",
+  "options": [
+   "pg_stat_statements",
+   "pg_stat_activity",
+   "pg_locks",
+   "pg_stat_replication"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "pg_stat_activity shows what runs right now, not history.",
+   "2": "pg_locks shows current locks.",
+   "3": "pg_stat_replication is about standbys and their lag."
+  },
+  "why": "pg_stat_statements accumulates calls, total and mean time per normalised statement. It needs shared_preload_libraries plus CREATE EXTENSION."
+ },
+ {
+  "l": "pg-ops",
+  "t": "mcq",
+  "q": "A replication slot exists for a standby that was shut down for good. The primary's disk is filling up with WAL. Why?",
+  "options": [
+   "The slot makes the primary keep all WAL the missing standby still needs",
+   "Replication always doubles WAL",
+   "The standby is writing to the primary's disk",
+   "Checkpoints stop while a slot exists"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Replication does not add WAL, it only streams it.",
+   "2": "The standby has its own storage.",
+   "3": "Checkpoints continue normally."
+  },
+  "why": "A slot guarantees that WAL needed by its consumer is not removed. An abandoned slot therefore retains WAL forever. Drop it, or limit it with max_slot_wal_keep_size."
+ },
+ {
+  "l": "pg-ops",
+  "t": "multi",
+  "q": "Which statements are true? (choose all that apply)",
+  "options": [
+   "pg_stat_statements replaces constants in the query text with $1, $2 …",
+   "pg_stat_activity shows what each connection is doing now",
+   "An empty pg_stat_replication on the primary means no standby is currently streaming from it",
+   "pg_stat_statements works in a default installation with no configuration"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "It must be in shared_preload_libraries (restart) and created with CREATE EXTENSION."
+  },
+  "why": "Normalised text lets similar statements group. pg_stat_activity is the live view. No rows in pg_stat_replication means no connected standby. pg_stat_statements needs preloading and CREATE EXTENSION."
+ },
+ {
+  "l": "pg-ops",
+  "t": "order",
+  "q": "Order a sensible response to 'the database got slow ten minutes ago'.",
+  "items": [
+   "Look at pg_stat_activity for blocked, long-running and idle-in-transaction sessions",
+   "Find the head of any lock chain with pg_blocking_pids() and decide what to do with it",
+   "Use pg_stat_statements to find costly statements and EXPLAIN (ANALYZE) the worst one",
+   "Apply the fix and check the same views to confirm"
+  ],
+  "why": "Look at now, remove blockers, then work from history to the cause, and verify with the same views."
+ }
+]

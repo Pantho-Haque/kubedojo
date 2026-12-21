@@ -1,0 +1,777 @@
+[
+  {
+    "l": "d-start",
+    "q": "Which sentence describes images, containers and Compose correctly?",
+    "options": ["An image is a packaged recipe, a container is one running or stopped instance of it, and Compose is a file that describes a group of containers", "A container is the recipe, an image is a running copy, and Compose builds images", "An image is a running process, and Compose is another name for a container", "Compose is a registry where images are stored"],
+    "answer": 0,
+    "whyNot": { "1": "That reverses image and container. The image is the packaged recipe, and you can start many containers from it.", "2": "A process runs inside a container. An image is only files and defaults, and Compose is a separate tool.", "3": "A registry stores and shares images. Compose describes how containers run together on one host." },
+    "why": "Image = recipe, container = an instance (running or stopped), Compose = one file describing a whole group and how its parts connect."
+  },
+  {
+    "l": "d-start",
+    "t": "order",
+    "q": "Put the basic flow from source code to a running app in order.",
+    "items": ["Write a Dockerfile", "`docker build` turns it into an image", "`docker run` starts a container from the image"],
+    "why": "A Dockerfile is the recipe, build makes the image from it, and run creates a container from that image."
+  },
+  {
+    "l": "d-start",
+    "q": "You stop a container with `docker stop hello`. Is it deleted?",
+    "options": ["No. It still exists as an Exited container, visible in `docker ps -a`", "Yes. `docker ps -a` no longer lists it", "Yes, but its image stays", "No, and it keeps running in the background"],
+    "answer": 0,
+    "whyNot": { "1": "Stopping and removing are different actions. Only `docker rm` deletes a container.", "2": "Stopping deletes nothing. The container and its writable layer are still there.", "3": "Stopped means the main process has ended. It is not running any more." },
+    "why": "A container can be running or stopped. A stopped one keeps its name and writable layer until you remove it with `docker rm`.",
+    "try": "docker run -d --name hello nginx:1.28 && docker stop hello && docker ps -a"
+  },
+  {
+    "l": "d-start",
+    "q": "Which part of the Docker toolkit is a single file that describes several containers and how they connect?",
+    "options": ["Compose (`compose.yaml`)", "A Dockerfile", "A registry", "`docker ps`"],
+    "answer": 0,
+    "whyNot": { "1": "A Dockerfile describes how to build one image, not how containers connect.", "2": "A registry stores images. It does not describe running containers.", "3": "`docker ps` lists containers. It describes nothing." },
+    "why": "Compose files list services, networks and volumes together. A Dockerfile covers just one image."
+  },
+  {
+    "l": "d-model",
+    "q": "You type `docker run nginx:1.28`. Which program actually creates the container?",
+    "options": ["The Docker daemon (Engine), after the CLI sends it a request", "The `docker` command itself, which does all the work", "The registry, which runs the image for you", "Your shell"],
+    "answer": 0,
+    "whyNot": { "1": "The `docker` CLI is only a client. It sends requests to the daemon.", "2": "A registry only stores images. It never runs them.", "3": "A shell starts programs on your computer, but the container is created by the Engine." },
+    "why": "The Docker CLI talks to the daemon/Engine, which pulls images, creates containers and runs them. A Docker context decides which Engine the CLI talks to, and it may be remote.",
+    "try": "docker info"
+  },
+  {
+    "l": "d-model",
+    "q": "How are containers different from virtual machines?",
+    "options": ["Containers isolate processes and share the host kernel; they are not each a full VM", "Every container boots its own kernel", "Containers have no filesystem of their own", "Containers can only run on Windows"],
+    "answer": 0,
+    "whyNot": { "1": "Separate kernels belong to virtual machines. Containers on one host share its kernel.", "2": "A container sees its own filesystem made from the image layers plus a writable layer.", "3": "Containers run on Linux, and Docker Desktop runs them in a Linux VM on Mac and Windows." },
+    "why": "Containers share the host kernel and isolate processes. That is why they start in moments, and why a container still needs a compatible OS and CPU."
+  },
+  {
+    "l": "d-model",
+    "q": "You run `docker run -v $PWD:/app pizza:dev` but the container sees an empty `/app`. Your Docker context points at a remote Engine. What is the most likely reason?",
+    "options": ["Bind-mount paths refer to the daemon's host, so `$PWD` does not exist on the remote machine", "Bind mounts only work with named volumes", "`/app` is a reserved path", "The image must be rebuilt first"],
+    "answer": 0,
+    "whyNot": { "1": "Bind mounts and named volumes are different mount types. A bind mount uses a host path.", "2": "Any path can be a mount target. There are no reserved app paths.", "3": "Rebuilding does not change which machine a bind mount reads from." },
+    "why": "The daemon resolves bind-mount sources on the machine it runs on. With a remote context, your laptop's folder is not there."
+  },
+  {
+    "l": "d-model",
+    "q": "A teammate says: \"I pulled a newer `pizza` image, so my running container now has the new code.\" Why is that wrong?",
+    "options": ["A running container keeps the image it was created from; you must create a new container from the new image", "Pulling deletes the container", "Containers update themselves at midnight", "Images cannot be pulled twice"],
+    "answer": 0,
+    "whyNot": { "1": "Pulling only downloads image layers. It does not touch existing containers.", "2": "Docker never updates a container's image on its own.", "3": "You can pull as often as you like. A newer tag simply replaces the local tag." },
+    "why": "Building, pulling and running are separate actions. A container is created from an image at a moment in time and keeps that image until it is replaced."
+  },
+  {
+    "l": "d-life",
+    "t": "fill",
+    "q": "Which command lists **all** containers, including stopped ones? Type the full command.",
+    "answer": ["docker ps -a", { "re": "^docker\\s+(container\\s+)?(ps|ls)\\s+(-a|--all)$", "f": "i" }],
+    "why": "`docker ps` shows only running containers. Add `-a` to see Exited ones too.",
+    "try": "docker run -d --name a nginx:1.28 && docker stop a && docker ps -a"
+  },
+  {
+    "l": "d-life",
+    "q": "You run `docker run -d --name pizza-demo nginx:1.28` a second time and get an error that the name is already in use. Why?",
+    "options": ["The first container still exists, even if it is stopped, and keeps its name", "Names can only be used once per day", "The image is locked until you run `docker stop`", "Port 80 is busy"],
+    "answer": 0,
+    "whyNot": { "1": "There is no daily limit. Names just have to be unique among existing containers.", "2": "Images are not locked by containers. Many containers can use one image.", "3": "A busy port gives a different error about the port being already allocated." },
+    "why": "A stopped container still has its name. Either `docker rm` it, or use `docker start pizza-demo` to start the existing one.",
+    "try": "docker run -d --name pizza-demo nginx:1.28 && docker run -d --name pizza-demo nginx:1.28"
+  },
+  {
+    "l": "d-life",
+    "q": "Which command **creates a new** container, and which one **starts an existing stopped** one?",
+    "options": ["`docker run` creates and starts; `docker start` starts an existing one", "`docker start` creates; `docker run` starts an existing one", "Both create a new container each time", "Both only start an existing container"],
+    "answer": 0,
+    "whyNot": { "1": "It is the other way round. `run` always creates a new container.", "2": "`start` never creates anything. It needs a container that already exists.", "3": "`run` cannot reuse a container. It creates a fresh one every time." },
+    "why": "`run` = create + start. `start` = start a stopped container that already exists, keeping its writable layer."
+  },
+  {
+    "l": "d-life",
+    "q": "You run `docker run -d --name hi alpine echo hi`. What does `docker ps -a` show a moment later?",
+    "options": ["`hi` as Exited (0): the container stops when its main process finishes", "`hi` as Up, waiting for more commands", "Nothing, because containers vanish when they finish", "`hi` as Paused"],
+    "answer": 0,
+    "whyNot": { "1": "The main process `echo hi` already ended. A container only runs while its main process does.", "2": "Without `--rm`, a finished container stays listed as Exited. `-a` shows it.", "3": "Paused is a separate state set by `docker pause`. It is not used here." },
+    "why": "A container runs as long as its main process does. `-d` only detaches your terminal; it does not keep a finished process alive.",
+    "try": "docker run -d --name hi alpine echo hi && docker ps -a"
+  },
+  {
+    "l": "d-file",
+    "q": "A Dockerfile contains `RUN python app.py` for a web server. What goes wrong?",
+    "options": ["The build runs the server and never finishes. `RUN` is for build-time steps, and the start command belongs in `CMD` or `ENTRYPOINT`", "Nothing. `RUN` is the normal way to start the app", "The container starts, but without the `app.py` file", "Docker rejects the word `python`"],
+    "answer": 0,
+    "whyNot": { "1": "`RUN` executes while the image is built. A server that never exits would block the build, and the finished image would have no start command.", "2": "The file is there. The issue is when the command runs.", "3": "Docker accepts any command that exists in the image." },
+    "why": "`RUN` executes during the build. `CMD` or `ENTRYPOINT` says what the container does when it starts."
+  },
+  {
+    "l": "d-file",
+    "q": "Your Dockerfile has `EXPOSE 8000`. You start the container but your browser cannot reach `localhost:8000`. What is missing?",
+    "options": ["Publishing the port with `-p` (for example `-p 8000:8000`)", "A second `EXPOSE 8000` line", "A rebuilt image with `CMD`", "A Docker volume"],
+    "answer": 0,
+    "whyNot": { "1": "Repeating `EXPOSE` changes nothing. It only documents a port.", "2": "`CMD` sets the start command. It does not open ports to your laptop.", "3": "Volumes are for data. They have no part in networking." },
+    "why": "`EXPOSE` documents which port the app listens on. It does not publish it. Publish at run time with `-p host:container`."
+  },
+  {
+    "l": "d-file",
+    "q": "Why does the lesson put `.env` and `.git` in a `.dockerignore` file?",
+    "options": ["They are kept out of the build context, so `COPY . .` cannot copy secrets or history into the image", "They make the image build faster by being deleted from your disk", "`.dockerignore` encrypts the listed files", "Docker cannot read hidden files anyway"],
+    "answer": 0,
+    "whyNot": { "1": "The files stay on your disk. They just are not sent to the builder.", "2": "Nothing is encrypted. The files are simply left out of the context.", "3": "Docker can read hidden files. The ignore file is what keeps them out." },
+    "why": "The build context is everything sent to the builder. `.dockerignore` keeps unwanted files, such as credentials, out of it."
+  },
+  {
+    "l": "d-file",
+    "q": "`COPY ../config.yaml .` fails in a Dockerfile. Why?",
+    "options": ["Files outside the build context cannot be copied with `../`", "COPY only works with files named `config.yaml`", "The Dockerfile must be in the parent folder", "`COPY` cannot copy YAML"],
+    "answer": 0,
+    "whyNot": { "1": "COPY accepts any file name, as long as it is inside the context.", "2": "The Dockerfile location is not the problem. The context (the `.` in `docker build .`) decides what can be copied.", "3": "COPY copies any file type." },
+    "why": "Only the build context, the folder you pass to `docker build`, is available to `COPY`. Move the file in or choose a wider context."
+  },
+  {
+    "l": "d-cache",
+    "q": "Your Dockerfile copies `requirements.txt`, runs `pip install`, then copies the app code. You change only `requirements.txt` and rebuild. What happens?",
+    "options": ["`pip install` and every step after it run again", "Everything is cached, so the new dependency is missing", "Only the last step runs", "The build fails until you use `--no-cache`"],
+    "answer": 0,
+    "whyNot": { "1": "Changing a copied file invalidates the cache from that step on, so the install step runs with the new file.", "2": "The code is copied after the install, so its step also reruns, because later steps depend on earlier ones.", "3": "The build works. Docker simply rebuilds the changed layers." },
+    "why": "Docker reuses unchanged steps, but once a step changes, every later step in the stage is rebuilt too. That is why slow installs go before frequently changing source files."
+  },
+  {
+    "l": "d-cache",
+    "t": "order",
+    "q": "Put the Dockerfile steps in the order that reuses the dependency cache best.",
+    "items": ["`WORKDIR /app`", "`COPY requirements.txt .`", "`RUN pip install --no-cache-dir -r requirements.txt`", "`COPY . .`"],
+    "why": "Copy only the dependency list first and install. Copy the frequently changing source last, so a code edit leaves the install layer cached."
+  },
+  {
+    "l": "d-cache",
+    "t": "fill",
+    "q": "You want the build to also check for a newer version of the base image tag. Which `docker build` flag asks for that? Write the flag.",
+    "answer": ["--pull", { "re": "^-?-?pull$", "f": "i" }],
+    "why": "`--no-cache` rebuilds every step, but it does not refresh a base tag that is already in your local store. `--pull` asks the builder to check for a newer base image."
+  },
+  {
+    "l": "d-cache",
+    "q": "A cached `RUN pip install flask` step keeps giving you an old Flask even though a newer one was released. Why?",
+    "options": ["The cache key is the text of the step, not what the package server holds today. Pin the version or rebuild deliberately", "pip never installs new versions", "Docker checks PyPI for changes and found none", "The base image blocks updates"],
+    "answer": 0,
+    "whyNot": { "1": "pip can install newer versions. Docker simply did not rerun the step.", "2": "Docker does not look at remote repositories to decide whether a step is stale.", "3": "Base images do not block package updates." },
+    "why": "A remote repository changing does not change the text of a cached `RUN` step. Pin dependencies and rebuild deliberately (`--no-cache`) when you want fresh ones."
+  },
+  {
+    "l": "d-stages",
+    "q": "What is the main benefit of a multi-stage build?",
+    "options": ["One stage builds the app and the final stage copies in only what runs, so the image is smaller", "It makes the build run on several computers at once", "It encrypts the final image", "It removes the need for a Dockerfile"],
+    "answer": 0,
+    "whyNot": { "1": "Stages are steps in one Dockerfile, not separate machines.", "2": "Nothing is encrypted. Smaller does not mean secret.", "3": "A multi-stage build is written inside a Dockerfile." },
+    "why": "Compilers and build tools stay in the build stage. `COPY --from=build` brings only the finished artifact into the runtime stage."
+  },
+  {
+    "l": "d-stages",
+    "t": "fill",
+    "q": "Complete the line that copies the built binary out of the stage named `build`.",
+    "pre": "COPY",
+    "post": "=build /out/app /app",
+    "answer": "--from",
+    "why": "`COPY --from=<stage>` copies files from an earlier stage (or another image) instead of from the build context."
+  },
+  {
+    "l": "d-stages",
+    "q": "A Dockerfile does `COPY token.txt /tmp/` then a later `RUN rm /tmp/token.txt`. Is the token safe?",
+    "options": ["No. The earlier layer still contains it, so it can be extracted from the image", "Yes, `rm` erases it from the image", "Yes, because `/tmp` is never saved in images", "Only if the image is built with `--no-cache`"],
+    "answer": 0,
+    "whyNot": { "1": "A later layer only hides the file. The earlier layer is still in the image.", "2": "`/tmp` is saved like any other directory when a step writes there.", "3": "Cache settings do not change what each layer contains." },
+    "why": "Image layers are cumulative and immutable. Use BuildKit secret mounts (`RUN --mount=type=secret`) so a build credential never lands in a layer."
+  },
+  {
+    "l": "d-stages",
+    "q": "You build a tiny image `FROM scratch` and then run `docker exec -it app sh`. It fails. What is the most likely reason?",
+    "options": ["The image contains no shell: minimal and distroless images may have no `sh`", "`exec` only works on Compose containers", "`scratch` images cannot be started", "`sh` must be installed on your laptop"],
+    "answer": 0,
+    "whyNot": { "1": "`exec` works on any running container, as long as the program exists inside it.", "2": "A scratch-based image runs fine if it contains a working binary.", "3": "The program must exist inside the container, not on your laptop." },
+    "why": "`exec` needs the requested program inside the container. With no shell, debug with logs and inspect, or use a suitable debug image."
+  },
+  {
+    "l": "d-registry",
+    "q": "Which of these identifies exactly one immutable image content, so it cannot silently change?",
+    "options": ["A digest (`sha256:...`)", "The tag `latest`", "The tag `v1`", "The image name alone"],
+    "answer": 0,
+    "whyNot": { "1": "`latest` is only a tag. It is a movable name, not a freshness guarantee.", "2": "Tags are movable names. Someone can push a different image under `v1`.", "3": "A name without a tag means `latest`, which can change." },
+    "why": "A tag is a movable name, but a digest identifies exact content. Pinning a digest gives reproducible deployments, though it will not pick up security fixes by itself.",
+    "try": "docker pull alpine:3.20"
+  },
+  {
+    "l": "d-registry",
+    "t": "fill",
+    "q": "Which `docker` subcommand gives an existing image a second name, such as `localhost:5000/pizza:v1`, before pushing it?",
+    "pre": "docker",
+    "post": "alpine:3.20 localhost:5000/pizza:v1",
+    "answer": "tag",
+    "why": "`docker tag SOURCE TARGET` adds another name for the same image. The registry host and port at the front of the name tell `docker push` where to send it.",
+    "try": "docker pull alpine:3.20 && docker tag alpine:3.20 localhost:5000/pizza:v1 && docker images"
+  },
+  {
+    "l": "d-registry",
+    "q": "You start an image on a server and see `exec format error`. What is the most likely cause?",
+    "options": ["The image was built for a different CPU architecture, for example arm64 on an amd64 server", "The tag is `latest`", "The registry is down", "The container name is too long"],
+    "answer": 0,
+    "whyNot": { "1": "`latest` is just a tag. It does not cause this error.", "2": "If the registry were down, the pull would fail before the container started.", "3": "Name length is unrelated to executing a binary." },
+    "why": "Apple Silicon usually builds arm64 images, and many servers run amd64. `docker buildx build --platform linux/amd64,linux/arm64 --push` publishes a multi-platform image."
+  },
+  {
+    "l": "d-registry",
+    "t": "order",
+    "q": "Put the commands in the order you would share an image on a registry.",
+    "items": ["`docker tag pizza:dev YOUR_USER/pizza:v1`", "`docker login`", "`docker push YOUR_USER/pizza:v1`", "`docker pull YOUR_USER/pizza:v1` (from another machine)"],
+    "why": "Name the image for your registry namespace, log in, upload it, and then anyone allowed can pull it."
+  },
+  {
+    "l": "d-network",
+    "q": "What does `-p 8080:80` mean in `docker run -p 8080:80 nginx:1.28`?",
+    "options": ["Host port 8080 forwards to port 80 inside the container", "Container port 8080 forwards to host port 80", "Both ports are reserved for Docker", "The container has 80 CPUs and 8080 MB of memory"],
+    "answer": 0,
+    "whyNot": { "1": "The order is host first, container second. This is the reverse.", "2": "The ports are not reserved. They are a forwarding rule.", "3": "Resource limits use other flags, such as `--cpus` and `--memory`." },
+    "why": "`-p HOST:CONTAINER`. In the PORTS column of `docker ps`, `0.0.0.0:8080->80/tcp` reads the same way.",
+    "try": "docker run -d --name web -p 8080:80 nginx:1.28 && docker ps"
+  },
+  {
+    "l": "d-network",
+    "q": "Inside the `web` container the app calls `http://localhost:8000` to reach the `api` service, and gets \"connection refused\". Why?",
+    "options": ["Inside a container, `localhost` is that container itself, not the api container or your laptop", "`localhost` is not allowed in containers", "Port 8000 is reserved for Docker", "The api container must be on the host network"],
+    "answer": 0,
+    "whyNot": { "1": "`localhost` works, but it points to the container's own network namespace.", "2": "No port is reserved. The problem is the address.", "3": "A shared user-defined network and the service name is the usual fix, not the host network." },
+    "why": "Use the service name on the shared network, such as `http://api:8000`. `localhost` always means the container you are inside."
+  },
+  {
+    "l": "d-network",
+    "q": "You run two containers with `-p 8080:80`. The second fails. What does the error say, and what is the cause?",
+    "options": ["\"port is already allocated\": two containers cannot bind the same host address and port", "\"image not found\": nginx must be pulled again", "\"name in use\": two containers need different names", "Nothing fails; both share port 8080"],
+    "answer": 0,
+    "whyNot": { "1": "The image is already local after the first run. A missing image would show a pull message.", "2": "Names are checked too, but here the names differ. The conflict is the host port.", "3": "A host port can be bound by only one container at a time." },
+    "why": "A host address and port can be used by one thing at a time. Publish the second container on another host port, such as `-p 8081:80`.",
+    "try": "docker run -d --name a -p 8080:80 nginx:1.28 && docker run -d --name b -p 8080:80 nginx:1.28"
+  },
+  {
+    "l": "d-network",
+    "q": "What is the difference between `-p 127.0.0.1:8080:80` and `-p 8080:80`?",
+    "options": ["The first is reachable only from the same machine; the second is normally published on all interfaces", "The first is faster", "The first publishes the container on the internet", "There is no difference"],
+    "answer": 0,
+    "whyNot": { "1": "Speed is the same. Only the bind address differs.", "2": "It is the other way round. Binding to 127.0.0.1 limits access to loopback.", "3": "Omitting the host address commonly publishes on every interface, which exposes the port to other machines." },
+    "why": "Add `127.0.0.1:` when only your own computer needs the port. It is a cheap safe default for local development."
+  },
+  {
+    "l": "d-network",
+    "q": "Two containers are started on Docker's default bridge network. `docker exec web curl http://api` cannot resolve `api`. What is the usual fix?",
+    "options": ["Put both on a user-defined network (`docker network create pizza-net`), where containers resolve each other by name", "Use the container's ID instead of `api`", "Publish both containers' ports with `-p`", "Install a DNS package in the web image"],
+    "answer": 0,
+    "whyNot": { "1": "An ID is not a DNS name, and an IP address changes whenever the container is recreated.", "2": "Publishing opens ports to the host. It does not give containers names for each other.", "3": "Name resolution is provided by Docker's network on user-defined networks, not by packages in the image." },
+    "why": "On a user-defined network, Docker provides DNS for container and service names. Compose creates such a network for each project automatically."
+  },
+  {
+    "l": "d-storage",
+    "q": "Which storage should hold the data of a database container that must survive when the container is removed?",
+    "options": ["A named volume", "The container's writable layer", "A `tmpfs` mount", "The image"],
+    "answer": 0,
+    "whyNot": { "1": "The writable layer is deleted with the container.", "2": "`tmpfs` is memory-backed and not persistent after the container stops.", "3": "Images are read-only templates. Containers cannot save data into them." },
+    "why": "Named volumes are managed by Docker and live until you explicitly remove them. Even so, a volume is not a backup.",
+    "try": "docker volume create pizza-data && docker run -d --name db1 -v pizza-data:/data nginx:1.28 && docker rm -f db1 && docker volume ls"
+  },
+  {
+    "l": "d-storage",
+    "q": "A bind mount at `/usr/share/nginx/html` hides the files that the image already had there. What happens to those image files?",
+    "options": ["They are hidden while the mount is in place; they are not deleted from the image", "They are deleted from the image", "They are copied to your host folder", "They are merged with the host files"],
+    "answer": 0,
+    "whyNot": { "1": "The image is read-only. A mount never modifies it.", "2": "A bind mount does not copy image content to the host. A new empty named volume, however, can receive existing contents.", "3": "The path shows only the mounted folder, not a merge of both." },
+    "why": "A mount hides whatever was at its target path. Remove the mount and the image files are back."
+  },
+  {
+    "l": "d-storage",
+    "q": "For editing source code live while a container runs, which mount type fits best?",
+    "options": ["A bind mount of your project folder", "A named volume created empty", "A `tmpfs`", "The writable layer"],
+    "answer": 0,
+    "whyNot": { "1": "A fresh named volume starts empty and is managed by Docker, not by your editor.", "2": "`tmpfs` lives in memory and is lost when the container stops.", "3": "Files in the writable layer are not on your host, so your editor cannot see them." },
+    "why": "A bind mount maps a chosen host path into the container. It suits development, and read-only bind mounts reduce risk when writing is unnecessary."
+  },
+  {
+    "l": "d-storage",
+    "q": "A non-root container cannot write to a bind-mounted host folder. Why is this common?",
+    "options": ["Linux permissions use numeric UIDs/GIDs, and the container user's UID may not own the host folder", "Bind mounts are always read-only", "Docker blocks non-root users", "The folder must be on a named volume"],
+    "answer": 0,
+    "whyNot": { "1": "Bind mounts are writable unless you add `:ro`.", "2": "Non-root users are the recommended default. They just need matching permissions.", "3": "A bind mount is a different type from a named volume and works with the right ownership." },
+    "why": "Files on the host belong to numeric IDs. Check the ownership of the mounted folder against the UID the container runs as."
+  },
+  {
+    "l": "d-config",
+    "q": "Which statement matches the three ways of giving a container configuration?",
+    "options": ["`ARG` is build-time input, `ENV` sets an image default, and `docker run -e` sets a value when the container is created", "`ARG` is runtime-only, `ENV` is build-only, and `-e` edits the image", "All three change the running process immediately", "They are three names for the same thing"],
+    "answer": 0,
+    "whyNot": { "1": "It is the other way round for `ARG`, and `-e` never edits the image.", "2": "Changing a variable on an existing container needs a recreate. A process reads its environment when it starts.", "3": "They apply at different times: build, image default, container creation." },
+    "why": "Build-time input is `ARG`. `ENV` provides a default baked into the image, and `docker run -e` or Compose `environment` sets values for a container."
+  },
+  {
+    "l": "d-config",
+    "q": "You run a container with `-e DB_PASSWORD=hunter2`. Who can see that password?",
+    "options": ["Anyone allowed to inspect the container, for example with `docker inspect`", "Nobody: `-e` values are encrypted", "Only the app inside the container", "Only the registry"],
+    "answer": 0,
+    "whyNot": { "1": "Environment values are stored in plain text in the container's configuration.", "2": "The app reads it, and so can anyone with inspection access.", "3": "A registry never sees runtime configuration." },
+    "why": "Environment variables show up in `docker inspect` and may appear in diagnostics. Use secret files or a secret manager for sensitive values.",
+    "try": "docker run -d --name a -e DB_PASSWORD=hunter2 nginx:1.28 && docker inspect --format '{{.Config.Env}}' a"
+  },
+  {
+    "l": "d-config",
+    "q": "You edited an `env_file` for a service, but the running container still shows the old value. What do you do?",
+    "options": ["Recreate the container so it is created with the new configuration", "Wait: Docker reloads env files every minute", "Rebuild the image", "Run `docker stop` and `docker start`"],
+    "answer": 0,
+    "whyNot": { "1": "Nothing re-reads the file for a running container.", "2": "The value is not baked into the image, so rebuilding does not help.", "3": "Stop and start keep the same container, with the environment it was created with." },
+    "why": "Changing an environment file does not update an already-created container. Recreate it (with Compose, `docker compose up -d`)."
+  },
+  {
+    "l": "d-config",
+    "q": "A Compose secret is granted to a service. Where does the app find it, and who must read it?",
+    "options": ["As a file under `/run/secrets/`, and the app must read it", "As an environment variable that is set automatically", "In the image's `/etc/passwd`", "Nowhere; Compose secrets are only a label"],
+    "answer": 0,
+    "whyNot": { "1": "Secrets are mounted as files. The app (or its entrypoint) decides how to use them.", "2": "Nothing about secrets touches `/etc/passwd`.", "3": "The file really appears for the service. But local Compose secrets do not by themselves create an encrypted vault." },
+    "why": "Compose secrets expose a file in `/run/secrets/<name>`. The app has to read that file."
+  },
+  {
+    "l": "d-process",
+    "t": "fill",
+    "q": "`docker stop` sends a signal asking the main process to shut down, then force-kills it after a grace period. Which signal is sent first?",
+    "answer": ["SIGTERM", { "re": "^(sig)?term$", "f": "i" }],
+    "why": "SIGTERM asks the process to exit cleanly. If it is still running after the grace period (10 seconds by default), Docker sends SIGKILL."
+  },
+  {
+    "l": "d-process",
+    "q": "Which Dockerfile line sets up the container so that `docker stop` signals reach your app directly?",
+    "options": ["`CMD [\"python\", \"app.py\"]` (exec form)", "`CMD python app.py` (shell form)", "`RUN python app.py`", "`EXPOSE 8000`"],
+    "answer": 0,
+    "whyNot": { "1": "Shell form wraps your command in `sh -c`, which can stop signals reaching the app.", "2": "`RUN` runs at build time, not as the container's main process.", "3": "`EXPOSE` documents a port. It sets no process." },
+    "why": "Exec form runs the program as the container's main process, so SIGTERM from `docker stop` reaches it. With a wrapper script, end it with `exec`."
+  },
+  {
+    "l": "d-process",
+    "q": "A container has `restart: unless-stopped`. You run `docker stop` on it, then the Docker daemon restarts. What happens?",
+    "options": ["It stays stopped, because you stopped it on purpose", "It starts again, because the policy always wins", "It is deleted", "It starts, then Docker stops it"],
+    "answer": 0,
+    "whyNot": { "1": "`unless-stopped` honours an explicit stop. Only `always` would bring it back.", "2": "A restart policy never deletes containers.", "3": "Docker does not start and then stop containers like that." },
+    "why": "`unless-stopped` restarts a container after a crash or a daemon restart, except when you stopped it manually. It does not fix bad configuration either.",
+    "try": "docker run -d --name a --restart=unless-stopped nginx:1.28 && docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' a"
+  },
+  {
+    "l": "d-process",
+    "q": "The image has `ENTRYPOINT [\"python\"]` and `CMD [\"app.py\"]`. You run `docker run pizza:dev worker.py`. What runs?",
+    "options": ["`python worker.py`: arguments after the image replace CMD but ENTRYPOINT stays", "`worker.py` alone", "`python app.py worker.py`", "Nothing; Docker rejects extra arguments"],
+    "answer": 0,
+    "whyNot": { "1": "ENTRYPOINT is still used, so `python` is the program that runs.", "2": "The arguments replace CMD. They are not appended to it.", "3": "Docker accepts the arguments and passes them on." },
+    "why": "Arguments after an image name replace its CMD defaults, while ENTRYPOINT usually remains."
+  },
+  {
+    "l": "d-process",
+    "q": "What does `init: true` in a Compose service help with?",
+    "options": ["Forwarding signals and reaping orphaned child processes", "Starting the service before all the others", "Encrypting the container's disk", "Creating the named volumes"],
+    "answer": 0,
+    "whyNot": { "1": "Start order comes from `depends_on`. `init` is a small init process inside the container.", "2": "`init` has nothing to do with encryption.", "3": "Volumes are declared separately and created by Compose." },
+    "why": "A tiny init process runs as PID 1, forwards signals to your app and cleans up zombie child processes."
+  },
+  {
+    "l": "d-security",
+    "q": "Which of these gives a container the **most** power over the host?",
+    "options": ["Mounting the Docker socket into it", "Setting a memory limit", "Running with `cap_drop: [ALL]`", "Using a read-only root filesystem"],
+    "answer": 0,
+    "whyNot": { "1": "A memory limit restricts a container.", "2": "Dropping all capabilities removes privileges.", "3": "A read-only filesystem lowers risk by stopping writes to it." },
+    "why": "Whoever can talk to the Docker daemon can start containers that mount the host. Avoid `--privileged`, host namespaces and the Docker socket unless you understand the access they grant."
+  },
+  {
+    "l": "d-security",
+    "q": "A container exits with code 137. Is it proven that it ran out of memory?",
+    "options": ["No. 137 means it was killed by SIGKILL; inspect `State.OOMKilled` to confirm memory", "Yes, 137 always means out of memory", "No, 137 means a clean exit", "Yes, and the image is corrupt"],
+    "answer": 0,
+    "whyNot": { "1": "A SIGKILL can also come from `docker stop` after the grace period or from someone running `kill -9`.", "2": "A clean exit is code 0.", "3": "A corrupt image would fail to start, not exit with 137." },
+    "why": "137 = 128 + 9 (SIGKILL). Check `docker inspect --format '{{.State.OOMKilled}}' <name>` to see whether the kernel killed it for memory."
+  },
+  {
+    "l": "d-security",
+    "q": "Which statement about resource limits is right?",
+    "options": ["Going over a memory limit can get the container killed, while a CPU limit generally just slows it down", "Both limits kill the container", "Neither limit has any effect", "A CPU limit kills the container, a memory limit only slows it"],
+    "answer": 0,
+    "whyNot": { "1": "CPU is throttled instead of killed.", "2": "Limits are enforced by the kernel.", "3": "It is reversed. Memory cannot be slowed down, so the kernel kills the process instead." },
+    "why": "CPU can be shared out more slowly, but memory cannot be taken back, so the OOM killer ends the process. Test your app under its limits."
+  },
+  {
+    "l": "d-security",
+    "t": "fill",
+    "q": "Which Docker command shows live CPU and memory use of your running containers?",
+    "answer": ["docker stats", { "re": "^docker\\s+(container\\s+)?stats(\\s+--no-stream)?$", "f": "i" }],
+    "why": "`docker stats` streams CPU, memory, network and block I/O per container. Add `--no-stream` for a single snapshot.",
+    "try": "docker run -d --name sec nginx:1.28 && docker stats --no-stream"
+  },
+  {
+    "l": "d-security",
+    "q": "A Dockerfile ends with `USER appuser`, and the app now fails with \"permission denied\" writing to `/data`. What do you check first?",
+    "options": ["Ownership of `/data` (and the volume mounted there) for the user the container runs as", "Whether the base image is `slim`", "The registry's login", "The number of replicas"],
+    "answer": 0,
+    "whyNot": { "1": "Slim variants do not decide who owns a directory.", "2": "Registry login only matters for pulls and pushes.", "3": "Replicas are a Kubernetes idea and have no effect on file permissions." },
+    "why": "A non-root user can write only where it owns, or where permissions allow. The lesson's Dockerfile makes `/data` writable with `chown appuser:appuser /data`, and a mounted volume must match too."
+  },
+  {
+    "l": "d-debug",
+    "t": "order",
+    "q": "Put the first debugging steps for a misbehaving container in order.",
+    "items": ["`docker ps -a`: did it exit, or is it running?", "`docker logs --tail 100 NAME`: what did it say?", "`docker inspect NAME`: check command, environment, mounts, ports", "Apply a targeted fix and rebuild or recreate the container"],
+    "why": "ps, logs, inspect, targeted fix. Rebuild or recreate from images and configuration instead of hand-editing inside a container."
+  },
+  {
+    "l": "d-debug",
+    "q": "`docker ps` shows no container called `dbg-demo`, yet `docker run --name dbg-demo ...` says the name is in use. What should you run to find it?",
+    "options": ["`docker ps -a`, because a stopped container still has its name", "`docker images`", "`docker system prune -a`", "Nothing; restart Docker"],
+    "answer": 0,
+    "whyNot": { "1": "`docker images` lists images, not containers.", "2": "A global prune is heavy-handed and can remove things from other projects. Inspect first.", "3": "Restarting does not remove an Exited container." },
+    "why": "`docker ps` shows only running containers. A stopped one is listed with `-a`, and `docker rm` frees its name.",
+    "try": "docker run -d --name dbg-demo nginx:1.28 && docker stop dbg-demo && docker ps -a"
+  },
+  {
+    "l": "d-debug",
+    "q": "Your app writes its logs to `/var/log/app.log` inside the container. `docker logs` shows nothing. Why?",
+    "options": ["`docker logs` shows what the app writes to stdout and stderr, not files inside the container", "Logs are only available for Compose services", "The container must be stopped first", "`docker logs` needs `-a`"],
+    "answer": 0,
+    "whyNot": { "1": "`docker logs` works on any container.", "2": "It works on running and stopped containers alike.", "3": "`-a` belongs to `docker ps`, not `docker logs`." },
+    "why": "Write application logs to stdout and stderr so the logging driver can collect them. Also limit or rotate logs so a noisy app cannot fill the disk."
+  },
+  {
+    "l": "d-debug",
+    "q": "`docker exec a ls` says the container is not running. What do you do?",
+    "options": ["Check why it stopped (`docker ps -a`, `docker logs a`) or start it; `exec` needs a running container", "Use `docker exec -f a ls`", "Reinstall Docker", "Delete the image"],
+    "answer": 0,
+    "whyNot": { "1": "There is no such flag. `exec` always needs a running container.", "2": "The Engine is fine. The container simply is not running.", "3": "The image is not the issue. Find out why the container exited first." },
+    "why": "`exec` runs a command inside a running container. First ask: did it exit, is it unhealthy, or is it just unreachable?",
+    "try": "docker run -d --name a nginx:1.28 && docker stop a && docker exec a ls"
+  },
+  {
+    "l": "d-debug",
+    "q": "Disk space is running out on a Docker host with several projects. What is the safest first move?",
+    "options": ["Inspect what uses space (for example `docker system df`) before deleting anything", "Run `docker system prune -a --volumes` immediately", "Delete `/var/lib/docker` by hand", "Reboot the machine"],
+    "answer": 0,
+    "whyNot": { "1": "Global prune commands can remove other projects' images, and volumes may hold important data.", "2": "Deleting Docker's directory by hand destroys every container, image and volume.", "3": "Rebooting does not free disk space." },
+    "why": "Images, writable layers, volumes, build cache and logs have different lifecycles. Inspect first and remove named, disposable resources second.",
+    "try": "docker system df"
+  },
+  {
+    "l": "d-compose",
+    "q": "Which command validates `compose.yaml` and prints the configuration Compose will actually use?",
+    "options": ["`docker compose config`", "`docker compose ps`", "`docker compose logs`", "`docker compose down`"],
+    "answer": 0,
+    "whyNot": { "1": "`ps` lists the project's containers.", "2": "`logs` prints container output.", "3": "`down` removes the project's containers and network." },
+    "why": "`docker compose config` checks the file and shows the resolved result. Use `-q` to validate without printing.",
+    "try": "mkdir -p ~/compose-intro && cd ~/compose-intro && printf 'services:\\n  api:\\n    image: nginx:1.28\\n  web:\\n    image: nginx:1.28\\n    ports: [\"127.0.0.1:8080:80\"]\\n    depends_on: [api]\\n' > compose.yaml && docker compose config"
+  },
+  {
+    "l": "d-compose",
+    "q": "In the lesson's `compose.yaml`, which service publishes a port on your computer, and how does `web` reach `api`?",
+    "code": "services:\n  api:\n    build: .\n  web:\n    build: .\n    environment:\n      UPSTREAM: http://api:8000\n    ports:\n      - \"127.0.0.1:8080:8000\"",
+    "options": ["Only `web` publishes a host port; it reaches `api` by service name on the project network", "Both publish ports; `web` uses `localhost:8000`", "Only `api` publishes a port; `web` uses `127.0.0.1:8080`", "Neither; Compose cannot publish ports"],
+    "answer": 0,
+    "whyNot": { "1": "Only `web` has a `ports:` entry, and `localhost` inside `web` would mean `web` itself.", "2": "`api` has no `ports:` entry, so nothing on the host reaches it directly.", "3": "Compose publishes ports with the `ports:` key." },
+    "why": "Use service names between services (`http://api:8000`), and publish a host port only for what the outside needs."
+  },
+  {
+    "l": "d-compose",
+    "q": "You run `docker compose up -d` from a different folder, and your data appears to be gone. What is the most likely cause?",
+    "options": ["The project name is different, so Compose created new containers, a new network and a new empty volume", "Compose deletes volumes when you change folders", "The image forgot its data", "Volumes can only be used from one terminal"],
+    "answer": 0,
+    "whyNot": { "1": "Compose does not delete anything. It just made a separate project with its own volumes.", "2": "Data lives in the volume, not in the image.", "3": "Terminals are irrelevant to volumes." },
+    "why": "A project name scopes container, network and volume names (by default it comes from the folder). Reuse the same project name, with `-p` or `name:`, to reach the same volume."
+  },
+  {
+    "l": "d-compose",
+    "q": "A guide tells you to put `version: \"3.8\"` at the top of `compose.yaml`. What is the current advice?",
+    "options": ["Leave it out: the top-level `version:` field is obsolete in current Compose", "It is required or Compose refuses to run", "Use `version: 1`", "It selects the Docker Engine version"],
+    "answer": 0,
+    "whyNot": { "1": "Current Compose ignores it and prints a warning that it is obsolete.", "2": "There is no `version: 1`. The Compose Specification does not need one.", "3": "It never selected an Engine version." },
+    "why": "Use the modern `docker compose` command and the Compose Specification, which does not need a top-level `version:`."
+  },
+  {
+    "l": "d-startup",
+    "q": "What does this do for `web`?",
+    "code": "web:\n  depends_on:\n    api:\n      condition: service_healthy",
+    "options": ["Compose starts `web` only after `api` passes its health check", "Compose restarts `web` whenever `api` fails", "Compose starts `web` and `api` at the exact same moment", "Compose copies the health check into `web`"],
+    "answer": 0,
+    "whyNot": { "1": "`depends_on` is startup coordination, not continuous supervision. If `api` fails later, `web` is not restarted for you.", "2": "Neither form starts them at the same moment. Short-form `depends_on` only orders the start, and `service_healthy` waits for the health check.", "3": "Each service has its own `healthcheck`. Nothing is copied." },
+    "why": "`service_healthy` waits for the dependency's health check to pass before starting the dependent service. It needs a `healthcheck` on `api`."
+  },
+  {
+    "l": "d-startup",
+    "q": "`web` and `api` both show \"running\", yet the first request to `web` fails. What explains it?",
+    "options": ["Running means the process started; the API may still be preparing and not ready to answer", "Compose is broken", "Both containers must be restarted", "Running means ready and the request is wrong"],
+    "answer": 0,
+    "whyNot": { "1": "This is expected when readiness is not checked.", "2": "A restart does not make the app ready sooner.", "3": "A process can be running before the app inside is ready for requests." },
+    "why": "Started is not ready. Add a health check and `condition: service_healthy`, and keep timeouts, retries and reconnection logic in the app."
+  },
+  {
+    "l": "d-startup",
+    "q": "A health check shows `api` as healthy once, and `web` starts. An hour later the database inside `api` goes away. What does Compose do for `web`?",
+    "options": ["Nothing automatic: `depends_on` only coordinates startup, so the app must handle temporary failures", "It restarts every dependent service", "It stops all services", "It removes the volume"],
+    "answer": 0,
+    "whyNot": { "1": "Compose does not supervise dependencies after start-up.", "2": "It does not stop anything because of a later failure.", "3": "Volumes are never removed automatically." },
+    "why": "A dependency becoming healthy once does not mean it stays available. Apps need timeouts, retries and reconnection logic."
+  },
+  {
+    "l": "d-startup",
+    "t": "order",
+    "q": "Put the start-up sequence of the lesson's stack in order.",
+    "items": ["`api` container starts", "`api` health check starts passing (after `start_period`)", "`web` container starts", "`web` begins calling `api` by its service name"],
+    "why": "With `condition: service_healthy`, `web` waits until the health check of `api` passes, so its first request can succeed."
+  },
+  {
+    "l": "d-compose-config",
+    "q": "Given this fragment, which image does Compose use when `TAG` is not set anywhere?",
+    "code": "services:\n  web:\n    image: \"myapp:${TAG:-dev}\"",
+    "options": ["`myapp:dev`", "`myapp:` (empty tag)", "`myapp:${TAG:-dev}` literally", "Compose stops with an error"],
+    "answer": 0,
+    "whyNot": { "1": "`${TAG:-dev}` falls back to `dev` when `TAG` is unset or empty.", "2": "The text is interpolated by Compose before the container is created.", "3": "A default value was given, so there is nothing to complain about." },
+    "why": "`${NAME:-default}` uses the default when the variable is unset or empty. Shell variables can override a value from `.env`; `docker compose config` shows the result."
+  },
+  {
+    "l": "d-compose-config",
+    "q": "A service has `env_file: runtime.env` and also `environment: LOG_LEVEL: debug`. `runtime.env` contains `LOG_LEVEL=info`. Which value does the container get?",
+    "options": ["`debug`: an explicit `environment` entry takes precedence", "`info`: files always win", "Both, as a list", "It is undefined"],
+    "answer": 0,
+    "whyNot": { "1": "The `environment` key is more specific than an env file.", "2": "A variable has one value. Compose picks one by precedence.", "3": "The rules are defined: `environment` beats `env_file`." },
+    "why": "An explicit `environment` entry takes precedence over the same key from `env_file`. Use `docker compose config` to see what the service will actually get."
+  },
+  {
+    "l": "d-compose-config",
+    "q": "A project `.env` file contains `TAG=1.28`. Does the container automatically receive `TAG=1.28` in its environment?",
+    "options": ["No. `.env` supplies values for interpolation in the YAML; the container only gets what `environment` or `env_file` passes", "Yes, every `.env` entry is injected into every container", "Yes, but only for the first service", "No, and `.env` cannot be used in `compose.yaml` at all"],
+    "answer": 0,
+    "whyNot": { "1": "A project `.env` file is not copied into containers wholesale.", "2": "No service gets the file wholesale.", "3": "It is used for interpolation such as `${TAG}` in the YAML." },
+    "why": "Compose interpolates `${NAME}` in the YAML (from `.env`, the shell, or defaults). A container gets variables only through `environment`, `env_file`, or image defaults."
+  },
+  {
+    "l": "d-compose-config",
+    "q": "A container command needs a literal dollar sign, for example `echo $$HOME`. Why the doubled `$$` in `compose.yaml`?",
+    "options": ["Compose would otherwise expand `$HOME` itself; `$$` passes a single `$` through to the container", "`$$` means the process ID", "It encrypts the variable", "It is a YAML comment"],
+    "answer": 0,
+    "whyNot": { "1": "That is shell behaviour for `$$`, but in Compose files `$$` is an escape for the dollar sign.", "2": "Nothing is encrypted by it.", "3": "Comments start with `#`." },
+    "why": "Use `$$` when a dollar sign should reach the container rather than be expanded by Compose."
+  },
+  {
+    "l": "d-compose-config",
+    "t": "fill",
+    "q": "An optional service is tagged with a profile named `tools`. Complete the command that starts the stack **including** it.",
+    "pre": "docker compose",
+    "post": "tools up",
+    "answer": "--profile",
+    "why": "Services with a `profiles:` entry start only when you enable the profile, for example `docker compose --profile tools up`."
+  },
+  {
+    "l": "d-compose-life",
+    "q": "You run `docker compose down` and then `docker compose up -d`. Is the data in the named volume still there?",
+    "options": ["Yes. `down` removes containers and the network but keeps named volumes by default", "No. `down` always erases volumes", "Only if you used `restart`", "Only if the volume is anonymous"],
+    "answer": 0,
+    "whyNot": { "1": "Volumes are removed only with `down -v`.", "2": "`restart` does not matter here. Volumes are separate from containers.", "3": "Anonymous volumes are harder to reattach, and `down -v` removes them." },
+    "why": "`down` keeps declared named volumes by default. `down -v` also removes the project's named volumes and its anonymous ones.",
+    "try": "mkdir -p ~/vol && cd ~/vol && printf 'services:\\n  web:\\n    image: nginx:1.28\\n    volumes:\\n      - pizza-data:/data\\nvolumes:\\n  pizza-data:\\n' > compose.yaml && docker compose up -d && docker compose down && docker volume ls"
+  },
+  {
+    "l": "d-compose-life",
+    "t": "fill",
+    "q": "You want Compose to rebuild images and apply changed service settings in one go. Complete the flag.",
+    "pre": "docker compose up -d",
+    "answer": ["--build", { "re": "^-?-?build$", "f": "i" }],
+    "why": "`up -d --build` builds images and then recreates services whose configuration or image changed. Rebuilding an image alone does not recreate a running service."
+  },
+  {
+    "l": "d-compose-life",
+    "q": "What is the difference between `docker compose restart` and `docker compose up -d --force-recreate`?",
+    "options": ["`restart` restarts the existing containers, while `--force-recreate` replaces them with new ones even if config seems unchanged", "They are identical", "`restart` rebuilds images", "`--force-recreate` deletes the named volumes"],
+    "answer": 0,
+    "whyNot": { "1": "`restart` keeps the same containers and does not reread new configuration.", "2": "Restart does not build anything.", "3": "Volumes are kept when containers are recreated." },
+    "why": "Restart reuses existing containers, so edited environment settings are not applied. Recreating makes new containers from the current configuration."
+  },
+  {
+    "l": "d-compose-life",
+    "q": "Why does the lesson recommend **named** volumes for persistent app data?",
+    "options": ["Anonymous volumes are harder to reattach reliably after a container is replaced", "Named volumes are faster", "Anonymous volumes cannot hold data", "Compose forbids anonymous volumes"],
+    "answer": 0,
+    "whyNot": { "1": "Speed is not the point. It is about finding the data again.", "2": "They hold data fine, but their random names make them hard to reuse.", "3": "They are allowed. They are just unwise for important data." },
+    "why": "A name lets the new container find the same data. Anonymous volumes get random IDs and are removed by `down -v`."
+  },
+  {
+    "l": "d-compose-scale",
+    "q": "What is the difference between `docker compose exec web ...` and `docker compose run --rm web ...`?",
+    "options": ["`exec` runs inside the existing running container; `run` creates a one-off new container", "`exec` creates a new container; `run` uses the existing one", "They are identical", "`run` only works for stopped projects"],
+    "answer": 0,
+    "whyNot": { "1": "It is the other way round.", "2": "They behave differently. `exec` needs a running service container.", "3": "`run` works any time, creating a separate container." },
+    "why": "`exec` uses an existing container, `run` starts a one-off container (without publishing ports by default, unless you add `--service-ports`)."
+  },
+  {
+    "l": "d-compose-scale",
+    "q": "`docker compose up -d --scale web=3` fails for a service that has `container_name: web` and a fixed host port `8080:80`. Why?",
+    "options": ["A fixed container name must be unique, and several replicas cannot all bind the same host port", "`--scale` only works with `restart: always`", "Compose can scale only to 2", "`--scale` needs Kubernetes"],
+    "answer": 0,
+    "whyNot": { "1": "A restart policy is not needed for scaling.", "2": "There is no such limit.", "3": "Compose can scale services on one host, as long as the setup allows several instances." },
+    "why": "Replicas need distinct names and cannot share one fixed host port. Even then the app must support running several copies (do not scale a single-file SQLite demo)."
+  },
+  {
+    "l": "d-compose-scale",
+    "t": "multi",
+    "q": "Which of these does Compose on a single Docker host **not** give you by itself? Pick all that apply.",
+    "options": ["A public load balancer", "Guaranteed zero-downtime rolling updates", "Failover to another machine if the host dies", "Describing services, networks and volumes in one file", "Starting several containers with one command"],
+    "answer": [0, 1, 2],
+    "whyNot": { "3": "That is exactly what a Compose file is for.", "4": "That is exactly what `docker compose up` does." },
+    "why": "Compose is great for development and single-host stacks, but losing the host loses the service. Production also needs updates, TLS, backups, log rotation, alerts and recovery planned."
+  },
+  {
+    "l": "d-compose-scale",
+    "q": "Which Compose features shorten the edit, build and run loop during development?",
+    "options": ["Bind mounts or Compose Watch", "`--scale`", "`down -v`", "A fixed `container_name`"],
+    "answer": 0,
+    "whyNot": { "1": "Scaling adds replicas. It does not sync code.", "2": "`down -v` deletes data. It is not a development helper.", "3": "A fixed name prevents scaling and does nothing for the edit loop." },
+    "why": "Bind mounts or Compose Watch sync your source into the container. For deployment, prefer a tested image and explicit configuration so the result is reproducible."
+  },
+  {
+    "l": "d-real",
+    "q": "You stop `api` and then run `curl -i http://localhost:8080`. What does the lesson's app answer, and why?",
+    "options": ["503 \"Backend unavailable\": `web` could not reach `api` at the `UPSTREAM` address", "200 with the old counter", "404 because the path is wrong", "The connection is refused by the host"],
+    "answer": 0,
+    "whyNot": { "1": "`web` has no copy of the counter. It forwards every request to `api`.", "2": "A 404 would mean `web` was running and the path unknown. Here the request path `/` is fine.", "3": "`web` is still running and listening on the published port, so it answers." },
+    "why": "`web` proxies to `api` using its DNS name. When `api` is down, `web` catches the error and returns 503 with a hint to check the api logs and the `UPSTREAM` address."
+  },
+  {
+    "l": "d-real",
+    "q": "You run `docker compose up -d --force-recreate --wait api` and then request the page again. What happens to the visit counter?",
+    "options": ["It continues from its old value, because `/data` is a named volume that outlives the container", "It restarts from zero", "It doubles", "Compose refuses to recreate `api`"],
+    "answer": 0,
+    "whyNot": { "1": "A fresh container would only start from zero if the counter lived in its writable layer.", "2": "Nothing doubles it. Each visit adds one.", "3": "`--force-recreate` is allowed. It replaces the container and keeps declared volumes." },
+    "why": "The database file lives in the `pizza-data` volume mounted at `/data`. Recreating the container does not touch it."
+  },
+  {
+    "l": "d-real",
+    "q": "What does the `--wait` flag do in `docker compose up -d --build --wait`?",
+    "options": ["It waits until the services are running (and healthy, if they have health checks) before returning", "It pauses for 10 seconds", "It waits for you to press Enter", "It waits until all images are deleted"],
+    "answer": 0,
+    "whyNot": { "1": "There is no fixed delay. It waits for the actual state.", "2": "It is non-interactive.", "3": "`--wait` has nothing to do with deleting images." },
+    "why": "`--wait` makes `up -d` return only when the services have reached the running or healthy state, so your next `curl` does not hit a service that is still starting."
+  },
+  {
+    "l": "d-real",
+    "t": "order",
+    "q": "Put the lesson's exercise steps in order.",
+    "items": ["`docker compose config -q` validates the files", "`docker compose up -d --build --wait` starts the stack", "`curl http://localhost:8080` twice and watch the counter rise", "`docker compose up -d --force-recreate --wait api` and check the counter again"],
+    "why": "Validate, start, verify, then prove that the named volume kept the data when the API container was replaced."
+  },
+  {
+    "l": "d-real",
+    "q": "In the lesson's app, why does a request to `/healthz` not change the counter, but a request to `/` does?",
+    "options": ["`/` runs the visit-counting code (`UPDATE visits ... + 1`); `/healthz` only returns \"healthy\"", "`/healthz` is blocked by Compose", "The counter is reset by every health check", "Health checks run on a different database"],
+    "answer": 0,
+    "whyNot": { "1": "Compose runs health checks against the container. It does not block anything.", "2": "The counter is not reset. It is simply untouched by `/healthz`.", "3": "There is one database file. The health endpoint never opens it." },
+    "why": "The code path for `/healthz` returns a fixed body. Only `/` on the api updates the SQLite row. This keeps the health check from changing your data."
+  },
+  {
+    "l": "d-backup",
+    "q": "Why does the lesson use SQLite's backup API instead of just copying `/data/pizza.db` while the app runs?",
+    "options": ["A live database file can be copied in the middle of a write; the backup API produces a consistent copy", "Copying files is not allowed in containers", "The backup API makes the file smaller", "SQLite files cannot be copied at all"],
+    "answer": 0,
+    "whyNot": { "1": "You can copy files from containers (for example `docker compose cp`). The issue is consistency.", "2": "Size is not the aim.", "3": "Files can be copied, but a copy of a file in the middle of a write may be broken." },
+    "why": "Use the database's own dump, snapshot or backup mechanism rather than copying live database files blindly."
+  },
+  {
+    "l": "d-backup",
+    "t": "fill",
+    "q": "Which `docker compose` subcommand copies the backup file out of the `api` container to your folder?",
+    "pre": "docker compose",
+    "post": "api:/tmp/pizza-backup.db ./pizza-backup.db",
+    "answer": "cp",
+    "why": "`docker compose cp SERVICE:PATH DEST` copies files between a service container and your host."
+  },
+  {
+    "l": "d-backup",
+    "q": "You want to erase the practice counter completely and start fresh. Which command removes the project's named volume too?",
+    "options": ["`docker compose down -v`", "`docker compose down`", "`docker compose stop`", "`docker system prune`"],
+    "answer": 0,
+    "whyNot": { "1": "`down` keeps named volumes by default.", "2": "`stop` only stops containers.", "3": "A global prune can affect other projects, and the lesson says not to use it as a shortcut." },
+    "why": "`down -v` also removes the declared project volumes. Keep your backup file first, and avoid global prunes that reach beyond this project."
+  },
+  {
+    "l": "d-backup",
+    "q": "You have a nightly backup file of the database, but have never restored it. How much can you rely on it?",
+    "options": ["Not fully: prove the backup works by restoring it, and keep another copy outside this machine", "Completely: a file named backup is a backup", "Completely, as long as it is in the same volume", "It is useless; backups are only for Kubernetes"],
+    "answer": 0,
+    "whyNot": { "1": "A backup that has never been restored is only a hope.", "2": "A copy inside the volume you are protecting is lost with it.", "3": "Backups matter for every system with data." },
+    "why": "Restore into a test location, check the data, and store an extra copy elsewhere."
+  },
+  {
+    "l": "d-backup",
+    "t": "order",
+    "q": "Put the restore steps from the lesson in order.",
+    "items": ["`docker compose stop api` so nothing writes while you restore", "Run a one-off container with the backup mounted read-only and copy it onto `/data/pizza.db`", "`docker compose up -d --wait` starts the stack again", "`curl http://localhost:8080` and check the counter continues from the backup"],
+    "why": "Stop writes, restore the file, start the stack, then verify with a real request that the data is back."
+  },
+  {
+    "l": "d-integration",
+    "t": "multi",
+    "q": "Which Docker or Compose ideas have a direct Kubernetes counterpart? Pick all that apply.",
+    "options": ["A named volume and a PVC (with a suitable storage provider)", "Service-name networking and a Service plus cluster DNS", "An environment/secret file and a ConfigMap/Secret", "`depends_on` and a Kubernetes `depends_on`", "`docker compose up` and `kubectl compose up`"],
+    "answer": [0, 1, 2],
+    "whyNot": { "3": "Kubernetes does not use Compose `depends_on`. Readiness and retries do that job.", "4": "There is no `kubectl compose`. Kubernetes uses manifests." },
+    "why": "These are conceptual parallels, not a lossless conversion. Review storage, health, retries and networking when moving an app."
+  },
+  {
+    "l": "d-integration",
+    "q": "A Compose file runs your stack. In Kubernetes, what happens to that one file?",
+    "options": ["It becomes several manifests (Deployments, Services, PVCs and so on), which Helm can package", "It runs unchanged with `kubectl apply -f compose.yaml`", "It becomes a single Pod", "It is not needed because Kubernetes reads Dockerfiles"],
+    "answer": 0,
+    "whyNot": { "1": "Kubernetes does not read Compose files.", "2": "A single Pod does not capture services, storage and networking.", "3": "Kubernetes runs images, it does not build from Dockerfiles." },
+    "why": "A Compose file maps to several Kubernetes manifests, optionally packaged in a Helm chart. The same compatible image can be reused."
+  },
+  {
+    "l": "d-integration",
+    "q": "Does Kubernetes need Docker Engine on its nodes?",
+    "options": ["No. Normal Kubernetes runtimes such as containerd do not require Docker Engine, and images still work", "Yes, every node must run `dockerd`", "Yes, but only the control plane", "No, and images from Docker cannot be used"],
+    "answer": 0,
+    "whyNot": { "1": "Nodes use a container runtime such as containerd. Docker Engine is not required.", "2": "Neither the control plane nor workers need it.", "3": "Images built with Docker are standard images, so they work in a cluster." },
+    "why": "Docker builds images that follow common standards, and Kubernetes pulls and runs them with its own runtime."
+  },
+  {
+    "l": "d-integration",
+    "t": "order",
+    "q": "Put the lesson's suggested learning and delivery chain in order.",
+    "items": ["Dockerfile", "Image", "Registry", "Kubernetes Deployment uses the image", "Helm packages the Kubernetes manifests"],
+    "why": "A Dockerfile builds an image, a registry shares it, Kubernetes runs it, and Helm packages the manifests. The suggested learning order is Docker, Compose, Kubernetes, Helm."
+  },
+  {
+    "l": "d-grad",
+    "q": "The `web` container returns an error calling `http://localhost:8000` for the `api`. Which fix matches what you learned?",
+    "options": ["Use the service name and container port: `http://api:8000`", "Publish `api` on the host and use `http://localhost:8000`", "Add `EXPOSE 8000` to the web Dockerfile", "Restart Docker Desktop"],
+    "answer": 0,
+    "whyNot": { "1": "That works from the laptop but still fails from inside `web`, where `localhost` is `web` itself.", "2": "`EXPOSE` only documents a port.", "3": "Restarting does not change what `localhost` means inside a container." },
+    "why": "Inside a container `localhost` is itself. Services on a shared Compose network reach each other by name and container port."
+  },
+  {
+    "l": "d-grad",
+    "q": "You need to remove only this project's containers and network, and keep its data. Which command does that?",
+    "options": ["`docker compose down`", "`docker system prune -a --volumes`", "`docker rm -f $(docker ps -aq)`", "`docker compose down -v`"],
+    "answer": 0,
+    "whyNot": { "1": "That removes unused images and volumes across the whole host, including other projects' data.", "2": "That force-removes every container on the host, not just this project's.", "3": "`-v` also removes the named volumes, and with them the data you wanted to keep." },
+    "why": "`docker compose down` is scoped to the project and keeps named volumes. Inspect first, and remove only the intended project."
+  },
+  {
+    "l": "d-grad",
+    "q": "Which statement distinguishes an image tag from a running container?",
+    "options": ["A tag is a movable name for an image; a container is an instance created from an image", "A tag is a running container with a label", "A container is a tag stored in a registry", "They are the same; only the name differs"],
+    "answer": 0,
+    "whyNot": { "1": "A tag names an image. Nothing runs there.", "2": "Registries store images, not containers.", "3": "They are different things. Retagging does not touch running containers." },
+    "why": "Pulling a new image under the same tag does not change a running container. You must create a new container from the new image."
+  },
+  {
+    "l": "d-grad",
+    "q": "You change `compose.yaml`, then want to confirm the result before applying it. What is the sensible order?",
+    "options": ["`docker compose config`, then `docker compose up -d`, then `docker compose ps`", "`docker compose restart`, then edit the file", "`docker compose down -v`, then `docker system prune`", "`docker compose logs`, then delete the file"],
+    "answer": 0,
+    "whyNot": { "1": "Restart reuses the old containers and does not apply new configuration.", "2": "That destroys your data and affects other projects before you even check the change.", "3": "Logs describe what ran. They do not apply or validate the file." },
+    "why": "Validate with `config`, apply with `up -d` (which recreates changed services), and verify with `ps`. That also tests that you can explain readiness versus start order."
+  }
+]

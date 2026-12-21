@@ -1,0 +1,568 @@
+[
+  {
+    "l": "tf-start",
+    "q": "What does Terraform do with the `.tf` files you write?",
+    "options": [
+      "It compares them with what exists, shows a plan, and makes only the changes you approve",
+      "It immediately creates everything the files describe, then shows a report",
+      "It copies them to your cloud provider, which decides what to build",
+      "It turns them into Docker images"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Terraform never changes anything before you have seen and approved a plan.",
+      "2": "Terraform runs on your side and calls the platform's API through providers.",
+      "3": "Building images is Docker's job. Terraform manages infrastructure."
+    },
+    "why": "Write what you want, let Terraform compare it with reality, read the plan, then apply. That loop is the whole course."
+  },
+  {
+    "l": "tf-start",
+    "q": "Which of these do you need before starting the course?",
+    "options": [
+      "Nothing in particular: no installation or cloud account until the final stage, which runs on your own computer for free",
+      "A paid cloud account with a billing method",
+      "A running Kubernetes cluster",
+      "A registered domain name"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The real exercise uses only local resources, so there is no cloud cost.",
+      "2": "Kubernetes appears only as a neighbour tool. Terraform needs no cluster to learn.",
+      "3": "DNS is only part of the pretend example in the simulator."
+    },
+    "why": "You start in a browser simulator. The real exercise at the end needs only Terraform on your machine and manages a random name, a pretend server and a local file."
+  },
+  {
+    "l": "tf-start",
+    "t": "order",
+    "q": "Put the core Terraform loop in order.",
+    "items": [
+      "Write the `.tf` files",
+      "`terraform init`",
+      "`terraform plan -out=tfplan`",
+      "Read the plan",
+      "`terraform apply tfplan`"
+    ],
+    "why": "init installs the providers, plan previews the change, you read it, and only then does apply change real resources.",
+    "try": "terraform init && terraform plan -out=tfplan && terraform apply tfplan"
+  },
+  {
+    "l": "tf-start",
+    "q": "You just finished writing `main.tf`. When does Terraform first change any real infrastructure?",
+    "options": [
+      "Only when you run `apply` (or `destroy`) and approve it, after a plan",
+      "As soon as you save the file",
+      "When you run `terraform init`",
+      "When you run `terraform plan`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Saving a file does nothing to the cloud.",
+      "2": "`init` only downloads providers and sets up the backend.",
+      "3": "`plan` is a preview. It reads the real world and changes nothing."
+    },
+    "why": "Terraform never changes anything until you ask. `init` and `plan` are safe; `apply` and `destroy` are the commands that act."
+  },
+  {
+    "l": "tf-idea",
+    "q": "Which description is declarative, the way Terraform works?",
+    "options": [
+      "\"One small server in eu-west and a bucket called pizza-menu\"",
+      "\"Click Create, choose Small, pick eu-west, then press Confirm\"",
+      "\"Run this script that creates a server, and run it again to fix mistakes\"",
+      "\"SSH into the machine and install the packages in this order\""
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is a list of steps to perform, which is exactly what a console tutorial gives you.",
+      "2": "A script of steps is imperative, and running it twice may create duplicates.",
+      "3": "Installing packages over SSH is also imperative step-by-step work."
+    },
+    "why": "Declarative means you describe the end result and let the tool work out the steps. Kubernetes manifests work the same way."
+  },
+  {
+    "l": "tf-idea",
+    "t": "multi",
+    "q": "Which statements are true?",
+    "options": [
+      "A resource is one thing Terraform manages, such as a server or a DNS record",
+      "A provider is a plugin that knows how to talk to one platform",
+      "A plan shows what would be added, changed or destroyed before anything happens",
+      "A plan creates draft copies of every resource so you can test them",
+      "A provider is the company that hosts your servers"
+    ],
+    "answer": [0, 1, 2],
+    "whyNot": {
+      "3": "Plan creates nothing. It only describes the changes.",
+      "4": "The provider is a plugin (software). The hosting company is the platform it talks to."
+    },
+    "why": "Resource, provider and plan are the three words everything else builds on.",
+    "try": "man terraform plan"
+  },
+  {
+    "l": "tf-bridge",
+    "t": "order",
+    "q": "Put the layers in the order they are usually built and used.",
+    "items": [
+      "Terraform builds the cluster and the database",
+      "Docker builds the app image",
+      "Kubernetes runs the containers",
+      "Helm installs and upgrades the app"
+    ],
+    "why": "Terraform provides the ground floor. Docker packages the app, Kubernetes runs it and Helm releases it, so app updates do not need a Terraform run."
+  },
+  {
+    "l": "tf-bridge",
+    "q": "A teammate wants Terraform to log in to each server and install software on it every time the app changes. What is the better approach?",
+    "options": [
+      "Build the software into an image and deploy that with Kubernetes and Helm",
+      "Run `terraform apply -auto-approve` every hour",
+      "Put the install commands in `variables.tf`",
+      "Edit `terraform.tfstate` to include the software"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Re-running apply does not install software on servers. Terraform manages infrastructure, not what runs inside it.",
+      "2": "Variables are inputs. They do not run commands.",
+      "3": "State is Terraform's record and must never be edited by hand."
+    },
+    "why": "Terraform creates and changes infrastructure. The software inside a running server belongs in an image, and app releases belong to the deploy tools."
+  },
+  {
+    "l": "tf-files",
+    "q": "What does a `data` block do?",
+    "options": [
+      "It reads something that already exists, without managing it",
+      "It creates a new resource and stores it in a database",
+      "It defines an input variable",
+      "It encrypts the state file"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Creating and managing things is the job of `resource` blocks.",
+      "2": "Inputs are declared with `variable` blocks.",
+      "3": "Encryption is a backend setting, not a `data` block."
+    },
+    "why": "A data source looks up an existing object (an image, a VPC, a zone) so your code can use its values. Terraform never changes or destroys it."
+  },
+  {
+    "l": "tf-files",
+    "q": "A folder contains `main.tf` and `network.tf`. How does Terraform treat them?",
+    "options": [
+      "It reads every `.tf` file in the folder together as one module",
+      "Only `main.tf` is used; other files are ignored",
+      "It runs them in alphabetical order, one after the other",
+      "Each file needs its own `terraform init`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "There is nothing special about the name `main.tf`. It is only a convention.",
+      "2": "Order comes from references between resources, not from file names.",
+      "3": "`init` works per folder, not per file."
+    },
+    "why": "All `.tf` files in one folder form one module. Splitting code over several files is for readability only."
+  },
+  {
+    "l": "tf-workflow",
+    "q": "You saved a plan with `terraform plan -out=tfplan`. Before you apply it, the state changes because a teammate applied something else. What happens when you run `terraform apply tfplan`?",
+    "options": [
+      "Terraform rejects the stale plan, and you plan again",
+      "It applies the old plan anyway and overwrites the new state",
+      "It merges both plans automatically",
+      "It deletes the saved plan and applies the current code instead"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Applying a plan against the wrong state could damage resources, so Terraform refuses.",
+      "2": "Terraform never merges plans.",
+      "3": "It does not silently switch to a different plan than the one you reviewed."
+    },
+    "why": "A saved plan is tied to the state it was made from. If the state moved on, Terraform rejects it so you never apply something you did not review."
+  },
+  {
+    "l": "tf-workflow",
+    "t": "fill",
+    "q": "Which `terraform plan` option saves the exact plan to a file so `apply` does only what you reviewed?",
+    "pre": "terraform plan ",
+    "post": "=tfplan",
+    "answer": ["-out"],
+    "why": "`-out=tfplan` writes the plan to a file. `terraform apply tfplan` then carries out exactly that plan, with no further questions.",
+    "try": "man terraform plan"
+  },
+  {
+    "l": "tf-workflow",
+    "t": "multi",
+    "q": "Which commands can change real resources?",
+    "options": [
+      "`terraform apply`",
+      "`terraform destroy`",
+      "`terraform init`",
+      "`terraform plan`"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "`init` downloads providers and prepares the folder. It changes no infrastructure.",
+      "3": "`plan` only compares and reports."
+    },
+    "why": "Only apply and destroy act on real infrastructure. Both ask for confirmation unless you give them a saved plan or `-auto-approve`.",
+    "try": "man terraform destroy"
+  },
+  {
+    "l": "tf-state",
+    "t": "fill",
+    "q": "Which command lists every resource address that Terraform manages?",
+    "answer": ["terraform state list"],
+    "why": "`terraform state list` prints the addresses in state, like `local_file.menu`. `terraform state show ADDRESS` then shows one resource's attributes.",
+    "try": "terraform state list"
+  },
+  {
+    "l": "tf-state",
+    "q": "`random_pet.shop` has the id `clever-otter`. Where does that \"pet\" actually exist?",
+    "options": [
+      "Only in the state file: there is no real object in any cloud for it",
+      "As a server in your cloud account",
+      "As a file in the `.terraform` folder",
+      "In the provider's website"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A `random_pet` is generated by Terraform itself, not created by a platform.",
+      "2": "`.terraform/` holds downloaded provider plugins, not your resources.",
+      "3": "No website records it. Terraform produced the value locally."
+    },
+    "why": "Some resources live only in state. That is one more reason to back up state: lose it and a new random name is generated."
+  },
+  {
+    "l": "tf-vars",
+    "t": "order",
+    "q": "Order the places a variable's value can come from, from lowest priority to highest (the last one wins).",
+    "items": [
+      "The `default` in the variable block",
+      "An environment variable such as `TF_VAR_size=large`",
+      "`terraform.tfvars`",
+      "`-var size=small` on the command line"
+    ],
+    "why": "Terraform reads sources in this order and later ones override earlier ones. The command line has the last word.",
+    "try": "man terraform plan"
+  },
+  {
+    "l": "tf-vars",
+    "q": "A variable has `validation { condition = contains([\"small\", \"large\"], var.size) }`. You plan with `-var size=medium`. What happens?",
+    "options": [
+      "The plan fails with the variable's error message, before anything is created",
+      "A medium server is created",
+      "Terraform picks the closest valid size",
+      "Terraform ignores `-var` and uses the default"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Validation exists to stop invalid values from ever reaching the platform.",
+      "2": "Terraform never guesses a value.",
+      "3": "`-var` is honoured, and since it is invalid the plan stops."
+    },
+    "why": "A `validation` block turns a typo into an error at plan time instead of a wrong or failed resource later.",
+    "try": "terraform plan -var size=medium"
+  },
+  {
+    "l": "tf-plan",
+    "q": "In a plan, `server.web` is marked `-/+` and `dns.pizza` is marked `~`, though nobody edited the DNS code. Why is DNS changing?",
+    "code": "-/+ server.web must be replaced (region eu-west → us-east)\n ~  dns.pizza will be updated in-place (new server address)\nPlan: 1 to add, 1 to change, 1 to destroy.",
+    "options": [
+      "The DNS record points at the server's address, and the replaced server gets a new one",
+      "DNS always changes when any server changes",
+      "Terraform found drift on the DNS record",
+      "The plan has a bug and the line can be ignored"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A change only propagates because of a reference. Unrelated servers would not touch DNS.",
+      "2": "Drift would be a real-world difference. Here the cause is the replacement in the same plan.",
+      "3": "Dependent changes are normal and must be read, not ignored."
+    },
+    "why": "The record references the server's address, which is known only after the new server exists, so the record is updated in place.",
+    "try": "terraform init && terraform apply && terraform plan -var region=us-east"
+  },
+  {
+    "l": "tf-plan",
+    "q": "You are replacing a server and the new one must exist before the old one is removed. Which lifecycle setting do you use?",
+    "options": [
+      "`create_before_destroy = true`",
+      "`prevent_destroy = true`",
+      "`ignore_changes = all`",
+      "`sensitive = true`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "`prevent_destroy` makes any plan that would destroy the resource fail, so the replacement could never happen.",
+      "2": "`ignore_changes` tells Terraform to ignore differences, which does not reorder a replacement.",
+      "3": "`sensitive` only hides values on screen."
+    },
+    "why": "By default a replacement destroys the old object first. `create_before_destroy` reverses that, which avoids downtime when something depends on it."
+  },
+  {
+    "l": "tf-drift",
+    "q": "Someone resized a server in the console and you want Terraform's state to accept that, without changing any resource. Which command does that?",
+    "options": [
+      "`terraform apply -refresh-only`",
+      "`terraform destroy`",
+      "`terraform init -upgrade`",
+      "`terraform fmt`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That removes everything Terraform manages.",
+      "2": "`-upgrade` only allows newer provider versions.",
+      "3": "`fmt` only reformats your code files."
+    },
+    "why": "`-refresh-only` updates the state to match reality and changes no resources. Then update the code so the next plan says No changes.",
+    "try": "man terraform apply"
+  },
+  {
+    "l": "tf-modules",
+    "q": "A module call is named `module \"shop_prod\"` and the module has `output \"server_ip\"`. How do you read that output?",
+    "options": [
+      "`module.shop_prod.server_ip`",
+      "`shop_prod.server_ip`",
+      "`output.shop_prod.server_ip`",
+      "`var.shop_prod.server_ip`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Without the `module.` prefix Terraform looks for a resource of type `shop_prod`.",
+      "2": "`output.` is not a valid way to reference another module's output.",
+      "3": "`var.` reads input variables, not outputs."
+    },
+    "why": "Outputs of a child module are read as `module.NAME.OUTPUT`. Variables are its inputs; outputs are what callers can read."
+  },
+  {
+    "l": "tf-modules",
+    "q": "You add a new `module \"shop_test\" { source = \"./modules/shop\" }` and `terraform plan` complains that the module is not installed. What fixes it?",
+    "options": [
+      "`terraform init`, which loads new or changed modules",
+      "`terraform apply`",
+      "`terraform fmt`",
+      "Deleting `terraform.tfstate`"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Apply needs a plan, and the plan cannot run without the module.",
+      "2": "`fmt` formats files. It does not install anything.",
+      "3": "Deleting state makes Terraform forget what it manages. It never fixes a module problem."
+    },
+    "why": "Run `terraform init` again after adding a module or changing its source (or a provider)."
+  },
+  {
+    "l": "tf-debug",
+    "q": "Terraform fails with \"No valid credential sources found\" (or a 403). What is the likely cause?",
+    "options": [
+      "The provider cannot log in to the platform: check your cloud login and which account you use",
+      "Two resources reference each other",
+      "The state file is locked",
+      "A typo in an argument name"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That error is named Cycle.",
+      "2": "A lock produces \"Error acquiring the state lock\".",
+      "3": "A typo gives \"Unsupported argument\", which `terraform validate` finds."
+    },
+    "why": "Credential errors are about authentication, not your code. Check how the provider gets its credentials and which account or profile is active."
+  },
+  {
+    "l": "tf-debug",
+    "q": "Terraform reports a `Cycle` error. What does it mean, and what is the first move?",
+    "options": [
+      "Two or more resources depend on each other; break the loop by moving a value into a variable or a separate resource",
+      "A provider is missing; run `terraform init`",
+      "The state is locked; run `terraform force-unlock`",
+      "The cloud is out of capacity; try again later"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A missing provider shows as Required plugins are not installed.",
+      "2": "Locks give a different error and should not be forced casually.",
+      "3": "Capacity problems come back from the platform, not as a Cycle."
+    },
+    "why": "Terraform builds a graph from references. A reference loop has no valid order, so it cannot plan."
+  },
+  {
+    "l": "tf-debug",
+    "t": "fill",
+    "q": "Which command catches typos and invalid references without calling any cloud API?",
+    "answer": ["terraform validate"],
+    "why": "`terraform validate` checks syntax, references and types locally. It is fast, so run it often. Valid code can still be refused by the cloud (quotas, names taken).",
+    "try": "man terraform validate"
+  },
+  {
+    "l": "tf-team",
+    "t": "order",
+    "q": "Put a safe team workflow in order.",
+    "items": [
+      "Create a branch and edit the `.tf` files",
+      "CI runs `fmt`, `validate` and `plan`",
+      "Reviewers read the plan and the code",
+      "Merge the pull request",
+      "CI applies the change"
+    ],
+    "why": "Changes go through review with the plan attached, and only one place (CI) applies them, against shared state with locking."
+  },
+  {
+    "l": "tf-team",
+    "q": "How should a team organise test and production?",
+    "options": [
+      "Separate folders, each with its own backend, calling the same modules with different values",
+      "One folder and one state, switching with a comment",
+      "One laptop each with a local state file",
+      "Production only: test is not worth the effort"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A single state means a mistake in test can touch production.",
+      "2": "Local state files cannot be shared and have no locking.",
+      "3": "Testing changes in a safe copy is exactly what separate environments are for."
+    },
+    "why": "Separate folders and backends make the difference visible in a review, and a mistake in test cannot touch production."
+  },
+  {
+    "l": "tf-team",
+    "q": "A database password is needed at apply time. Where should it come from?",
+    "options": [
+      "A secrets manager or an environment variable, never a `.tf` or `.tfvars` file in git",
+      "A default value in `variables.tf`, committed to git",
+      "A comment in `main.tf`",
+      "The state file of another project"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Anything committed to git is exposed to everyone who can read the repository.",
+      "2": "Comments are still part of the file in git.",
+      "3": "State files are private and not a configuration source."
+    },
+    "why": "Read secrets at apply time from outside git. Remember they can still end up in the state file in plain text, so the backend must be protected."
+  },
+  {
+    "l": "tf-real",
+    "t": "order",
+    "q": "Put the real exercise on your computer in order.",
+    "items": [
+      "`terraform init`",
+      "`terraform validate`",
+      "`terraform plan -out=tfplan`",
+      "`terraform apply tfplan`",
+      "`terraform destroy`"
+    ],
+    "why": "Prepare the folder, check the code, review a saved plan, apply exactly that plan, and clean up at the end."
+  },
+  {
+    "l": "tf-real",
+    "q": "In the real exercise you change the region in `terraform.tfvars` from `eu-west` to `us-east` and plan. Which summary do you expect?",
+    "options": [
+      "2 to add, 1 to change, 2 to destroy",
+      "0 to add, 1 to change, 0 to destroy",
+      "3 to add, 0 to change, 0 to destroy",
+      "0 to add, 0 to change, 3 to destroy"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That would be an in-place update only, like changing the server size.",
+      "2": "That is the first apply, when nothing exists yet.",
+      "3": "Nothing is being removed from the code."
+    },
+    "why": "The region is a `keeper` of the random name, so the name is replaced; the menu file that uses it is replaced too; the server changes in place."
+  },
+  {
+    "l": "tf-real",
+    "q": "You delete `out/menu.txt` by hand and run `terraform plan`. What do you see?",
+    "options": [
+      "`+ local_file.menu` will be created, because Terraform noticed the file is gone",
+      "No changes, because the state file still lists the file",
+      "An error because the file is missing",
+      "`- local_file.menu` will be destroyed"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Plan refreshes from the real world first, so it sees the file is gone.",
+      "2": "Terraform handles a missing object gracefully and plans to recreate it.",
+      "3": "There is nothing left to destroy, and the code still asks for the file."
+    },
+    "why": "This is drift in miniature: reality differs from state, and plan offers to put things back to match the code."
+  },
+  {
+    "l": "tf-real",
+    "t": "multi",
+    "q": "After `terraform destroy` in the real exercise, which of these remain on disk?",
+    "options": [
+      "Your `.tf` files",
+      "`.terraform.lock.hcl`",
+      "The `.terraform/` folder with the provider plugins",
+      "`out/menu.txt`"
+    ],
+    "answer": [0, 1, 2],
+    "whyNot": {
+      "3": "The menu file was a managed resource, so destroy deleted it. Only the empty `out/` folder is left."
+    },
+    "why": "Destroy removes what is in the state. Your code, the lock file and the downloaded plugins are not resources, so they stay."
+  },
+  {
+    "l": "tf-grad",
+    "q": "A plan on your production database says `Plan: 1 to add, 0 to change, 1 to destroy.` What should you check before approving?",
+    "options": [
+      "Whether it is one resource being replaced (-/+), which may lose the data on the old database",
+      "Nothing: one add and one destroy cancel each other out",
+      "Only the sum of the numbers",
+      "Whether `terraform fmt` has been run"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The two numbers can describe a replacement: the old object is gone and a new, empty one appears.",
+      "2": "The numbers hide which resources change, and that is what matters.",
+      "3": "Formatting is unrelated to what the plan will do."
+    },
+    "why": "A replacement counts as one add and one destroy. Look for `-/+` and `# forces replacement` and make sure the data is backed up or protected."
+  },
+  {
+    "l": "tf-grad",
+    "t": "multi",
+    "q": "Which of these belong in git with your Terraform code?",
+    "options": [
+      "The `.tf` files",
+      "`.terraform.lock.hcl`",
+      "`terraform.tfstate`",
+      "The `.terraform/` folder",
+      "A `.tfvars` file that contains a database password"
+    ],
+    "answer": [0, 1],
+    "whyNot": {
+      "2": "State can hold secrets in plain text. Keep it in a protected remote backend.",
+      "3": "It holds downloaded plugins and is recreated by `terraform init`.",
+      "4": "Secrets do not belong in git."
+    },
+    "why": "Commit the code and the lock file so everyone gets the same provider versions. Keep state, plugins and secrets out of git."
+  },
+  {
+    "l": "tf-grad",
+    "t": "fill",
+    "q": "Which kind of block adopts a resource that was created by hand into Terraform's state, so Terraform does not create a duplicate?",
+    "answer": ["import"],
+    "why": "An `import` block names the address and the real object's id. After a plan and apply, Terraform manages the existing resource.",
+    "try": "man terraform state"
+  },
+  {
+    "l": "tf-grad",
+    "q": "You are about to create your first real cloud resource, a storage bucket on a free tier. What does the course suggest first?",
+    "options": [
+      "Set a billing alert",
+      "Disable the state file",
+      "Give everyone administrator access",
+      "Run `terraform destroy` on production to start fresh"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "State is how Terraform knows what it manages. Disabling it would cause duplicates.",
+      "2": "Broad access makes accidental changes more likely.",
+      "3": "Never destroy shared infrastructure to start fresh."
+    },
+    "why": "A billing alert catches surprise costs early. Then use a remote backend and keep the resource small and free-tier."
+  }
+]

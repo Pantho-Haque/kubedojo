@@ -67,8 +67,8 @@ function markTries(html, setup) {
 }
 
 // plain text and a little HTML from the studio's rich text: [[term|label]], `code`, **bold**
-const plain = s => String(s || '').replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a);
-const rich = s => esc(plain(s)).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+export const plain = s => String(s || '').replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a);
+export const rich = s => esc(plain(s)).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 const paras = b => (Array.isArray(b) ? b : String(b || '').split(/\n\s*\n/)).filter(Boolean).map(p => `<p>${rich(p)}</p>`).join('');
 const clip = s => { const t = s.replace(/[`*]/g, '').replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 157).replace(/\s+\S*$/, '') + '…' : t; };
 

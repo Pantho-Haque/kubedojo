@@ -1,0 +1,292 @@
+[
+ {
+  "l": "E01",
+  "t": "fill",
+  "q": "Which blank import adds the `/debug/pprof/` handlers to `http.DefaultServeMux`? (Fill in the last element of the package path.)",
+  "code": "import (\n\t\"net/http\"\n\t// register the profiling endpoints\n)\n\nfunc main() {\n\thttp.ListenAndServe(\"localhost:6060\", nil)\n}",
+  "answer": "pprof",
+  "pre": "import _ \"net/http/",
+  "post": "\"",
+  "why": "Importing `net/http/pprof` for its side effect registers `/debug/pprof/...` on the default mux. With a server listening, `go tool pprof http://localhost:6060/debug/pprof/heap` then fetches a profile from the running program."
+ },
+ {
+  "l": "E01",
+  "t": "mcq",
+  "q": "What does this program print? `len` and `cap` are the cheapest evidence you have about a slice.",
+  "code": "func main() {\n\ts := make([]int, 0, 10)\n\ts = append(s, 1, 2, 3)\n\tfmt.Println(len(s), cap(s), cap(s[2:]))\n}",
+  "options": [
+   "`3 3 1`",
+   "`3 10 8`",
+   "`3 10 10`",
+   "`10 10 8`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`make([]int, 0, 10)` reserved room for 10, so the capacity stays 10 after appending 3.",
+   "2": "`s[2:]` starts two elements into the array, so its capacity is 10 - 2.",
+   "3": "`len` counts the elements in the slice (3), not the room."
+  },
+  "why": "`make([]int, 0, 10)` has length 0 and capacity 10. Three appends give length 3 and the same capacity. `s[2:]` starts at index 2 of the array, so its capacity is 8."
+ },
+ {
+  "l": "E01",
+  "t": "mcq",
+  "q": "Your service sometimes stalls for 200 ms, and you want to see when goroutines block, wake up and when the GC runs, as a timeline. Which tool answers that best?",
+  "options": [
+   "A CPU profile: it shows where time is spent, aggregated over the run",
+   "An execution trace (`runtime/trace` and `go tool trace`): it records events over time",
+   "A heap profile: it shows which lines allocate memory",
+   "`len` and `cap` of the slices involved"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A profile adds up samples, so a single 200 ms pause is averaged away and the order of events is lost.",
+   "2": "A heap profile is about memory, not about when goroutines wait.",
+   "3": "They are good for slice questions, but say nothing about scheduling delays."
+  },
+  "why": "Profiles summarise (where the CPU or memory goes), traces record events with timestamps (when a goroutine ran, blocked or was woken, and when GC phases happened). Start with a specific question, then pick the tool that measures it."
+ },
+ {
+  "l": "E02",
+  "t": "mcq",
+  "q": "A heap profile of a service shows a small `inuse_space` but a huge `alloc_space`. What does that tell you?",
+  "options": [
+   "A memory leak: objects are retained forever",
+   "Lots of short-lived allocations that are freed quickly: churn that makes the GC work hard, but nothing is retained",
+   "The profile is broken, the two must always be equal",
+   "The program has allocated memory it never uses"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A leak would show up as a large and growing `inuse_space`.",
+   "2": "They answer different questions: live bytes now versus bytes allocated since the program started.",
+   "3": "`alloc_space` counts every allocation ever made. It says nothing about whether the memory is used."
+  },
+  "why": "`inuse_*` sample types describe what is still held at the time of the profile. `alloc_*` count everything allocated since start, including what was already freed. Large alloc with small inuse points to allocation churn, so look at reducing allocations rather than at leaks."
+ },
+ {
+  "l": "E02",
+  "t": "multi",
+  "q": "Which of these are built-in profile names that `runtime/pprof` lists (`pprof.Profiles()`)? The program prints them, sorted.",
+  "code": "func main() {\n\tvar names []string\n\tfor _, p := range pprof.Profiles() {\n\t\tnames = append(names, p.Name())\n\t}\n\tsort.Strings(names)\n\tfmt.Println(names)\n}",
+  "options": [
+   "`heap`",
+   "`goroutine`",
+   "`cpu`",
+   "`mutex`",
+   "`latency`"
+  ],
+  "answer": [
+   0,
+   1,
+   3
+  ],
+  "whyNot": {
+   "2": "The CPU profile is started with `pprof.StartCPUProfile`, so it is not in the list of named profiles.",
+   "4": "There is no profile called `latency`."
+  },
+  "why": "With Go 1.27 the named profiles are `allocs`, `block`, `goroutine`, `goroutineleak`, `heap`, `mutex` and `threadcreate` (the list has grown over the releases). CPU profiling is a separate API (`StartCPUProfile`/`StopCPUProfile`), and an execution trace uses `runtime/trace`."
+ },
+ {
+  "l": "E02",
+  "t": "mcq",
+  "q": "The program blocks on a channel before and after turning on block profiling. What does it print?",
+  "code": "func wait() {\n\tch := make(chan int)\n\tgo func() {\n\t\ttime.Sleep(10 * time.Millisecond)\n\t\tch <- 1\n\t}()\n\t<-ch\n}\n\nfunc main() {\n\twait()\n\tbefore := pprof.Lookup(\"block\").Count()\n\truntime.SetBlockProfileRate(1)\n\twait()\n\tafter := pprof.Lookup(\"block\").Count()\n\tfmt.Println(before, after > 0)\n}",
+  "options": [
+   "`0 true`: the block profile records nothing until you set a rate",
+   "`1 true`: it always records every block",
+   "`0 false`: block profiling needs a build flag",
+   "`1 false`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The block profile is off by default, because recording every blocking event costs time.",
+   "2": "No build flag is needed. `runtime.SetBlockProfileRate` turns it on from code.",
+   "3": "The first number is 0 (nothing was recorded) and the second is positive once the rate is set."
+  },
+  "why": "The block and mutex profiles are disabled by default. `runtime.SetBlockProfileRate(rate)` (and `SetMutexProfileFraction`) turn them on. Only waits that happen afterwards are recorded."
+ },
+ {
+  "l": "E03",
+  "t": "fill",
+  "q": "After writing an execution trace to `trace.out`, you open it in the browser with `go tool ___ trace.out`. Fill in the tool name.",
+  "answer": "trace",
+  "pre": "go tool ",
+  "post": " trace.out",
+  "why": "`go tool trace trace.out` starts a local web UI with the goroutine timeline, the scheduler and GC views. Compare it with `go tool pprof`, which reads profiles."
+ },
+ {
+  "l": "E03",
+  "t": "mcq",
+  "q": "What does this program print? It starts and stops an execution trace.",
+  "code": "func main() {\n\tf, _ := os.CreateTemp(\"\", \"trace\")\n\tdefer os.Remove(f.Name())\n\tfmt.Print(trace.IsEnabled(), \" \")\n\ttrace.Start(f)\n\tfmt.Print(trace.IsEnabled(), \" \")\n\ttrace.Stop()\n\tfmt.Println(trace.IsEnabled())\n}",
+  "options": [
+   "`true true false`: tracing is always on",
+   "`false true false`",
+   "`false false false`: `Start` only prepares the file",
+   "`false true true`: `Stop` only flushes the file"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Tracing costs time, so it is off until you call `trace.Start`.",
+   "2": "`trace.Start` begins tracing right away.",
+   "3": "`trace.Stop` ends tracing and flushes the data, so it is disabled again afterwards."
+  },
+  "why": "`trace.Start(w)` turns tracing on and `trace.Stop()` turns it off again, flushing the data to `w`. `trace.IsEnabled` reports the state."
+ },
+ {
+  "l": "E03",
+  "t": "order",
+  "q": "Put the steps of recording and reading an execution trace in order.",
+  "items": [
+   "Create the file and call `trace.Start(f)`",
+   "Run the code you want to study",
+   "Call `trace.Stop()` so the data is flushed to the file",
+   "Open it with `go tool trace trace.out`"
+  ],
+  "why": "You can only analyse events recorded between `Start` and `Stop`, so run the interesting code in between. `Stop` flushes the buffered events. Then `go tool trace` reads the file. `go test -trace=trace.out` does the first three steps for a test."
+ },
+ {
+  "l": "E04",
+  "t": "fill",
+  "q": "Which `GODEBUG` setting makes the runtime print a summary of the scheduler (goroutines, threads, run queues) to stderr at a regular interval, given in milliseconds?",
+  "code": "func main() {\n\ttime.Sleep(250 * time.Millisecond)\n}",
+  "answer": "schedtrace",
+  "pre": "GODEBUG=",
+  "post": "=1000",
+  "why": "`GODEBUG=schedtrace=1000` prints a line such as `SCHED 1004ms: gomaxprocs=8 idleprocs=8 threads=4 ...` every second. Add `scheddetail=1` for per-P and per-G details. `gctrace=1` is the collector's counterpart."
+ },
+ {
+  "l": "E04",
+  "t": "mcq",
+  "q": "The program allocates ten 1 MiB buffers, drops them, forces a collection and reads the statistics. What do the three comparisons print?",
+  "code": "var sink []byte\n\nfunc main() {\n\tfor i := 0; i < 10; i++ {\n\t\tsink = make([]byte, 1<<20)\n\t}\n\tsink = nil\n\truntime.GC()\n\tvar m runtime.MemStats\n\truntime.ReadMemStats(&m)\n\tfmt.Println(m.Alloc < m.TotalAlloc, m.TotalAlloc >= 10<<20, m.Alloc < 5<<20)\n}",
+  "options": [
+   "`false true false`: `Alloc` never goes down",
+   "`true true true`: `TotalAlloc` is cumulative, `Alloc` is what is live after the GC",
+   "`true false true`: `TotalAlloc` forgets freed memory",
+   "`false false false`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`Alloc` is the bytes of live heap objects, so it drops when the collector frees garbage. `TotalAlloc` is the one that never drops.",
+   "2": "`TotalAlloc` counts every byte ever allocated, including what was freed, so it is at least 10 MiB.",
+   "3": "After the GC the buffers are garbage, so `Alloc` is far below the 10 MiB that was allocated in total."
+  },
+  "why": "`Alloc` is the memory in use now. `TotalAlloc` only increases and adds up every allocation. After the buffers become garbage and the GC runs, `Alloc` falls while `TotalAlloc` stays above 10 MiB."
+ },
+ {
+  "l": "E04",
+  "t": "fill",
+  "q": "Which field of `runtime.MemStats` counts the number of completed garbage-collection cycles?",
+  "code": "var m runtime.MemStats\nruntime.ReadMemStats(&m)",
+  "answer": "NumGC",
+  "pre": "fmt.Println(m.",
+  "post": ")",
+  "why": "`MemStats.NumGC` is the number of completed GC cycles. Each forced `runtime.GC()` adds one, so after three calls it is at least 3. `PauseTotalNs` and `HeapAlloc` are other fields worth watching."
+ },
+ {
+  "l": "E05",
+  "t": "mcq",
+  "q": "`testing.AllocsPerRun` counts the heap allocations of one call. What does this program print for appending 100 numbers with, and without, a preallocated capacity (Go 1.27)?",
+  "code": "var sink []int\n\nfunc main() {\n\tpre := testing.AllocsPerRun(100, func() {\n\t\ts := make([]int, 0, 100)\n\t\tfor i := 0; i < 100; i++ {\n\t\t\ts = append(s, i)\n\t\t}\n\t\tsink = s\n\t})\n\tgrow := testing.AllocsPerRun(100, func() {\n\t\tvar s []int\n\t\tfor i := 0; i < 100; i++ {\n\t\t\ts = append(s, i)\n\t\t}\n\t\tsink = s\n\t})\n\tfmt.Println(pre, grow)\n}",
+  "options": [
+   "`1 1`: the compiler removes the difference",
+   "`1 5`: growing from nil allocates several bigger arrays as it fills up",
+   "`1 100`: one allocation per append",
+   "`100 1`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Without preallocation each time the array is full `append` has to allocate a bigger one.",
+   "2": "`append` allocates only when the capacity is used up, not on every call.",
+   "3": "The numbers are swapped: the preallocated version is the cheap one."
+  },
+  "why": "Preallocating with `make([]int, 0, 100)` costs one allocation. Starting from nil, `append` must allocate a larger array each time it runs out of room: 5 allocations here on Go 1.27. The exact count is a compiler and runtime detail (newer compilers keep some small first steps on the stack), which is why you measure instead of guessing."
+ },
+ {
+  "l": "E05",
+  "t": "fill",
+  "q": "Which flag of `go test` adds the memory columns `B/op` and `allocs/op` to the benchmark results?",
+  "code": "func BenchmarkAlloc(b *testing.B) {\n\tfor i := 0; i < b.N; i++ {\n\t\tsink = make([]int, 8)\n\t}\n}",
+  "answer": "-benchmem",
+  "pre": "go test -bench=. ",
+  "why": "`-benchmem` reports bytes allocated per operation (`B/op`) and allocations per operation (`allocs/op`). The same numbers are available with `b.ReportAllocs()` inside a benchmark."
+ },
+ {
+  "l": "E05",
+  "t": "mcq",
+  "q": "`testing.Benchmark` runs a benchmark function from a normal program. What do the two results print? Both functions allocate a 4-element slice.",
+  "code": "var sink []int\n\nfunc main() {\n\tescapes := testing.Benchmark(func(b *testing.B) {\n\t\tfor i := 0; i < b.N; i++ {\n\t\t\tsink = make([]int, 4)\n\t\t}\n\t})\n\tstays := testing.Benchmark(func(b *testing.B) {\n\t\tfor i := 0; i < b.N; i++ {\n\t\t\ts := make([]int, 4)\n\t\t\ts[0] = i\n\t\t\t_ = s\n\t\t}\n\t})\n\tfmt.Println(escapes.AllocsPerOp(), stays.AllocsPerOp())\n}",
+  "options": [
+   "`1 1`: `make` always allocates",
+   "`1 0`: the slice that escapes to a global is heap allocated, the one that stays local is not",
+   "`0 0`",
+   "`4 4`: one allocation per element"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`make` with a small constant size can live on the stack when the result does not escape.",
+   "2": "Storing the slice in a package variable forces a heap allocation each time.",
+   "3": "Allocations are counted per object, not per element: a slice is one allocation."
+  },
+  "why": "Allocation counts depend on escape analysis. The slice stored in the global `sink` outlives the iteration, so it is heap allocated (1 alloc/op). The local one stays in the stack frame and costs no allocation. Measure before changing code."
+ },
+ {
+  "l": "E06",
+  "t": "mcq",
+  "q": "This program uses `for i := range 3`, which was added to Go in version 1.22. If the language version is set to Go 1.21, what does the compiler say?",
+  "code": "func main() {\n\tfor i := range 3 {\n\t\tfmt.Print(i, \" \")\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "It prints `0 1 2`: language versions do not change what compiles",
+   "`cannot range over 3 ... requires go1.22 or later`",
+   "It prints `1 2 3`",
+   "It compiles but panics"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The `go` line in `go.mod` (or `-lang`) selects the language version, and a newer feature is rejected for an older one.",
+   "2": "`range 3` counts from 0 to 2, and only in Go 1.22 or later.",
+   "3": "It is a compile-time error, not a panic."
+  },
+  "why": "Range over an integer arrived in Go 1.22. The compiler checks each feature against the language version from `go.mod`, so the same file can compile in one module and fail in another. Check the release notes for the version of any feature you rely on."
+ },
+ {
+  "l": "E06",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tm := map[string]int{\"a\": 1, \"b\": 2}\n\tfmt.Println(min(3, 1, 2), max(2.5, 1))\n\tclear(m)\n\tfmt.Println(len(m))\n}",
+  "options": [
+   "`1 2.5` then `0`",
+   "`3 1` then `2`",
+   "It does not compile: `min` and `max` are not defined",
+   "`1 2` then `0`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`min` returns the smallest argument and `max` the largest. `clear(m)` removes every entry.",
+   "2": "`min`, `max` and `clear` became built-in functions in Go 1.21.",
+   "3": "`max(2.5, 1)` has an untyped float constant, so the result is 2.5, not an integer."
+  },
+  "why": "Go 1.21 added the built-ins `min`, `max` and `clear`. `clear` empties a map (or zeroes a slice). Knowing the version a feature appeared in tells you which Go your code needs."
+ },
+ {
+  "l": "E06",
+  "t": "mcq",
+  "q": "The module's `go.mod` says `go 1.21`, and the file is built with the Go 1.27 toolchain. What does it print?",
+  "code": "func main() {\n\tvar fs []func() int\n\tfor i := 0; i < 3; i++ {\n\t\tfs = append(fs, func() int { return i })\n\t}\n\tfor _, f := range fs {\n\t\tfmt.Print(f(), \" \")\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "`0 1 2`: the toolchain is new, so it uses the new rule",
+   "`3 3 3`: the `go` line selects the old loop-variable semantics",
+   "`2 2 2`",
+   "It refuses to build: 1.21 is no longer supported"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The loop-variable rule is tied to the language version in `go.mod`, not to the toolchain you installed.",
+   "2": "With one shared `i`, the loop ends when `i` is 3, so the closures all see 3.",
+   "3": "New toolchains still compile older language versions."
+  },
+  "why": "The per-iteration loop variable arrived with Go 1.22, but it applies only to modules whose `go.mod` says `go 1.22` or later. In a `go 1.21` module the old behaviour is kept, so all closures share one `i` and print 3. Raise the `go` line to get the new behaviour."
+ }
+]

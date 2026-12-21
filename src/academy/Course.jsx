@@ -16,9 +16,13 @@ function Side({ c }) {
   const play = c.simulate && c.engine !== 'dojo' ? `/academy/${c.slug}/simulate` : c.engine === 'go' ? t.playgrounds[0].href : null;
   const more = c.engine === 'go' ? [...t.playgrounds.slice(1), ...t.practice, ...t.reference] : GUIDES.includes(c.slug) ? t.reference : [];
   const helm = /^helm-[234]$/.test(c.slug); // the three Helm courses share one comparison
-  if (!play && !more.length && !helm) return null;
   return (
     <aside className="ac-side">
+      <div className="ac-side-card">
+        <p className="ac-label">Quiz yourself</p>
+        <p>Twenty questions on the lessons you finished, or on the whole course, with a simulator beside each one.</p>
+        <Link className="btn btn-sm" to={`/academy/quiz?course=${c.slug}`}>Take the {c.title} quiz</Link>
+      </div>
       {play && (
         <div className="ac-side-card">
           <p className="ac-label">Playground · optional</p>

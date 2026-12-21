@@ -1,0 +1,390 @@
+[
+ {
+  "l": "C01",
+  "t": "mcq",
+  "q": "What does this program do?",
+  "code": "func main() {\n\tgo fmt.Println(\"hello from a goroutine\")\n}",
+  "options": [
+   "It always prints the message, because `go` runs the call before `main` continues",
+   "It may print nothing: `main` returns right away and ends the program",
+   "It prints the message after `main` returns, then exits",
+   "It does not compile: `go` needs a function literal"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`go` only schedules the call. `main` does not wait for it.",
+   "2": "Nothing runs after `main` returns. The program ends and takes every goroutine with it.",
+   "3": "`go` accepts any function or method call, not just a literal."
+  },
+  "why": "The new goroutine is only made ready to run. `main` finishes first and the process exits, so the message is usually lost. Use a `sync.WaitGroup` or a channel to wait."
+ },
+ {
+  "l": "C01",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tfmt.Print(runtime.NumGoroutine(), \" \")\n\tstop := make(chan struct{})\n\tfor i := 0; i < 3; i++ {\n\t\tgo func() { <-stop }()\n\t}\n\tfmt.Println(runtime.NumGoroutine())\n\tclose(stop)\n}",
+  "options": [
+   "`0 3`",
+   "`1 3`",
+   "`1 4`",
+   "`1 1`: goroutines only count once they run"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`main` itself runs in a goroutine, so there is always at least 1.",
+   "1": "`main` is one more, so three new goroutines make 4.",
+   "3": "A goroutine exists, and is counted, from the moment the `go` statement runs, even before it gets its first turn."
+  },
+  "why": "`main` is goroutine number one. Each `go` statement creates a goroutine immediately (it just has not run yet), so after three of them the count is 4."
+ },
+ {
+  "l": "C01",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\tvar wg sync.WaitGroup\n\twg.Add(2)\n\tgo func() {\n\t\tdefer wg.Done()\n\t\tfmt.Println(\"worker 1\")\n\t}()\n\twg.Wait()\n}",
+  "options": [
+   "It prints `worker 1` and exits normally",
+   "It prints `worker 1` and then waits forever: the runtime reports a deadlock",
+   "It panics with `negative WaitGroup counter`",
+   "It prints `worker 1` twice"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`wg.Wait` returns only when the counter reaches 0. It was set to 2 and only one `Done` follows.",
+   "2": "The counter would go negative only if `Done` were called more often than `Add` said.",
+   "3": "Only one goroutine was started, so there is one message."
+  },
+  "why": "`Add(2)` promises two `Done` calls but only one goroutine exists, so the counter stays at 1 and `Wait` blocks. With nothing left that can run, the runtime reports `fatal error: all goroutines are asleep - deadlock!`."
+ },
+ {
+  "l": "C02",
+  "t": "mcq",
+  "q": "Two goroutines wait for `start`. Then `main` sets `n = 9` and closes `start`. What does this program print?",
+  "code": "func main() {\n\tn := 7\n\tstart := make(chan struct{})\n\tbyArg := make(chan int)\n\tbyClosure := make(chan int)\n\n\tgo func(v int) { <-start; byArg <- v }(n)\n\tgo func() { <-start; byClosure <- n }()\n\n\tn = 9\n\tclose(start)\n\tfmt.Println(<-byArg, <-byClosure)\n}",
+  "options": [
+   "`7 7`",
+   "`9 9`",
+   "`7 9`",
+   "`9 7`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The closure reads the variable `n` when it runs, after `main` changed it to 9.",
+   "1": "The first goroutine got a copy of `n` when the `go` statement ran, while `n` was still 7.",
+   "3": "The order is reversed: the argument version holds 7 and the closure sees 9."
+  },
+  "why": "The arguments of a `go` call are evaluated at once, in the calling goroutine, so `v` is a copy of 7. The closure captures the variable itself and reads it later, after `n = 9`. The channel close makes that read happen after the write, so the result is not a race."
+ },
+ {
+  "l": "C02",
+  "t": "mcq",
+  "q": "Which of these `go` statements does the compiler reject?",
+  "code": "func f() int { return 1 }\n\nfunc main() {\n\ts := []int{1}\n\tgo f()\n\tgo strings.ToUpper(\"a\")\n\tgo len(s)\n\tgo func() {}()\n}",
+  "options": [
+   "`go f()`: it returns a value that is thrown away",
+   "`go strings.ToUpper(\"a\")`",
+   "`go len(s)`: a built-in whose result would be discarded",
+   "`go func() {}()`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A result from an ordinary function called with `go` is simply discarded. That is allowed.",
+   "1": "Library functions are fine here. Their return value is discarded.",
+   "3": "A function literal with an immediate call is the most common form of `go`."
+  },
+  "why": "`go` can start any function or method call and ignores its results, but some built-ins such as `len` cannot be used as statements, so `go len(s)` fails with `go discards result of len(s)`."
+ },
+ {
+  "l": "C02",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\tvar f func()\n\tfmt.Println(\"before\")\n\tgo f()\n\tfmt.Println(\"after\")\n}",
+  "options": [
+   "It prints `before` and `after`: a nil function does nothing in a goroutine",
+   "It prints `before`, then fails at the `go` statement with `fatal error: go of nil func value`",
+   "It prints `before`, then `main` continues and only the new goroutine panics, which `recover` could catch",
+   "It does not compile: `f` is never assigned"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Calling a nil function value is never a no-op in Go.",
+   "2": "The `go` statement itself fails, in the goroutine that executes it. It is a fatal error and cannot be recovered.",
+   "3": "A nil func value is legal to declare and compiles. It fails at run time."
+  },
+  "why": "The function value in a `go` statement is evaluated when the statement runs. A nil one gives `fatal error: go of nil func value` right there, before the new goroutine could start."
+ },
+ {
+  "l": "C03",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\truntime.GOMAXPROCS(2)\n\tfmt.Println(runtime.GOMAXPROCS(4), runtime.GOMAXPROCS(0))\n}",
+  "options": [
+   "`4 4`",
+   "`2 4`",
+   "`2 2`",
+   "`4 0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`GOMAXPROCS` returns the setting that was in force before the call, not the new one.",
+   "2": "The second call, `GOMAXPROCS(4)`, does change the setting to 4.",
+   "3": "`GOMAXPROCS(0)` does not set 0. A value below 1 only asks for the current setting."
+  },
+  "why": "`runtime.GOMAXPROCS(n)` sets the number of Ps and returns the previous value. The first print gets 2 (what was set earlier), and `GOMAXPROCS(0)` just reports the current value, 4."
+ },
+ {
+  "l": "C03",
+  "t": "multi",
+  "q": "Which statements about G, M and P in Go's scheduler are true?",
+  "options": [
+   "A G is a goroutine: its stack and state",
+   "An M is an operating-system thread",
+   "A P is a processor slot an M needs in order to run Go code",
+   "There are always exactly `GOMAXPROCS` threads (Ms) in the process",
+   "A goroutine is permanently bound to one M for its whole life"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "`GOMAXPROCS` limits the Ps. The runtime can have more threads, for example for goroutines blocked in system calls.",
+   "4": "A goroutine can be run by different Ms over time. That is the whole point of the scheduler."
+  },
+  "why": "G = goroutine, M = machine (an OS thread), P = processor (the right to run Go code, with a local run queue). The number of Ps is `GOMAXPROCS`. The number of Ms can be larger, and a G is free to move between them."
+ },
+ {
+  "l": "C03",
+  "t": "mcq",
+  "q": "A goroutine blocks in a long system call (for example reading a file). What does the Go runtime do with the P that its thread was using?",
+  "options": [
+   "The P is handed to another thread so other goroutines keep running",
+   "The P stays idle until the system call returns, so every other goroutine waits",
+   "The runtime kills the thread and starts the call again later",
+   "The P is destroyed and `GOMAXPROCS` shrinks by one"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That would waste a processor slot and stall other goroutines. The runtime avoids exactly that.",
+   "2": "A blocked system call cannot be restarted. The thread stays blocked until it returns.",
+   "3": "`GOMAXPROCS` is fixed unless you change it. The P is only passed along."
+  },
+  "why": "While an M is stuck in a blocking system call, it does not need its P. The runtime hands the P to another M, so the other runnable goroutines keep using all processors. When the call returns, the goroutine gets a P again or joins a run queue."
+ },
+ {
+  "l": "C04",
+  "t": "mcq",
+  "q": "Four goroutines each print their number, and `main` waits with a `WaitGroup`. Their output is piped through `sort`. Which statement is guaranteed by the Go language?",
+  "code": "func main() {\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 4; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfmt.Println(i)\n\t\t}()\n\t}\n\twg.Wait()\n}",
+  "options": [
+   "The numbers print in the order `3 0 1 2`",
+   "The numbers print in the order `0 1 2 3`, because goroutines start in order",
+   "Each number prints exactly once, but their order is not specified",
+   "The numbers print in a random order and some may be skipped"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Some schedulers favour the newest goroutine, which can look like `3 0 1 2`, but that is an implementation detail and not a guarantee.",
+   "1": "Goroutines are made runnable in order but run in whatever order the scheduler picks.",
+   "3": "`wg.Wait` makes sure all four finished, so every number prints exactly once."
+  },
+  "why": "`WaitGroup` guarantees all four goroutines finished and each ran once. The language says nothing about the order, so never rely on it. If you need an order, communicate it with channels."
+ },
+ {
+  "l": "C04",
+  "t": "mcq",
+  "q": "With one processor, what does this program print?",
+  "code": "func main() {\n\truntime.GOMAXPROCS(1)\n\tgo fmt.Println(\"goroutine\")\n\tfmt.Println(\"main before\")\n\truntime.Gosched()\n\tfmt.Println(\"main after\")\n}",
+  "options": [
+   "`goroutine`, `main before`, `main after`",
+   "`main before`, `goroutine`, `main after`",
+   "`main before`, `main after`, `goroutine`",
+   "`main before`, `main after`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`go` only makes the goroutine runnable. With one P, `main` keeps the processor until it yields.",
+   "2": "`runtime.Gosched()` lets the queued goroutine run before `main` resumes.",
+   "3": "`Gosched` gives the runnable goroutine its turn, so it prints before `main after`."
+  },
+  "why": "The new goroutine waits in the run queue. `main` runs on the only P until `runtime.Gosched()` yields it, then the goroutine runs and finishes, and `main` is scheduled again. Remember that `go` means \"runnable\", not \"running\"."
+ },
+ {
+  "l": "C04",
+  "t": "mcq",
+  "q": "A P has no goroutines left in its local run queue and its local `runnext` slot is empty. What can the scheduler do before it lets the thread sleep?",
+  "options": [
+   "Check the global run queue, the network poller, and steal goroutines from another P's local queue",
+   "Create a new goroutine out of nothing to keep the P busy",
+   "Wait for the garbage collector to refill its queue",
+   "Close the P and lower `GOMAXPROCS`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The scheduler only runs goroutines that exist.",
+   "2": "The collector does not refill run queues.",
+   "3": "The number of Ps stays at `GOMAXPROCS`. An idle P is just parked."
+  },
+  "why": "An idle P looks for work: its own queue, the global queue, ready goroutines from the network poller, and finally it steals about half of the goroutines from another P's local queue (work stealing). Only when nothing is found does the thread park."
+ },
+ {
+  "l": "C05",
+  "t": "mcq",
+  "q": "The first goroutine spins in an empty loop and never calls any function. There is only one processor. What does this program print?",
+  "code": "func main() {\n\truntime.GOMAXPROCS(1)\n\tgo func() {\n\t\tfor {\n\t\t}\n\t}()\n\ttime.Sleep(50 * time.Millisecond)\n\tfmt.Println(\"main is alive\")\n}",
+  "options": [
+   "Nothing: `main` never gets the processor back and the program hangs",
+   "`main is alive`: since Go 1.14 the runtime can preempt a goroutine even in a tight loop",
+   "`main is alive`, but only if the loop calls `runtime.Gosched()`",
+   "It does not compile: an empty `for` is not allowed"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That was true before Go 1.14, when preemption needed a function call in the loop.",
+   "2": "The loop does not have to cooperate. The runtime preempts it asynchronously.",
+   "3": "An empty `for {}` is valid Go."
+  },
+  "why": "Go 1.14 added asynchronous preemption: the runtime signals the thread running a goroutine for too long and pauses it at a safe point. So `main` wakes up from its sleep and gets a turn even though the loop never yields."
+ },
+ {
+  "l": "C05",
+  "t": "fill",
+  "q": "Preemption lets other goroutines run, but it does not make shared writes safe. Which tool reports the race in this program, when started like this?",
+  "code": "func main() {\n\tvar wg sync.WaitGroup\n\tn := 0\n\tfor i := 0; i < 2; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tn++\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(n)\n}",
+  "answer": [
+   "-race",
+   "- race"
+  ],
+  "pre": "go run ",
+  "post": " main.go",
+  "why": "`go run -race` (or `go test -race`, `go build -race`) builds with the race detector, which prints `WARNING: DATA RACE` with the two conflicting accesses. The output `2` you usually see does not prove there is no race."
+ },
+ {
+  "l": "C05",
+  "t": "multi",
+  "q": "Which of these can make a running goroutine give up its processor so another goroutine can run?",
+  "options": [
+   "Blocking on a channel receive with no value ready",
+   "Calling `time.Sleep`",
+   "Calling `runtime.Gosched()`",
+   "Running for a long time (the runtime preempts it)",
+   "Starting another goroutine with a `go` statement"
+  ],
+  "answer": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "whyNot": {
+   "4": "A `go` statement only puts the new goroutine in the run queue. The caller keeps running."
+  },
+  "why": "A goroutine yields when it blocks (channel, mutex, sleep, I/O), when it calls `Gosched`, or when the runtime preempts it after it ran too long. The `go` statement itself does not switch goroutines."
+ },
+ {
+  "l": "C06",
+  "t": "mcq",
+  "q": "1000 goroutines each call `time.Sleep(20 * time.Millisecond)`, and `main` waits for all of them. Does the total take about 20 ms or about 20 s? The program prints whether it finished in under 2 seconds.",
+  "code": "func main() {\n\tstart := time.Now()\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 1000; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\ttime.Sleep(20 * time.Millisecond)\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(time.Since(start) < 2*time.Second)\n}",
+  "options": [
+   "`false`: goroutines take turns, so the sleeps add up to 20 s",
+   "`true`: sleeping goroutines are parked and cost no thread, so the sleeps overlap",
+   "`false`: each sleeping goroutine holds an operating-system thread",
+   "It cannot say: the output depends on `GOMAXPROCS`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A sleeping goroutine does not run, so the sleeps happen at the same time.",
+   "2": "The runtime parks the goroutine and uses a timer. No thread is blocked for each sleep.",
+   "3": "`GOMAXPROCS` limits running goroutines. Parked ones use no processor."
+  },
+  "why": "`time.Sleep` parks the goroutine and registers a timer. While parked, a goroutine uses no CPU and no thread of its own, so 1000 sleepers overlap and the whole thing takes a bit over 20 ms."
+ },
+ {
+  "l": "C06",
+  "t": "fill",
+  "q": "On Linux, the Go runtime's network poller is built on the operating system facility that tells it which sockets are ready. What is its name? (BSD and macOS use `kqueue`, Windows uses I/O completion ports.)",
+  "answer": [
+   "epoll",
+   "epoll_wait",
+   "epoll(7)"
+  ],
+  "why": "On Linux the poller uses `epoll`. A goroutine that reads from a socket with no data is parked, and the poller wakes it (makes it runnable) when the kernel reports the socket is ready. No thread has to wait for each connection."
+ },
+ {
+  "l": "C06",
+  "t": "mcq",
+  "q": "A goroutine calls `conn.Read` on a TCP connection with no data waiting. Which statement is true?",
+  "options": [
+   "The goroutine is parked and its thread and P can run other goroutines until the poller sees data",
+   "The goroutine spins on the CPU, checking the socket in a loop",
+   "The thread stays blocked in the read, so a server with 10,000 idle connections needs 10,000 threads",
+   "The whole program pauses until the data arrives"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "No busy-waiting happens. The goroutine is parked.",
+   "2": "That is what the netpoller avoids: sockets are non-blocking and the runtime waits on many at once with `epoll`/`kqueue`.",
+   "3": "Other goroutines keep running. Only the one that waits is parked."
+  },
+  "why": "Go's network I/O looks blocking to your code but is non-blocking underneath. The goroutine is parked, its M and P go on with other goroutines, and the netpoller makes it runnable when the data arrives."
+ },
+ {
+  "l": "C07",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tch := make(chan int)\n\tselect {\n\tcase v := <-ch:\n\t\tfmt.Println(\"got\", v)\n\tcase <-time.After(10 * time.Millisecond):\n\t\tfmt.Println(\"timeout\")\n\t}\n}",
+  "options": [
+   "`got 0`",
+   "`timeout`",
+   "Nothing: it deadlocks because `ch` has no sender",
+   "It does not compile: `time.After` returns a function"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Nothing is ever sent on `ch`, so that case never becomes ready.",
+   "2": "`time.After` returns a channel that receives a value after the delay, so the `select` can proceed.",
+   "3": "`time.After(d)` returns a `<-chan time.Time`."
+  },
+  "why": "`time.After` gives a channel that delivers a value once the duration has passed. With no sender on `ch`, only that case becomes ready after 10 ms, and `select` runs it. This is the standard timeout pattern."
+ },
+ {
+  "l": "C07",
+  "t": "mcq",
+  "q": "A developer writes `time.Sleep(50)` expecting a short pause, and `time.Sleep(2)` expecting two seconds. What does this program show about those numbers?",
+  "code": "func main() {\n\tfmt.Println(time.Duration(50), time.Duration(2), 3*time.Millisecond)\n}",
+  "options": [
+   "`50ms 2s 3ms`",
+   "`50ns 2ns 3ms`: a bare number is a count of nanoseconds",
+   "`50s 2s 3ms`",
+   "`50 2 3000000`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`time.Duration` counts nanoseconds. Nothing multiplies the bare numbers into milliseconds.",
+   "2": "Seconds need `time.Second`. A bare number is the smallest unit.",
+   "3": "A `Duration` has a `String` method that prints units, so `Println` shows `50ns`."
+  },
+  "why": "`time.Duration` is an `int64` count of nanoseconds. `time.Sleep(2)` sleeps 2 ns, practically nothing. Always multiply by a unit: `2 * time.Second`."
+ },
+ {
+  "l": "C07",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tt := time.NewTimer(time.Hour)\n\tfmt.Println(t.Stop(), t.Stop())\n}",
+  "options": [
+   "`true true`",
+   "`true false`: the first `Stop` prevented the timer from firing, the second finds it already stopped",
+   "`false false`: `Stop` only works on a timer that has fired",
+   "`false true`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`Stop` returns false when the timer was already stopped or expired.",
+   "2": "`Stop` returns true when it stops a timer that was still pending.",
+   "3": "The first call is the one that actually stops it, so it returns true."
+  },
+  "why": "`Timer.Stop` returns true if the call stops the timer before it fires, and false if the timer had already expired or been stopped. The second call finds nothing to stop."
+ }
+]

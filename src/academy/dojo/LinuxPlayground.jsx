@@ -22,7 +22,8 @@ const toSaved = lines => lines.slice(-300).map(l => (l.cmd ? ['c', (l.prompt || 
 // each saved line is [cls, text, promptLength?]; anything else (an edited or old save) is skipped
 const fromSaved = s => (Array.isArray(s) ? s : []).filter(x => Array.isArray(x) && typeof x[1] === 'string').map(([c, t, pl]) => (c === 'c' && pl ? { cmd: true, prompt: t.slice(0, pl), text: t.slice(pl) } : { text: t, cls: c }));
 
-export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
+// sandbox: the Quiz arena's practice window, a new machine that is never saved (your lesson machine is untouched)
+export default function LinuxPlayground({ lessonId, onCommand, apiRef, sandbox = false }) {
   const viz = useRef(null), check = useRef(() => {}), cur = useRef({ lessonId, onCommand }), W = useRef(null), after = useRef(() => {});
   // the bridge from the site's terminal to linux-dojo's shell (SH)
   const [term] = useState(() => {
@@ -48,16 +49,16 @@ export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
           after.current({ r, before, src, typed });
         },
       },
-      onChange: () => store.set(KEYS.term, toSaved(t.lines)),
+      onChange: () => { if (!sandbox) store.set(KEYS.term, toSaved(t.lines)); },
     });
     return t;
   });
   useEffect(() => { cur.current = { lessonId, onCommand }; check.current(); }, [lessonId, onCommand]);
   useEffect(() => {
-    let world = SH.load(store.raw(KEYS.world)), banner = '';
+    let world = sandbox ? null : SH.load(store.raw(KEYS.world)), banner = '';
     if (!world) { world = SH.newWorld(); banner = SH.start(world); } // the machine must exist before the terminal draws its prompt
     W.current = world;
-    const save = () => { try { localStorage.setItem(KEYS.world, JSON.stringify(W.current)); } catch { /* full or blocked: this session only */ } };
+    const save = () => { if (sandbox) return; try { localStorage.setItem(KEYS.world, JSON.stringify(W.current)); } catch { /* full or blocked: this session only */ } };
     check.current = () => {
       const l = LESSONS.find(x => x.id === cur.current.lessonId); if (!l) return;
       const H = checks(W.current), ticks = [];
@@ -68,8 +69,8 @@ export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
       if (info.reset) { W.current = SH.newWorld(); const b = SH.start(W.current); save(); term.clear(); say(term, '[dojo] Fresh world. Your lesson progress is kept.\n\n' + b, 'dim'); term.refresh(); Viz.update(); return; }
       save(); Viz.update(info); check.current();
     };
-    term.load({ lines: fromSaved(store.get(KEYS.term, [])) });
-    if (banner) { save(); say(term, banner + WELCOME, 'dim'); }
+    term.load({ lines: sandbox ? [] : fromSaved(store.get(KEYS.term, [])) });
+    if (banner) { save(); say(term, banner + (sandbox ? '\n\n[dojo] A practice machine for the quiz: fresh, and never saved. Your lesson machine is untouched.' : WELCOME), 'dim'); }
     term.refresh();
     Viz.mount(viz.current, () => W.current);
     Viz.onCmd = c => { term.put(c); term.focus(); }; // a command clicked in the picture
@@ -77,7 +78,7 @@ export default function LinuxPlayground({ lessonId, onCommand, apiRef }) {
     // "Show me": one line goes on the prompt for you to run; several lines (a heredoc, vi keystrokes) are typed and run, as linux-dojo does
     apiRef.current = { setValue: v => (v.includes('\n') ? term.type(v) : term.put(v)), focus: () => term.focus(), reset: () => after.current({ reset: true }) };
     return () => { apiRef.current = null; check.current = () => {}; Viz.onCmd = null; };
-  }, [apiRef, term]);
+  }, [apiRef, term, sandbox]);
   return (
     <div className="lx dj-lx">
       <TerminalView term={term} className="term" />

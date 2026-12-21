@@ -1,0 +1,311 @@
+[
+ {
+  "l": "B01",
+  "t": "order",
+  "q": "This program calls `f(3)`. Put the lines it prints in the order they appear.",
+  "code": "func f(n int) {\n\tif n == 0 {\n\t\treturn\n\t}\n\tfmt.Printf(\"down %d\\n\", n)\n\tf(n - 1)\n\tfmt.Printf(\"up %d\\n\", n)\n}\n\nfunc main() { f(3) }",
+  "items": [
+   "`down 3`",
+   "`down 2`",
+   "`down 1`",
+   "`up 1`",
+   "`up 2`",
+   "`up 3`"
+  ],
+  "why": "Each call pushes a frame and prints `down n` before it calls itself. When `f(0)` returns, the frames are popped in reverse order, newest first, so the `up` lines come out 1, 2, 3."
+ },
+ {
+  "l": "B01",
+  "t": "mcq",
+  "q": "How many `sum` frames are on the stack at the moment the call with `n == 0` runs, when `main` calls `sum(3)`? (The program counts them with `debug.Stack`.)",
+  "code": "func sum(n int) int {\n\tif n == 0 {\n\t\tfmt.Println(strings.Count(string(debug.Stack()), \"main.sum(\"))\n\t\treturn 0\n\t}\n\treturn n + sum(n-1)\n}\n\nfunc main() { sum(3) }",
+  "options": [
+   "3",
+   "4",
+   "1: the frame is reused for every call",
+   "6"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`sum(3)` does not count: `sum(3)`, `sum(2)`, `sum(1)` and `sum(0)` are four live calls.",
+   "2": "Every call gets its own frame so that each keeps its own `n` and return address.",
+   "3": "The frames hold 3, 2, 1 and 0, not their sum. There are four of them."
+  },
+  "why": "`sum(3)` calls `sum(2)`, which calls `sum(1)`, which calls `sum(0)`. None has returned yet, so four frames exist at the deepest point, each with its own `n`."
+ },
+ {
+  "l": "B01",
+  "t": "mcq",
+  "q": "A function takes `p := &local` of a variable that lives on its goroutine stack, and then calls deeper until the runtime has to grow that stack. What does Go do?",
+  "options": [
+   "It copies the stack to a bigger one and fixes up the pointers that point into it",
+   "It refuses to grow the stack and kills the goroutine",
+   "It keeps the old stack and chains a new segment to it, so the pointer stays valid",
+   "It moves `local` to the heap forever and leaves the stack alone"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Growing is normal. A goroutine is only killed when it passes the maximum stack size.",
+   "2": "Segmented stacks were used by old Go versions. Current Go uses contiguous stacks and copies them.",
+   "3": "Variables are placed on the heap or stack by the compiler at compile time. Stack growth does not move a single variable out."
+  },
+  "why": "Goroutine stacks start small and grow by allocating a larger contiguous stack and copying the old one into it. The runtime adjusts every pointer that pointed into the old stack, which is why Go can keep stack variables addressable."
+ },
+ {
+  "l": "B02",
+  "t": "mcq",
+  "q": "You build this file with `go build -gcflags=-m`. For which variable does the compiler print `moved to heap`?",
+  "code": "func a() int {\n\tx := 1\n\tp := &x\n\treturn *p\n}\n\nfunc b() *int {\n\ty := 2\n\treturn &y\n}\n\nfunc main() { a(); b() }",
+  "options": [
+   "`x` only",
+   "`y` only",
+   "Both `x` and `y`: both have their address taken",
+   "Neither: `-m` only reports function inlining"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`x`'s address is used only inside `a`, so it can stay in the stack frame.",
+   "2": "Taking an address does not force the heap. What matters is whether the pointer outlives the call.",
+   "3": "`-m` prints the escape analysis decisions too (and with `-l` it leaves inlining out)."
+  },
+  "why": "`y` must outlive `b`, because its address is returned, so the compiler prints `moved to heap: y`. `x` is only used while `a` runs and stays on the stack."
+ },
+ {
+  "l": "B02",
+  "t": "multi",
+  "q": "Which of these variables does escape analysis move to the heap? (Compiled with `-gcflags=\"-m -l\"`.)",
+  "code": "var g *int\n\nfunc keep() {\n\tv := 1\n\tg = &v\n}\n\nfunc local() int {\n\tw := 2\n\tp := &w\n\treturn *p\n}\n\nfunc counter() func() int {\n\tn := 0\n\treturn func() int { n++; return n }\n}\n\nfunc read(p *int) int { return *p }\n\nfunc pass() int {\n\tu := 3\n\treturn read(&u)\n}\n\nfunc main() { keep(); local(); counter(); pass() }",
+  "options": [
+   "`v` in `keep`, stored in a package variable",
+   "`w` in `local`, whose address is used only inside",
+   "`n` in `counter`, captured by the returned closure",
+   "`u` in `pass`, passed by address to `read`"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "whyNot": {
+   "1": "`p` never leaves `local`, so `w` can stay in the frame.",
+   "3": "`read` only dereferences the pointer and does not keep it, so `u` does not escape."
+  },
+  "why": "A variable moves to the heap when something can still reach it after its function returns: a global pointer (`g = &v`) or a closure that outlives the call (`n`). Passing an address down to a function that does not keep it is fine."
+ },
+ {
+  "l": "B02",
+  "t": "mcq",
+  "q": "Neither slice in this program leaves its function, yet `-m` reports one of them as `escapes to heap`. Which one, and why?",
+  "code": "func small() int {\n\ts := make([]byte, 65536)\n\treturn len(s)\n}\n\nfunc large() int {\n\ts := make([]byte, 65537)\n\treturn len(s)\n}\n\nfunc main() { small(); large() }",
+  "options": [
+   "`small`: 65536 bytes is too round a number for the stack",
+   "`large`: past 64 KB the compiler puts an implicit `make` on the heap, because the stack frame should stay small",
+   "Both: `make` always allocates on the heap",
+   "Neither: the compiler reports only pointers"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The limit is a size, not a round number. 65536 bytes (64 KB) still fits.",
+   "2": "A `make` with a constant size that stays inside the function can be stack allocated.",
+   "3": "`-m` reports `make` results too, as `does not escape` or `escapes to heap`."
+  },
+  "why": "Escape analysis also considers size. An implicit allocation such as `make([]byte, n)` stays on the stack only up to a limit (64 KB), so 65537 bytes is moved to the heap even though no pointer leaves the function."
+ },
+ {
+  "l": "B03",
+  "t": "order",
+  "q": "A small allocation is served by the Go runtime. Put the layers it asks, from closest to the goroutine to farthest, in order.",
+  "items": [
+   "The per-processor cache (`mcache`)",
+   "The shared list for that size class (`mcentral`)",
+   "The page heap (`mheap`)",
+   "The operating system"
+  ],
+  "why": "The allocator tries the cheapest source first: the `mcache` of the current P (no lock). If it has no free slot of that size class, it asks `mcentral`, which in turn gets spans of pages from `mheap`, and `mheap` asks the OS for more memory when it has none left."
+ },
+ {
+  "l": "B03",
+  "t": "mcq",
+  "q": "What does this program print? (`testing.AllocsPerRun` counts heap allocations per call.)",
+  "code": "var sink *int\n\nfunc main() {\n\tstack := testing.AllocsPerRun(1000, func() {\n\t\tx := 1\n\t\t_ = x\n\t})\n\theap := testing.AllocsPerRun(1000, func() {\n\t\tx := 1\n\t\tsink = &x\n\t})\n\tfmt.Println(stack, heap)\n}",
+  "options": [
+   "`0 0`: an `int` is too small to allocate",
+   "`1 1`: every variable is heap allocated",
+   "`0 1`",
+   "`1 0`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Storing the address in a package variable makes `x` outlive the call, so it needs a heap object.",
+   "1": "A plain local variable that does not escape lives in the stack frame and costs no allocation.",
+   "3": "The numbers are the other way round: the escaping one allocates."
+  },
+  "why": "The first closure keeps `x` in its frame: no allocation. The second stores `&x` in a global, so escape analysis moves `x` to the heap, giving one allocation per call."
+ },
+ {
+  "l": "B03",
+  "t": "mcq",
+  "q": "On a 64-bit machine, what does this program print? It shows how big the values are that a slice, a string, an interface and a pointer hold, not the data they refer to.",
+  "code": "func main() {\n\tvar s []int\n\tvar str string\n\tvar a any\n\tvar p *int\n\tfmt.Println(unsafe.Sizeof(s), unsafe.Sizeof(str), unsafe.Sizeof(a), unsafe.Sizeof(p))\n}",
+  "options": [
+   "`8 8 8 8`",
+   "`24 16 16 8`",
+   "`24 8 16 8`",
+   "`16 16 16 8`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A slice has three words (pointer, length, capacity), so it is bigger than a pointer.",
+   "2": "A string is a pointer plus a length: 16 bytes, not 8.",
+   "3": "A slice header has a pointer, a length and a capacity: 24 bytes, not 16."
+  },
+  "why": "A slice is pointer + len + cap (24 bytes), a string is pointer + len (16), an interface is type word + data word (16) and a pointer is one word (8). The element data lives elsewhere, which is why copying these values is cheap."
+ },
+ {
+  "l": "B04",
+  "t": "mcq",
+  "q": "`a` and `b` point at each other, and nothing else refers to them. A weak pointer to `a` is checked after `runtime.GC()`. What does this program print?",
+  "code": "type node struct {\n\tother *node\n\tdata  [1024]byte\n}\n\nfunc main() {\n\ta, b := new(node), new(node)\n\ta.other, b.other = b, a\n\tw := weak.Make(a)\n\ta, b = nil, nil\n\truntime.GC()\n\tfmt.Println(w.Value() != nil)\n}",
+  "options": [
+   "`true`: a cycle can never be collected",
+   "`false`: the cycle is unreachable from any root, so it was collected",
+   "`true`: setting variables to `nil` frees nothing, and the collector needs two cycles",
+   "It does not compile: `weak` is not in the standard library"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Go's collector traces from roots, it does not count references, so a cycle with no root is garbage.",
+   "2": "`nil` assignments remove the roots, and one `runtime.GC()` finishes a whole mark-and-sweep cycle.",
+   "3": "The `weak` package was added to the standard library in Go 1.24."
+  },
+  "why": "Reachability starts at roots (globals, stacks). Once `a` and `b` are set to nil, nothing reaches the cycle, so the collector frees it. The weak pointer then reports nil. Reference counting would leak this cycle; tracing does not."
+ },
+ {
+  "l": "B04",
+  "t": "order",
+  "q": "Put the steps of one mark-and-sweep garbage collection in the order they conceptually happen.",
+  "items": [
+   "Find the roots: globals and the stacks of all goroutines",
+   "Mark every object reachable from those roots",
+   "Sweep: the space of unmarked objects is reclaimed",
+   "New allocations reuse the freed space"
+  ],
+  "why": "The collector starts from the roots, follows pointers and marks what is reachable, and whatever stays unmarked is garbage. Sweeping makes that space available, and later allocations reuse it. (Go's real collector runs the mark phase concurrently with your program.)"
+ },
+ {
+  "l": "B04",
+  "t": "multi",
+  "q": "Which of these are GC roots, that is, starting points from which the collector looks for live objects?",
+  "options": [
+   "Package-level (global) variables",
+   "Local variables on the stack of a goroutine that is still running",
+   "An object referenced only by another unreachable object",
+   "A pointer stored inside a variable that was set to `nil`"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "whyNot": {
+   "2": "An object only reachable from garbage is garbage too. Only things reachable from a root are live.",
+   "3": "A nil variable points at nothing, so it keeps nothing alive."
+  },
+  "why": "Roots are the places the program can reach directly: globals and the stack variables of live goroutines (plus registers). Everything reachable from them is live. Objects that only other garbage refers to, or a pointer that was set to nil, hold nothing alive."
+ },
+ {
+  "l": "B05",
+  "t": "fill",
+  "q": "With `GOGC=100`, the live heap after a collection is about 40 MB (ignore stacks and globals). Roughly how large, in MB, is the heap when the next collection starts? Write the number.",
+  "answer": [
+   "80",
+   "80mb",
+   "80 mb"
+  ],
+  "why": "The next GC triggers when the heap grows by `GOGC` percent over the live heap: 40 MB x (1 + 100/100) = about 80 MB. With `GOGC=50` it would be 60 MB (more frequent collections, less memory), and with `GOGC=200` it would be 120 MB."
+ },
+ {
+  "l": "B05",
+  "t": "mcq",
+  "q": "What does this program print? (`GOGC` is not set in the environment.)",
+  "code": "func main() {\n\tfmt.Println(debug.SetGCPercent(50))\n\tfmt.Println(debug.SetGCPercent(200))\n}",
+  "options": [
+   "`50` then `200`: each call returns the value it set",
+   "`100` then `50`: each call returns the previous setting",
+   "`0` then `0`: the setting takes effect only after the next GC",
+   "`-1` then `-1`: tuning is off by default"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`SetGCPercent` returns the old value, not the new one.",
+   "2": "The call returns immediately with the previous percent, which is 100 by default.",
+   "3": "The default is 100, and a negative value is what disables the collector."
+  },
+  "why": "`debug.SetGCPercent` sets the GC target and returns the previous value. The default is 100, so the first call returns 100 and the second returns the 50 that the first set. This is why the lesson saves the result and restores it at the end."
+ },
+ {
+  "l": "B05",
+  "t": "fill",
+  "q": "Which `GODEBUG` setting makes the runtime print a line to stderr for every garbage collection? (Fill in the setting name: `GODEBUG=` plus the name, set to `1`.)",
+  "code": "func main() {\n\t_ = make([]byte, 1<<20)\n\truntime.GC()\n}",
+  "answer": "gctrace",
+  "pre": "GODEBUG=",
+  "post": "=1",
+  "why": "`GODEBUG=gctrace=1` prints one summary line per collection (`gc 1 @0.003s 2%: ...`) with the heap size before, after and live. It is the quickest way to see how often the collector runs."
+ },
+ {
+  "l": "B06",
+  "t": "mcq",
+  "q": "What does this program print after the goroutines have had time to run?",
+  "code": "func leak() {\n\tch := make(chan int)\n\tgo func() { ch <- 1 }()\n}\n\nfunc main() {\n\tfor i := 0; i < 3; i++ {\n\t\tleak()\n\t}\n\ttime.Sleep(20 * time.Millisecond)\n\tfmt.Println(runtime.NumGoroutine())\n}",
+  "options": [
+   "`1`: the garbage collector reclaims the finished goroutines",
+   "`4`: the three senders are blocked forever and are never collected",
+   "`3`",
+   "`0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The goroutines have not finished. Each one waits to send on a channel that nobody reads.",
+   "2": "`main` is a goroutine too, and it is still running.",
+   "3": "The program is still running, so at least `main` exists."
+  },
+  "why": "Nobody receives from `ch`, so each sender blocks forever. The GC never reclaims a blocked goroutine: it is a root with a live stack. Together with `main` there are 4 goroutines. Making `ch` buffered (`make(chan int, 1)`) lets each sender finish."
+ },
+ {
+  "l": "B06",
+  "t": "mcq",
+  "q": "A slice of pointers is shortened by hand. What does this program print?",
+  "code": "func main() {\n\ta, b, c := 1, 2, 3\n\ts := []*int{&a, &b, &c}\n\ts = append(s[:0], s[1:]...)\n\tfmt.Println(len(s), s[:cap(s)][2] != nil)\n}",
+  "options": [
+   "`2 false`: the removed pointer is cleared",
+   "`2 true`: the old last slot still holds a pointer, so its target stays reachable",
+   "`3 true`",
+   "`2 true`, but only until the next GC"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`append(s[:0], s[1:]...)` only moves elements down. It never clears the slot that is now beyond the length.",
+   "2": "The length is 2 after the delete.",
+   "3": "The slot keeps its pointer until you overwrite it. A GC does not clear it, and the pointer keeps `c` alive."
+  },
+  "why": "Deleting by `append` shifts the values left but leaves a stale copy of the last pointer in the unused tail of the backing array, so that object stays reachable. Set the tail to `nil` yourself, or use `slices.Delete`, which zeroes the obsolete elements (Go 1.22+)."
+ },
+ {
+  "l": "B06",
+  "t": "mcq",
+  "q": "What does this program print? It checks where the data of each string lives.",
+  "code": "func main() {\n\tbig := strings.Repeat(\"x\", 1000)\n\tsmall := big[:5]\n\tcloned := strings.Clone(small)\n\tfmt.Println(unsafe.StringData(small) == unsafe.StringData(big),\n\t\tunsafe.StringData(cloned) == unsafe.StringData(big))\n}",
+  "options": [
+   "`false false`: slicing a string copies the bytes",
+   "`true true`",
+   "`true false`",
+   "`false true`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Slicing a string only makes a new header over the same bytes, so `small` still points into `big`.",
+   "1": "`strings.Clone` allocates new memory for the bytes, so `cloned` no longer points into `big`.",
+   "3": "It is the other way round: the plain substring shares, the clone does not."
+  },
+  "why": "A substring shares the original bytes, so a 5-byte substring keeps the whole 1000-byte string reachable. `strings.Clone` copies just the needed bytes, letting the big string be freed. The same idea applies to slices (`copy` into a new slice)."
+ }
+]

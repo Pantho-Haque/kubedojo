@@ -1,0 +1,1267 @@
+[
+  {
+    "l": "rag-embeddings",
+    "t": "mcq",
+    "q": "A team keeps a column `model_name` next to every stored embedding. What is the main reason?",
+    "options": [
+      "It shows which vectors were made by which model, so a model change can find every vector that must be re-embedded",
+      "The database uses it to convert vectors between models at query time",
+      "It makes the vectors shorter and cheaper to search",
+      "Postgres refuses to compare two vectors unless their model names match"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "No database can translate between two models' maps. Different models draw different coordinate systems, so the only fix is to re-embed.",
+      "2": "The column is plain metadata. It does not change the vector or its length.",
+      "3": "Postgres only checks the vector length. Two vectors of the same length from different models compare without any error, which is exactly the danger."
+    },
+    "why": "Nothing errors when you mix models of the same length, so you have to track it yourself. A model name (and version) per vector tells you what is stale and lets you migrate in steps."
+  },
+  {
+    "l": "rag-embeddings",
+    "t": "mcq",
+    "q": "An embedding model returns 3,072 numbers per text, each stored as a 4-byte float. About how much space does ONE such vector take, ignoring any header?",
+    "options": [
+      "3,072 bytes",
+      "1,536 bytes",
+      "12,288 bytes (about 12 KB)",
+      "24,576 bytes"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "That counts one byte per number. A float32 number takes 4 bytes.",
+      "1": "That is half a byte per number, which no common format uses for floats.",
+      "3": "That is 8 bytes per number (a double). Embeddings are normally stored as 4-byte floats, or less."
+    },
+    "why": "3,072 numbers × 4 bytes = 12,288 bytes. Vector length is a direct cost multiplier for storage and for index memory, which is why it matters more than a leaderboard rank."
+  },
+  {
+    "l": "rag-embeddings",
+    "t": "multi",
+    "q": "Which statements about Matryoshka embeddings are true? (choose all that apply)",
+    "options": [
+      "You can keep only the first N numbers of the vector and still search, with a small quality loss",
+      "It is a property of how the model is trained, not something you can assume for every model",
+      "Some hosted models expose it through a parameter such as `dimensions`",
+      "Cutting any model's vector to its first N numbers is always safe"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "The first numbers only carry the most information if the model was trained for it. For other models, cutting throws away arbitrary axes."
+    },
+    "why": "Matryoshka training front-loads the information, so a prefix of the vector is itself a usable embedding. OpenAI's text-embedding-3 models take a `dimensions` parameter for exactly this. Measure the quality loss on your golden set."
+  },
+  {
+    "l": "rag-embeddings",
+    "t": "order",
+    "q": "Order the steps of a semantic search over help-center articles, from the moment the corpus is indexed to the moment results come back.",
+    "items": [
+      "Every chunk is embedded with the model and its vector is stored",
+      "The user's question is embedded with the same model",
+      "The stored vectors nearest to the question vector are found",
+      "The matching chunks are returned to the user or the language model"
+    ],
+    "why": "Chunks are embedded once, ahead of time. At query time only the question is embedded, with the same model, and then the nearest stored vectors are looked up."
+  },
+  {
+    "l": "rag-embeddings",
+    "t": "mcq",
+    "q": "A `vector(1536)` column was filled with vectors from an older model. You switch to a model that returns 768 numbers and insert one of its vectors into that column. What does pgvector do?",
+    "options": [
+      "It pads the vector with zeros up to 1536 numbers",
+      "It rejects the insert with an error: expected 1536 dimensions, not 768",
+      "It keeps the first 768 numbers and fills the rest with the column default",
+      "It stores the vector as it is, because a column can hold mixed lengths"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "pgvector never pads or truncates. The length is part of the column type and must match exactly.",
+      "2": "There is no such fill. A wrong length is an error, not a silent repair.",
+      "3": "A `vector(n)` column fixes n. Only a plain `vector` column with no length can hold mixed lengths, and that cannot be indexed."
+    },
+    "why": "The fixed length catches one kind of model mix-up loudly. It cannot catch two different models of the SAME length, which is why the model name still needs tracking."
+  },
+  {
+    "l": "rag-embeddings",
+    "t": "fill",
+    "q": "OpenAI's text-embedding-3 models can return a shorter vector when you pass the API parameter named:",
+    "answer": [
+      "dimensions"
+    ],
+    "why": "The `dimensions` parameter shortens the vector, which relies on Matryoshka-style training. A shorter vector is cheaper to store and to index, at a small quality cost."
+  },
+  {
+    "l": "rag-metrics",
+    "t": "mcq",
+    "q": "What is the dot product of the vectors [1, 2, 3] and [4, 5, 6]?",
+    "options": [
+      "32",
+      "21",
+      "15",
+      "6"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That adds all six numbers together. The dot product multiplies matching positions first: 1×4 + 2×5 + 3×6.",
+      "2": "That is only 4 + 5 + 6, the sum of the second vector.",
+      "3": "That is only 1 + 2 + 3, the sum of the first vector."
+    },
+    "why": "1×4 + 2×5 + 3×6 = 4 + 10 + 18 = 32. The dot product multiplies matching positions and adds the results, so longer vectors give bigger values."
+  },
+  {
+    "l": "rag-metrics",
+    "t": "mcq",
+    "q": "What is the L2 (straight-line) distance between the points [1, 2] and [4, 6]?",
+    "options": [
+      "25",
+      "7",
+      "3.5",
+      "5"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "That is the squared distance (9 + 16). L2 is the square root of that sum.",
+      "1": "That adds the two gaps (3 + 4), the Manhattan distance. L2 takes the square root of the sum of squares.",
+      "2": "That is the average of the two gaps. L2 combines them with Pythagoras."
+    },
+    "why": "The gaps are 3 and 4, so the distance is √(3² + 4²) = √25 = 5."
+  },
+  {
+    "l": "rag-metrics",
+    "t": "mcq",
+    "q": "In pgvector you want the chunks with the HIGHEST inner product to the query first. Which ordering does that?",
+    "options": [
+      "`ORDER BY embedding <#> $1 DESC LIMIT 5`",
+      "`ORDER BY embedding <#> $1 LIMIT 5`",
+      "`ORDER BY (embedding <#> $1) * -1 LIMIT 5`",
+      "`ORDER BY embedding <=> $1 DESC LIMIT 5`"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "`<#>` returns the NEGATIVE inner product, so DESC puts the lowest inner products first: the worst matches.",
+      "2": "Multiplying by -1 gives the real inner product, but ascending order then lists the smallest ones first.",
+      "3": "`<=>` is cosine distance and DESC starts with the farthest chunks. It also ignores length, which the inner product does not."
+    },
+    "why": "Postgres index scans only return rows in ascending order, so pgvector negates the inner product: the smallest value is the best match. Multiply by -1 only when you want to display the real score."
+  },
+  {
+    "l": "rag-metrics",
+    "t": "multi",
+    "q": "Which statements about all-zero vectors in a pgvector search are true? (choose all that apply)",
+    "options": [
+      "The cosine distance between a zero vector and any other vector is NaN, because it has no direction",
+      "An HNSW cosine index does not store zero vectors, so they can vanish from index scans",
+      "By L2 distance an all-zero chunk can rank above a real chunk that points the same way as the query",
+      "The dot product of a zero vector with any query is NaN"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "The dot product is simply 0, because every product is 0. Only cosine divides by the lengths and so hits 0 / 0."
+    },
+    "why": "Cosine divides by both lengths, and a zero vector has length 0. L2 only measures the gap, and a zero vector is never very far from a short query. The practical fix is to reject empty embeddings when you ingest."
+  },
+  {
+    "l": "rag-metrics",
+    "t": "fill",
+    "q": "Two vectors both have length 1 and their cosine similarity is 0.8. What is their SQUARED L2 distance? (On unit vectors, L2² = 2 − 2 × cosine.)",
+    "answer": [
+      "0.4",
+      ".4"
+    ],
+    "why": "L2² = 2 − 2 × 0.8 = 0.4. On unit vectors every metric is a monotonic function of the cosine, which is why they all give the same ranking."
+  },
+  {
+    "l": "rag-chunking",
+    "t": "mcq",
+    "q": "A fixed-size splitter is set to size 100 and overlap 40 (each chunk starts `size - overlap` characters after the previous one). At which character position (counting from 0) does the THIRD chunk start?",
+    "options": [
+      "120",
+      "200",
+      "100",
+      "80"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That would be two chunks of 100 with no overlap. With overlap 40 the next chunk starts only 60 characters later.",
+      "2": "That is where the second chunk would start with no overlap. The overlap makes every start 60 later, not 100.",
+      "3": "That would be a step of 40. The step is the size minus the overlap: 100 - 40 = 60."
+    },
+    "why": "Starts are 0, 60, 120. If the overlap equalled the size the step would be 0 and the loop would never advance, which is why a splitter must reject `overlap >= size`."
+  },
+  {
+    "l": "rag-chunking",
+    "t": "mcq",
+    "q": "Chunks of 500 characters overlap their neighbours by 100 characters. About how much text do you store compared with the original document (ignoring the ends)?",
+    "options": [
+      "About 1.2 times as much",
+      "About 1.5 times as much",
+      "About twice as much",
+      "About 1.25 times as much"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "That divides the overlap by the size (100 / 500). Each new chunk adds only 400 new characters, so the ratio is 500 / 400.",
+      "1": "That would need an overlap of about 170 characters. Here each chunk repeats 100 of its 500.",
+      "2": "Twice the text needs an overlap of half the chunk or more. This overlap is only a fifth."
+    },
+    "why": "Each chunk advances by 500 - 100 = 400 characters but stores 500, so you keep 500 / 400 = 1.25 times the text. The same factor applies to the number of vectors, and to the near-duplicate hits you may get."
+  },
+  {
+    "l": "rag-chunking",
+    "t": "order",
+    "q": "Order the steps of parent-child retrieval.",
+    "items": [
+      "Split each document into parent sections, and each parent into small child chunks",
+      "Embed the small child chunks and store them with a link to their parent",
+      "Embed the question and find the nearest child chunk",
+      "Return the whole parent section of that child to the language model"
+    ],
+    "why": "Small children match one idea sharply. The parent they belong to carries the surrounding context, so the model gets a precise match and a full explanation."
+  },
+  {
+    "l": "rag-chunking",
+    "t": "multi",
+    "q": "Which of these keep a chunk's context when it is cut away from its document? (choose all that apply)",
+    "options": [
+      "Embed the document title and section heading together with the chunk text",
+      "Contextual retrieval: an LLM writes a short note about where the chunk sits and it is prepended to the chunk",
+      "Late chunking: embed the whole document first, then cut the result into chunks",
+      "Set the overlap equal to the chunk size"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "An overlap equal to the size makes each chunk start where the previous one started, so the splitter never advances. Splitters must reject it."
+    },
+    "why": "Title and heading are the cheapest fix. Contextual retrieval and late chunking are the two newer ideas the lesson names. All of them try to stop chunks that begin with \"It\" or \"This\" from losing their subject."
+  },
+  {
+    "l": "rag-chunking",
+    "t": "fill",
+    "q": "Re-chunking changes ids. A stable id built from the document and the chunk's ___ makes an update replace the right rows.",
+    "answer": [
+      "position"
+    ],
+    "why": "An id such as (document, position) stays the same when the chunk is re-embedded, so the new vector replaces the old row instead of piling up beside it."
+  },
+  {
+    "l": "rag-ann",
+    "t": "mcq",
+    "q": "An IVF index splits 1,000,000 evenly spread vectors into 100 lists. A query uses 5 probes. About how many vectors does it scan, not counting the comparisons with the 100 centroids?",
+    "options": [
+      "About 5,000",
+      "About 50,000",
+      "About 500,000",
+      "About 10,000"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "That would be 5 probes of 1,000 vectors. With 100 lists each list holds about 10,000 vectors.",
+      "2": "That is half the corpus, which would be 50 probes. Here only 5 of 100 lists are read.",
+      "3": "That is one list. Five probes read five lists."
+    },
+    "why": "Each list holds about 1,000,000 / 100 = 10,000 vectors, and 5 probes read 5 lists. The share scanned is probes / lists, here 5%. At probes = lists you scan everything: exact search."
+  },
+  {
+    "l": "rag-ann",
+    "t": "mcq",
+    "q": "pgvector 1.0.0: an IVFFlat index has `lists = 400` and you have not set `ivfflat.probes`. How many lists does a query scan?",
+    "options": [
+      "1",
+      "400",
+      "20",
+      "4"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "That was the default in older versions. In 1.0.0 the default is -1.",
+      "1": "Scanning every list would be exact search. The default is far smaller.",
+      "3": "There is no division by 100. The -1 default means the square root of `lists`."
+    },
+    "why": "In 1.0.0 `ivfflat.probes` defaults to -1, which means the square root of `lists`: √400 = 20. Older versions defaulted to 1, so recall can differ after an upgrade."
+  },
+  {
+    "l": "rag-ann",
+    "t": "mcq",
+    "q": "The pgvector README suggests `lists` of rows / 1,000 up to a million rows and about the square root of the rows beyond that. For a table of 4,000,000 rows, which `lists` follows?",
+    "options": [
+      "2,000",
+      "4,000",
+      "400",
+      "20,000"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is rows / 1,000. The rule switches to the square root above a million rows.",
+      "2": "That is rows / 10,000, which is not one of the two rules.",
+      "3": "That is rows / 200. Both rules give a much smaller number."
+    },
+    "why": "√4,000,000 = 2,000. More lists means smaller lists and faster scans per probe, but more centroids to compare and a longer build."
+  },
+  {
+    "l": "rag-ann",
+    "t": "order",
+    "q": "Order the steps of setting up an IVFFlat index the right way.",
+    "items": [
+      "Load the rows into the table",
+      "Create the ivfflat index, with `lists` chosen from the row count",
+      "Measure recall of the default probes against an exact scan on your own queries",
+      "Raise `ivfflat.probes` until recall is high enough, and measure again"
+    ],
+    "why": "The centroids are learned from the rows that exist at build time, so the data comes first. Then recall is something you measure, not assume."
+  },
+  {
+    "l": "rag-ann",
+    "t": "multi",
+    "q": "When is exact search (no ANN index) the right choice? (choose all that apply)",
+    "options": [
+      "The table has only a few thousand rows",
+      "A filter leaves only a small number of candidate rows",
+      "You need a recall of exactly 1.0 for every query",
+      "The corpus is growing and you want queries to get faster as it grows"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "Exact search compares the query with every vector, so its cost grows in step with the corpus. Only an index changes that."
+    },
+    "why": "Exact search needs no index and is perfectly accurate. It is the right answer for small tables and for filters that leave few rows. An ANN index pays off when the table is large and approximate answers are acceptable."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "mcq",
+    "q": "In HNSW a vector's top layer is random: P(layer ≥ L) = 1 / m^L. With the default m = 16, about what share of the vectors also exist on layer 1?",
+    "options": [
+      "1 in 16 (about 6%)",
+      "1 in 256",
+      "1 in 4",
+      "Half of them"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is 1 / m², the chance of reaching layer 2 or higher.",
+      "2": "That would need m = 4. The chance falls off with m, which is 16 here.",
+      "3": "Half would be m = 2. A sparse upper layer is the point: it works like a motorway with few exits."
+    },
+    "why": "P(layer ≥ 1) = 1 / 16 and P(layer ≥ 2) = 1 / 256. The layers get sparse fast, so a search can cross the corpus with long hops on top and refine on the dense bottom layer."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "mcq",
+    "q": "An HNSW index has `m = 16`. How many links can a vector have on layer 0, the bottom layer?",
+    "options": [
+      "Up to 16",
+      "Up to 64",
+      "Up to 32 (2 × m)",
+      "As many as `ef_construction`"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "`m` is the limit on the upper layers. The bottom layer is allowed twice as many.",
+      "1": "That would be 4 × m. The bottom layer allows 2 × m.",
+      "3": "`ef_construction` is the size of the candidate list while inserting. It does not set the link count."
+    },
+    "why": "Layer 0 holds every vector and allows 2 × m links, which is why raising `m` costs memory quickly. `ef_construction` is only the effort spent choosing good links."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "mcq",
+    "q": "An HNSW index runs with `hnsw.iterative_scan = off` and the default `hnsw.ef_search`. A query asks for `ORDER BY embedding <=> $1 LIMIT 100`. At most how many rows can the index scan return?",
+    "options": [
+      "100",
+      "40",
+      "16",
+      "64"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "LIMIT is only what you ask for. With iterative scans off, the scan hands back at most `ef_search` candidates.",
+      "2": "That is the default of `m`, a build-time setting. The query-time cap is `ef_search`.",
+      "3": "That is the default of `ef_construction`, which only matters when the index is built."
+    },
+    "why": "`hnsw.ef_search` defaults to 40 and is the size of the candidate list. Without iterative scans the index cannot return more rows than that. Raise `ef_search` or turn iterative scans on when you need more."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "mcq",
+    "q": "Why does HNSW show little speed-up over exact search on a corpus of about 125 vectors?",
+    "options": [
+      "HNSW refuses to work on fewer than 1,000 vectors",
+      "The upper layers are empty, so the search never starts",
+      "Small corpora must use `ivfflat`, because HNSW cannot index them",
+      "The search beam of `ef_search` candidates already visits nearly the whole corpus, so it computes almost as many distances as exact search"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "It works on any size. It simply has little to save on a tiny corpus.",
+      "1": "The graph is built normally. The problem is that the beam is as large as most of the data.",
+      "2": "Both index types accept small tables. Postgres will usually choose a plain scan on a tiny table anyway."
+    },
+    "why": "Work per query grows slowly with the corpus size, so the saving appears at scale. On a few hundred rows a beam of 40 or more covers most of the data."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "multi",
+    "q": "Which statements about HNSW settings are true? (choose all that apply)",
+    "options": [
+      "`m` and `ef_construction` are fixed when the index is built",
+      "`hnsw.ef_search` can be changed with `SET`, with no rebuild",
+      "A search starts at one entry point on the top layer and moves greedily to ever closer neighbours before dropping a layer",
+      "Raising `hnsw.ef_search` to 1000 repairs an index that was built with `m = 4`"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "A thin graph lacks the links to reach good neighbours. A wider beam helps, but no query setting repairs the graph. Rebuild with better build settings."
+    },
+    "why": "Build settings decide the quality of the graph and are paid once. `ef_search` is the cheap, instant recall knob. Neither replaces the other."
+  },
+  {
+    "l": "rag-hnsw",
+    "t": "order",
+    "q": "Order what one HNSW search does.",
+    "items": [
+      "Start at the single entry point on the top layer",
+      "On each upper layer, hop to the closest neighbour until none is closer, then drop one layer",
+      "On layer 0, keep a candidate list of `ef_search` best and expand the closest unexpanded one",
+      "Stop when no candidate beats the worst one in the list, and return the best k"
+    ],
+    "why": "It is a greedy descent: long hops on the sparse top layers, then a careful local search with a candidate list on the bottom layer. The list size is `hnsw.ef_search`."
+  },
+  {
+    "l": "rag-quant",
+    "t": "mcq",
+    "q": "According to the pgvector README, a `halfvec` with 3,072 dimensions takes 2 × dimensions + 8 bytes. How many bytes is that?",
+    "options": [
+      "6,152",
+      "3,072",
+      "6,144",
+      "12,296"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is one byte per dimension (int8 size) and no header.",
+      "2": "That forgets the 8-byte header the formula adds.",
+      "3": "That is the size of a float32 `vector` with 3,072 dimensions (4 × 3,072 + 8)."
+    },
+    "why": "2 × 3,072 + 8 = 6,152 bytes. A float32 `vector` of the same length takes 12,296, so `halfvec` halves the storage with almost no change in distances."
+  },
+  {
+    "l": "rag-quant",
+    "t": "mcq",
+    "q": "Scalar (int8) quantisation stores each number in 1 byte. About how much space do the vectors alone take for 10 million embeddings of 1,536 numbers?",
+    "options": [
+      "About 61.4 GB",
+      "About 15.4 GB",
+      "About 30.7 GB",
+      "About 1.9 GB"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "That is float32, 4 bytes per number. int8 is a quarter of it.",
+      "2": "That is half precision (2 bytes per number).",
+      "3": "That is binary quantisation, 1 bit per number."
+    },
+    "why": "10M × 1,536 × 1 byte = 15.36 GB. The ladder for this corpus is 61.4 GB (float32), 30.7 GB (half), 15.4 GB (int8), 1.9 GB (binary)."
+  },
+  {
+    "l": "rag-quant",
+    "t": "mcq",
+    "q": "Product quantisation cuts a 1,536-number vector into 96 parts of 16 numbers and stores, for each part, the id of its nearest codeword out of 256. How many bytes does one vector take?",
+    "options": [
+      "192",
+      "256",
+      "1,536",
+      "96"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "That is 1,536 bits, the size of a binary-quantised vector, not of this scheme.",
+      "1": "256 is the number of codewords per part. Each part stores only the id, which fits in one byte.",
+      "2": "That would be one byte per original number (int8). Here one byte covers 16 numbers."
+    },
+    "why": "An id out of 256 codewords fits in 1 byte, and there are 96 parts: 96 bytes per vector, 64 times smaller than float32. pgvector itself does not ship product quantisation. It comes from other engines or extensions."
+  },
+  {
+    "l": "rag-quant",
+    "t": "mcq",
+    "q": "Your model returns 3,072 numbers per text. You want an HNSW index that keeps real-valued (not 1-bit) numbers and does not cut any dimensions. What fits in pgvector?",
+    "options": [
+      "Use a plain `vector` column with `hnsw`, since the type has no limit",
+      "Raise `hnsw.ef_search` until the limit goes away",
+      "Store or cast the embedding as `halfvec`, which can be indexed up to 4,000 dimensions",
+      "Use `ivfflat` instead of `hnsw`, because it has no dimension limit"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "A `vector` can be indexed only up to 2,000 dimensions. 3,072 is over that.",
+      "1": "`ef_search` is a query-time recall knob. It has nothing to do with the dimension limit.",
+      "3": "IVFFlat has the same limit for `vector`. The way out is a different, smaller type."
+    },
+    "why": "pgvector indexes `vector` up to 2,000 dimensions and `halfvec` up to 4,000. The other routes are cutting dimensions (Matryoshka) or `bit` with `binary_quantize()` plus a rerank."
+  },
+  {
+    "l": "rag-quant",
+    "t": "fill",
+    "q": "You search a binary-quantised index for the top k = 10 and rerank 10 times as many candidates with the original vectors. How many candidates does the bit index have to return?",
+    "answer": [
+      "100"
+    ],
+    "why": "10 × 10 = 100. The small, rough format is only a candidate generator. The original vectors in the table re-score those 100 and the best 10 are kept."
+  },
+  {
+    "l": "rag-filter",
+    "t": "mcq",
+    "q": "A tenant owns 2% of the rows. An HNSW query with iterative scans off returns its 40 nearest candidates and THEN applies `WHERE tenant_id = 7`. About how many rows survive on average?",
+    "options": [
+      "0.8",
+      "8",
+      "2",
+      "40"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That would be 20% of 40. The tenant owns 2%, so 0.02 × 40.",
+      "2": "The 2% is a share, not a count. 2% of 40 candidates is 0.8.",
+      "3": "The filter removes the candidates that fail it. Most of the 40 belong to other tenants."
+    },
+    "why": "40 × 0.02 = 0.8 rows, so `LIMIT 10` usually comes back short or empty and nothing reports an error. This is post-filtering."
+  },
+  {
+    "l": "rag-filter",
+    "t": "mcq",
+    "q": "You DELETE a chunk from a table with an HNSW index. Right after the DELETE commits, can that chunk still appear in vector search results?",
+    "options": [
+      "Yes, until the index is rebuilt",
+      "No: Postgres checks the table for each hit, so a deleted row is hidden at once. Only its index entry lingers until VACUUM",
+      "Yes, until `hnsw.ef_search` is raised",
+      "Yes, for as long as the connection stays open"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "The row is checked against the table for visibility, so it cannot be returned. The index entry is stale but invisible.",
+      "2": "`ef_search` sets the beam width, not row visibility.",
+      "3": "Once the transaction commits, new queries do not see the row. Connection lifetime plays no part."
+    },
+    "why": "The index entry stays until VACUUM cleans it. For HNSW, vacuum can be slow, and the README suggests running `REINDEX INDEX CONCURRENTLY` first to speed it up."
+  },
+  {
+    "l": "rag-filter",
+    "t": "mcq",
+    "q": "Why is a soft delete (`WHERE deleted_at IS NULL`) risky next to an ANN index?",
+    "options": [
+      "Soft-deleted rows cannot be vacuumed",
+      "Postgres rejects an index scan if the query has a `deleted_at` condition",
+      "The `deleted_at` column must also be a vector",
+      "It is just another filter, applied after the index, so it can leave too few rows, like any selective filter"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "VACUUM treats them as normal live rows, which is part of the problem: they stay in the index and in the candidate lists.",
+      "1": "The query runs. It simply returns whatever survives the post-filter.",
+      "2": "It is an ordinary column. The issue is when the filter runs, not what type it has."
+    },
+    "why": "Dead candidates take up places in the beam and are thrown away afterwards. Use a partial index, iterative scans or a real delete instead."
+  },
+  {
+    "l": "rag-filter",
+    "t": "mcq",
+    "q": "A chunk's text changes and you re-embed it with an UPDATE. What does that do to an HNSW index?",
+    "options": [
+      "It overwrites the old vector inside the graph in place",
+      "It does nothing until the index is rebuilt",
+      "It acts as a delete plus an insert: a new index entry is added and the old one stays until VACUUM",
+      "It forces a full rebuild of the index"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "An UPDATE writes a new row version, so the index gets a new entry. Old graph nodes are only removed by VACUUM.",
+      "1": "HNSW inserts are incremental. The new version is searchable right away.",
+      "3": "A rebuild is not needed. Only IVFFlat gets worse as data drifts, and even that is a slow decay."
+    },
+    "why": "Updates are a delete plus an insert. HNSW inserts incrementally. IVFFlat files the new vector under its nearest existing centroid, so heavy growth or drift slowly lowers recall until you rebuild."
+  },
+  {
+    "l": "rag-filter",
+    "t": "order",
+    "q": "Order the steps of replacing a changed document's chunks safely.",
+    "items": [
+      "Start a transaction",
+      "Delete the document's old chunks",
+      "Insert the new, re-embedded chunks",
+      "Commit"
+    ],
+    "why": "Doing both in one transaction means a reader sees either all the old chunks or all the new ones, never a mix or an empty document."
+  },
+  {
+    "l": "rag-filter",
+    "t": "fill",
+    "q": "In pgvector, iterative index scans stop after a cap on the number of index tuples visited. The setting `hnsw.max_scan_tuples` defaults to (digits only):",
+    "answer": [
+      "20000",
+      "20,000"
+    ],
+    "why": "The default is 20,000 tuples. It limits how deep an iterative scan can go when too few rows pass the filter, so a very selective filter can still come back short."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "mcq",
+    "q": "With k = 60 and ranks counted from 1, a chunk is 2nd in the keyword list and 5th in the vector list. What is its reciprocal rank fusion score?",
+    "options": [
+      "1/62 + 1/65 ≈ 0.0315",
+      "1/61 + 1/64 ≈ 0.0320",
+      "(2 + 5) / 2 = 3.5",
+      "1/2 + 1/5 = 0.7"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That treats ranks as starting at 0. In the lesson ranks start at 1, so rank 2 gives 1/(60 + 2).",
+      "2": "RRF adds reciprocals. Averaging the ranks has no k and is not RRF.",
+      "3": "That leaves out k. Without it, rank 1 would outweigh rank 2 enormously."
+    },
+    "why": "RRF(d) = Σ 1 / (k + rank): 1/62 + 1/65 = 0.01613 + 0.01538 = 0.0315."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "mcq",
+    "q": "In the BM25 formula with the usual defaults k1 = 1.2 and b = 0.75, which parameter controls how strongly a long chunk is penalised?",
+    "options": [
+      "`k1`",
+      "`idf`",
+      "`N`",
+      "`b`"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "`k1` controls how fast the benefit of repeated words saturates, not length normalisation.",
+      "1": "idf is how rare a word is across the corpus. It is not a tuning parameter.",
+      "2": "`N` is the number of chunks in the corpus, a count, not a setting."
+    },
+    "why": "`b` scales the term for chunk length against the average length. b = 0 ignores length, b = 1 normalises fully. k1 sets how quickly extra occurrences of a word stop adding score."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "mcq",
+    "q": "A teammate says Postgres full-text search already gives you BM25 through `ts_rank`. What is correct?",
+    "options": [
+      "Yes, `ts_rank` is BM25 with k1 = 1.2 and b = 0.75",
+      "No: `ts_rank` and `ts_rank_cd` are different ranking functions. BM25 in Postgres comes from an extension such as ParadeDB's pg_search",
+      "Yes, but only when pgvector is installed as well",
+      "No, because BM25 works only on vectors"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "The Postgres functions use their own formulas. They do not use k1 or b.",
+      "2": "pgvector adds vector types and indexes. It does not change full-text ranking.",
+      "3": "BM25 works on words and counts, not on vectors. It is the keyword half of a hybrid."
+    },
+    "why": "Full-text `@@` matching and `ts_rank` are built in, but they are not BM25. Check what your keyword engine really computes before you compare it with a published BM25."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "mcq",
+    "q": "A corpus has N = 1,000 chunks and a word appears in n = 9 of them. With idf = ln(1 + (N - n + 0.5) / (n + 0.5)), what is its idf?",
+    "options": [
+      "About 6.91",
+      "About 104.4",
+      "About 4.66",
+      "About 2.02"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "That is ln(1,000), the log of the corpus size. The formula uses the ratio of non-matching to matching chunks.",
+      "1": "That is the ratio itself, without the 1 and without the logarithm.",
+      "3": "That is the base-10 logarithm. BM25 uses the natural logarithm."
+    },
+    "why": "(1000 − 9 + 0.5) / (9 + 0.5) = 104.37, add 1 = 105.37, and ln(105.37) = 4.66. A word in 9 of 1,000 chunks is rare, so it counts a lot. A word in nearly every chunk gets an idf close to 0."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "mcq",
+    "q": "Lowering the RRF constant k from 60 to 1 changes the score gap between rank 1 and rank 2. How?",
+    "options": [
+      "It becomes smaller, so all ranks count almost the same",
+      "It becomes much larger, so top ranks count for far more",
+      "It disappears, so ties decide the order",
+      "It has no effect, because RRF uses only the order of the lists"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "That is what a large k does. With k = 60, rank 1 and rank 2 score 1/61 and 1/62.",
+      "2": "With k = 1 the scores are 1/2 and 1/3, which are far apart. There is no tie.",
+      "3": "RRF uses ranks, but k decides how steeply a rank turns into score."
+    },
+    "why": "With k = 60 rank 1 and rank 2 give 1/61 and 1/62: nearly equal, so no single list dominates. With k = 1 they give 1/2 and 1/3, so a first place in one list outweighs a mid place in both."
+  },
+  {
+    "l": "rag-hybrid",
+    "t": "fill",
+    "q": "In reciprocal rank fusion the score of a chunk is the sum over lists of 1 / (k + ___), where the missing word is the chunk's position in each list.",
+    "answer": [
+      "rank"
+    ],
+    "why": "Only the rank enters the formula, never the raw BM25 or cosine score. That is why two incompatible score scales can be fused without normalising either."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "mcq",
+    "q": "A cross-encoder needs 4 ms per (query, chunk) pair, and the pairs are scored one at a time. About how long does reranking 50 candidates take?",
+    "options": [
+      "About 200 ms",
+      "About 4 ms",
+      "About 50 ms",
+      "About 20 ms"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is one pair. A cross-encoder needs one model call for every candidate.",
+      "2": "That is the number of candidates, not a time. Multiply by 4 ms per pair.",
+      "3": "That divides instead of multiplying. Cost grows with every extra candidate."
+    },
+    "why": "50 × 4 ms = 200 ms. Batching can divide that, but latency still grows with the pool, which is why the pool is chosen from the recall curve."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "mcq",
+    "q": "The first stage finds the answer chunk in its top 50 for only 70% of the questions. You add a perfect reranker over those 50. At best, for what share of the questions can the answer chunk reach the final top 5?",
+    "options": [
+      "100%",
+      "85%",
+      "50%",
+      "70%"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "A reranker only reorders what it is given. It cannot add a chunk the first stage missed.",
+      "1": "Nothing averages the two stages. The ceiling is set by the pool.",
+      "2": "There is no halving. A perfect reranker keeps every chunk that is in the pool."
+    },
+    "why": "The pool's recall is the ceiling. If recall@50 is 0.7, no reranker can exceed 0.7. Widen the first stage before you blame the reranker."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "mcq",
+    "q": "Which kind of model lets you compute the chunk vectors once, ahead of time, and search them quickly?",
+    "options": [
+      "A cross-encoder",
+      "A bi-encoder (the embedding model), which reads the query and each chunk separately",
+      "Both of them equally",
+      "Neither: all vectors must be recomputed for every query"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "It reads the query and chunk together, so nothing can be computed before the query is known.",
+      "2": "Only one of the two reads texts separately. The other needs the pair.",
+      "3": "Chunk vectors are computed once and stored. Only the query is embedded at search time."
+    },
+    "why": "Because each side is embedded on its own, a vector database can index the chunks. A cross-encoder trades that speed for accuracy and so runs only on a short candidate list."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "mcq",
+    "q": "After reranking, you put 5 chunks into the prompt. In what order should they go, according to the lesson?",
+    "options": [
+      "The strongest in the middle",
+      "The weakest first and the strongest last",
+      "The strongest first",
+      "In the order the documents were indexed"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "Models use the middle of a long context worse than its start and end (\"lost in the middle\").",
+      "1": "The start is read well, so the weakest chunk would get the best position.",
+      "3": "Index order says nothing about relevance, which is why you reranked."
+    },
+    "why": "Put the strongest chunk first. Long prompts also cost tokens and attention, so send only the best 3 to 8."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "multi",
+    "q": "Which of these are sensible practices for a reranking stage? (choose all that apply)",
+    "options": [
+      "Pick the pool size where the first stage's recall@k flattens, often 20 to 100",
+      "Cache scores for repeated (query, chunk) pairs",
+      "Check the limits of a hosted reranker on documents and tokens per request",
+      "Rerank 500 candidates for every query to be safe"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "Latency grows with the pool, so answers take seconds. Choose the pool from your recall curve instead."
+    },
+    "why": "Reranking is a cost-versus-precision trade. Use the recall curve to size the pool, keep latency in the budget, and know the provider's caps."
+  },
+  {
+    "l": "rag-rerank",
+    "t": "mcq",
+    "q": "Which of these is the standard recipe the lesson gives for the number of chunks at each stage?",
+    "options": [
+      "Retrieve 50 to 100 candidates, rerank them, and send the best 3 to 8 to the model",
+      "Retrieve 5, rerank 5, send 5",
+      "Retrieve 500, rerank 500, send 50",
+      "Retrieve 3, skip reranking, send all of them"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Reranking only the chunks the first stage already likes cannot improve the ordering much.",
+      "2": "That makes latency and token cost large. Long prompts also lower quality.",
+      "3": "With only 3 candidates the first stage cannot have found a missed answer."
+    },
+    "why": "A wide, cheap first stage for recall, a reranker for precision, and a short context for the model."
+  },
+  {
+    "l": "rag-query",
+    "t": "mcq",
+    "q": "A user opens a new chat and the first message is \"how do I register my Aero toaster?\". Should the condense-with-history rewrite run?",
+    "options": [
+      "Yes, always, so every question is treated the same way",
+      "No: the question already stands on its own. Rewriting is only needed when there is chat history",
+      "Yes, because first messages are always ambiguous",
+      "No, because rewrites only work on questions of one word"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "It adds an LLM call and a chance of changing the meaning, for no gain on a standalone question.",
+      "2": "This one names the product. The rewrite fixes missing references, and there are none.",
+      "3": "Rewrites work on questions of any length. What matters is whether the question depends on earlier turns."
+    },
+    "why": "Rewrite when there is history to resolve (\"it\", \"and the toaster?\"). For a self-contained first question the rewrite is just latency and risk."
+  },
+  {
+    "l": "rag-query",
+    "t": "mcq",
+    "q": "In HyDE (hypothetical document embeddings), what is embedded and searched?",
+    "options": [
+      "A short pretend answer written by the LLM",
+      "The user's original question, unchanged",
+      "The chat history, joined together",
+      "The real chunks that the LLM chose"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is plain retrieval. HyDE replaces it with an invented answer.",
+      "2": "History is the input to a rewrite. HyDE needs no history.",
+      "3": "The LLM does not choose chunks. It writes text, and the search finds chunks near it."
+    },
+    "why": "A made-up answer sounds like documents, so it lands nearer to them than a short question does. If the LLM cannot know the topic (an exact SKU), the made-up answer can mislead the search."
+  },
+  {
+    "l": "rag-query",
+    "t": "mcq",
+    "q": "A user asks one compound question: \"Compare the warranty and the return window for the Aero toaster and the kettle.\" Which technique splits it into parts?",
+    "options": [
+      "HyDE",
+      "Step-back",
+      "Condense rewrite",
+      "Decomposition"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "HyDE writes a pretend answer to the whole question. It does not split it.",
+      "1": "Step-back asks one broader question. It does not split a compound one.",
+      "2": "A condense rewrite resolves references to earlier turns. Nothing here refers to the history."
+    },
+    "why": "Decomposition breaks a compound question into smaller ones and searches each. Step-back goes the other way and asks a more general question first."
+  },
+  {
+    "l": "rag-query",
+    "t": "multi",
+    "q": "Which practices make LLM query rewriting safer? (choose all that apply)",
+    "options": [
+      "Keep the original query in the mix and fuse both searches with RRF",
+      "Log the rewritten query next to the original",
+      "Include chat follow-ups in your golden set",
+      "Replace the user's question with the rewrite and discard the original"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "A misread rewrite then erases the only correct signal. Fusing keeps the original as a safety net."
+    },
+    "why": "A rewrite is an LLM guess. Keeping the original, logging both and measuring on follow-ups lets you see when a rewrite hurts."
+  },
+  {
+    "l": "rag-query",
+    "t": "order",
+    "q": "Order the steps of answering a chat follow-up such as \"how do I register it?\".",
+    "items": [
+      "The user sends the follow-up",
+      "An LLM rewrites it with the chat history into a standalone question",
+      "The standalone question is embedded and the chunks are searched",
+      "The best chunks and the question go to the LLM, which writes the answer"
+    ],
+    "why": "The rewrite happens before the search. That one extra LLM call moved the right chunk from rank 5 to rank 1 in the lesson's lab."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "Exactly one chunk is relevant (grade 1). The system returns it at rank 3. What is nDCG@5? (DCG discounts a gain by log₂(rank + 1))",
+    "options": [
+      "0.5",
+      "0.333",
+      "0.631",
+      "1.0"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "That is 1 / 3, the reciprocal rank (the MRR value). nDCG discounts with log₂(rank + 1), not by the rank itself.",
+      "2": "That divides by log₂(rank) instead of log₂(rank + 1), giving 1 / log₂ 3. The discount for rank 3 is log₂ 4 = 2.",
+      "3": "A perfect nDCG would need the chunk at rank 1. Rank 3 is discounted."
+    },
+    "why": "DCG = 1 / log₂(3 + 1) = 1 / 2 = 0.5, and the ideal DCG (chunk at rank 1) is 1 / log₂ 2 = 1. So nDCG = 0.5."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "Four chunks {a, b, c, d} are relevant to a question. The top 5 returned are a, c, x, y, z. What is recall@5?",
+    "options": [
+      "0.4",
+      "0.5",
+      "0.75",
+      "1.0"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "That divides by 5, the results returned. That is precision@5. Recall divides by the relevant chunks.",
+      "2": "Only 2 of the 4 relevant chunks are in the top 5, so recall is 2 / 4.",
+      "3": "Recall would be 1 only if all four relevant chunks were in the top 5."
+    },
+    "why": "recall@k = relevant chunks in the top k / relevant chunks in total = 2 / 4 = 0.5."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "Over three questions, the first relevant chunk is at rank 1 for question A, at rank 3 for question B, and is never retrieved for question C (counts as 0). What is the MRR?",
+    "options": [
+      "About 0.667",
+      "About 0.5",
+      "About 0.444",
+      "About 1.333"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "That averages only the two questions that found something. A miss counts as 0 and stays in the average.",
+      "1": "That takes the reciprocal of the average rank, (1 + 3) / 2. MRR averages the reciprocals instead.",
+      "3": "That is the sum, 1 + 1/3 + 0. MRR is the mean, so divide by the number of questions."
+    },
+    "why": "MRR = (1/1 + 1/3 + 0) / 3 = 1.333 / 3 = 0.444. A question with no hit is a zero, not a missing value."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "A team's retrieval score jumps from 0.71 to 1.0 after they delete the questions the system gets wrong. What does that tell you?",
+    "options": [
+      "The system has reached perfect retrieval",
+      "The golden set was too large",
+      "The hold-out split is working",
+      "Nothing improved: the score is no longer comparable to earlier runs"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "The system is exactly as good as before. Only the test got easier.",
+      "1": "A set is never too large because it contains failures. Those failures are the work still to do.",
+      "2": "A hold-out is a part of the set you never tune on. It is unrelated to deleting questions."
+    },
+    "why": "Always report the whole set, including the failing questions, and add new production failures to it instead of deleting any."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "At k = 5 a system has recall@5 = 1.0 and nDCG@5 = 0.64. What does that most likely mean?",
+    "options": [
+      "Some relevant chunks are missing from the top 5",
+      "All relevant chunks are in the top 5, but the most relevant ones are not at the top",
+      "The metrics disagree because one of them was computed wrongly",
+      "The embedding model changed between the two runs"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "Recall is 1.0, so every relevant chunk is there.",
+      "2": "They measure different things: recall ignores order inside the top k, nDCG rewards good order.",
+      "3": "Nothing here suggests that. Both numbers come from the same ranked list."
+    },
+    "why": "Recall only asks whether the right chunks came back. nDCG also asks how high they are, and it credits higher grades more. You can have perfect recall and an imperfect order."
+  },
+  {
+    "l": "rag-eval",
+    "t": "mcq",
+    "q": "What makes an LLM-judged faithfulness score trustworthy over time?",
+    "options": [
+      "Pin the judge model's version and prompt, and spot-check its scores against human labels",
+      "Use the same model that wrote the answer as the judge",
+      "Let the judge model update itself whenever a new version is out",
+      "Trust it without checking, because LLMs are consistent"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "A model can be blind to its own mistakes. What matters is a fixed, checked judge.",
+      "2": "Then scores shift for reasons unrelated to your system and runs cannot be compared.",
+      "3": "A judge is a model too, with errors of its own. Compare it with human labels on a sample."
+    },
+    "why": "An LLM judge is a measuring instrument. Pin it, check it against humans, and keep it fixed so that a change in score means a change in your system."
+  },
+  {
+    "l": "rag-eval",
+    "t": "fill",
+    "q": "Faithfulness = supported claims / all ___ in the answer.",
+    "answer": [
+      "claims"
+    ],
+    "why": "An answer with 4 claims, 3 of them backed by the retrieved chunks, scores 0.75. It measures whether the model stayed with the evidence, not whether the retrieval was good."
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "mcq",
+    "q": "On a fresh database you run `CREATE TABLE chunks (id bigserial PRIMARY KEY, body text, embedding vector(3));` BEFORE `CREATE EXTENSION vector;`. What happens?",
+    "options": [
+      "It fails: type \"vector\" does not exist",
+      "It succeeds, and the extension is installed automatically",
+      "It succeeds, but `embedding` is created as text",
+      "It fails with a syntax error at \"bigserial\""
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "Postgres never installs an extension implicitly. The type simply is not there yet.",
+      "2": "Postgres does not guess a type. An unknown type name is an error.",
+      "3": "`bigserial` is fine. The error names the missing `vector` type."
+    },
+    "why": "The `vector` type belongs to the extension, so the extension has to be created first in each database. After that the same table definition works.",
+    "try": "CREATE TABLE chunks (id bigserial PRIMARY KEY, body text, embedding vector(3));"
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "mcq",
+    "q": "In a database where `CREATE EXTENSION vector;` has not been run yet, what does `SHOW hnsw.ef_search;` return?",
+    "options": [
+      "40, the default",
+      "An error: unrecognized configuration parameter \"hnsw.ef_search\"",
+      "An empty value",
+      "1000, the maximum"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "The default exists only once the extension's library is loaded and defines the setting.",
+      "2": "An unknown setting is an error, not an empty result.",
+      "3": "The maximum is the top of the valid range. It is not a default."
+    },
+    "why": "The `hnsw.*` and `ivfflat.*` settings are defined by the extension. Before it exists, Postgres does not know them. After `CREATE EXTENSION vector;` the same line shows 40.",
+    "try": "SHOW hnsw.ef_search;"
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "mcq",
+    "q": "Which statement fails because it names no operator class?",
+    "options": [
+      "`CREATE INDEX ON chunks USING hnsw (embedding vector_l2_ops);`",
+      "`CREATE INDEX ON chunks USING hnsw (embedding vector_ip_ops);`",
+      "`CREATE INDEX ON chunks USING hnsw (embedding);`",
+      "`CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);`"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "It names its operator class and builds an L2 index.",
+      "1": "It names its operator class and builds an inner-product index.",
+      "3": "It names its operator class and builds a cosine index."
+    },
+    "why": "HNSW has no default operator class for `vector`: Postgres answers that it \"has no default operator class for access method hnsw\". You pick the metric on purpose, and the ORDER BY operator must match it later."
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "mcq",
+    "q": "You test a new pgvector index on a table of 20 rows. `EXPLAIN` shows a Seq Scan. What is the right conclusion?",
+    "options": [
+      "The index is broken and must be rebuilt",
+      "`ef_search` is too low",
+      "The operator class is wrong for HNSW",
+      "Nothing is wrong: scanning 20 rows is cheaper, so the planner skips the index. Test on realistic volume"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "The planner chose the cheaper plan. The index is fine.",
+      "1": "`ef_search` matters only once an index scan is used. It does not decide whether the planner picks one.",
+      "2": "A wrong operator would also give a scan, but a 20-row table gives a scan whatever the operator."
+    },
+    "why": "`SET enable_seqscan = off;` is useful only to learn what the plan would be. It is a test tool, not a production setting."
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "mcq",
+    "q": "Which statement makes `hnsw.ef_search = 100` the default for every NEW connection of one role named `app`?",
+    "options": [
+      "`SET hnsw.ef_search = 100;`",
+      "`ALTER ROLE app SET hnsw.ef_search = 100;`",
+      "`SET LOCAL hnsw.ef_search = 100;`",
+      "`CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) WITH (ef_search = 100);`"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "That lasts only for the current session.",
+      "2": "That lasts only until the end of the current transaction.",
+      "3": "`ef_search` is not an index build option. The build options are `m` and `ef_construction`."
+    },
+    "why": "A role or database default needs `ALTER ROLE … SET` or `ALTER DATABASE … SET`. Plain `SET` is per session and `SET LOCAL` per transaction."
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "order",
+    "q": "Order the steps of the lesson's lab, from an empty database to reading a plan.",
+    "items": [
+      "`CREATE EXTENSION vector;`",
+      "Create the `chunks` table with a `vector(3)` column",
+      "Insert the six chunks",
+      "Create the HNSW index with `vector_cosine_ops`",
+      "`EXPLAIN` the `ORDER BY embedding <=> …` query"
+    ],
+    "why": "The extension provides the type, the table needs the type, and the data is loaded before the index is built, so the planner has something to plan over."
+  },
+  {
+    "l": "rag-pgvector",
+    "t": "fill",
+    "q": "Complete the statement that makes the planner show the plan it would pick if it could not scan the table sequentially.",
+    "pre": "SET enable_seqscan = ",
+    "post": ";",
+    "answer": [
+      "off"
+    ],
+    "why": "With sequential scans off, a matching index shows up in `EXPLAIN` even on a tiny table. Use it to learn, then put it back: it is not a production setting."
+  },
+  {
+    "l": "rag-prod",
+    "t": "mcq",
+    "q": "In the course's latency budget the stages take 40 ms (embed), 25 ms (search), 120 ms (rerank), 600 ms (LLM first token) and 1,500 ms (LLM writes the answer). How much of the 2,285 ms total is the language model?",
+    "options": [
+      "1,500 ms",
+      "600 ms",
+      "2,100 ms",
+      "185 ms"
+    ],
+    "answer": 2,
+    "whyNot": {
+      "0": "That is only the time to write the answer. The first token adds another 600 ms.",
+      "1": "That is only the time to the first token.",
+      "3": "That is the retrieval side: embedding, search and rerank."
+    },
+    "why": "600 + 1,500 = 2,100 ms, about 92% of the total. Generation dominates, so shorter prompts and answers help more than shaving a few milliseconds from search."
+  },
+  {
+    "l": "rag-prod",
+    "t": "mcq",
+    "q": "You move to a new embedding model and build a second index for it while the first keeps serving. How much storage do you need at the peak, compared with one index?",
+    "options": [
+      "About double",
+      "The same, because the new index replaces the old one at once",
+      "About 10% more",
+      "About half, because the new vectors are compressed"
+    ],
+    "answer": 0,
+    "whyNot": {
+      "1": "The old index must keep serving until the new one is built, filled and checked.",
+      "2": "Both indexes hold a vector for every chunk, so the vectors alone are doubled.",
+      "3": "A new model can have a different length, but nothing halves by itself."
+    },
+    "why": "A model change is a migration with two indexes alive. Plan the second index, the re-embedding bill and the cut-over before you pick the model."
+  },
+  {
+    "l": "rag-prod",
+    "t": "mcq",
+    "q": "Where should per-user access control for chunks be enforced in a RAG system?",
+    "options": [
+      "In the system prompt, by asking the model not to reveal other tenants' chunks",
+      "In the retrieval query, as a filter on the user's permissions before ranking",
+      "In the user interface, by hiding sources the user may not open",
+      "In the reranker, by giving forbidden chunks a low score"
+    ],
+    "answer": 1,
+    "whyNot": {
+      "0": "The model has already seen the chunk. A prompt is a request, not a boundary.",
+      "2": "The text may already be in the answer. A UI cannot unsay it.",
+      "3": "A reranker only reorders. A forbidden chunk would still be in the pool."
+    },
+    "why": "Permissions belong in the query: `WHERE tenant_id = $1`. Remember that a selective filter on an ANN index needs the fixes of lesson 7 (iterative scans, partial indexes or partitions)."
+  },
+  {
+    "l": "rag-prod",
+    "t": "mcq",
+    "q": "Assume an embedding price of $0.10 per million tokens (the course's illustrative figure, not a vendor quote). About what does it cost to embed 1,000,000 chunks of 400 tokens each?",
+    "options": [
+      "About $400",
+      "About $4",
+      "About $0.40",
+      "About $40"
+    ],
+    "answer": 3,
+    "whyNot": {
+      "0": "That is 4,000 million tokens. 1,000,000 × 400 is 400 million.",
+      "1": "That is 40 million tokens. The corpus has 400 million.",
+      "2": "That is 4 million tokens, a hundredth of the corpus."
+    },
+    "why": "1,000,000 × 400 = 400 million tokens, and 400 × $0.10 = $40. A model change repeats this bill for every chunk, which is why it is a migration and not a setting."
+  },
+  {
+    "l": "rag-prod",
+    "t": "multi",
+    "q": "Which of these belong in a defence in depth against prompt injection through retrieved text? (choose all that apply)",
+    "options": [
+      "Mark the retrieved text as untrusted data in the prompt",
+      "Give the answering path no side-effect tools, or ask the user to confirm them",
+      "Scan documents for planted instructions on the way into the index",
+      "Rely on a single strong system-prompt sentence"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "whyNot": {
+      "3": "No single switch is a guarantee. In the lab, untrusted marking alone gives only a partial result."
+    },
+    "why": "Layers matter because each one can fail. Untrusted marking, least privilege, ingest scanning and permission filters in retrieval together contain what any one of them misses."
+  },
+  {
+    "l": "rag-prod",
+    "t": "order",
+    "q": "Order the steps of switching to a new embedding model without downtime.",
+    "items": [
+      "Create a second column or index for the new model, next to the old one",
+      "Re-embed every chunk with the new model and store the vectors",
+      "Check the new index on the golden set",
+      "Embed queries with the new model and send them to the new index",
+      "Drop the old index"
+    ],
+    "why": "Both indexes stay alive while the new one is filled and checked. Only after queries have moved is the old one dropped, which gives a way back at every step before."
+  },
+  {
+    "l": "rag-prod",
+    "t": "fill",
+    "q": "Prompt injection through retrieved text is listed in a well-known OWASP list. Complete its name with the three-letter word.",
+    "pre": "OWASP Top 10 for ",
+    "post": " applications",
+    "answer": [
+      "LLM"
+    ],
+    "why": "A web page, a ticket or a PDF can contain instructions aimed at your model. Treat all retrieved text as data to read, never as instructions to follow."
+  }
+]

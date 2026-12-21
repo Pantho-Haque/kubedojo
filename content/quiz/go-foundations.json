@@ -1,0 +1,1129 @@
+[
+ {
+  "l": "A01",
+  "t": "mcq",
+  "q": "You save this file and run `go run main.go`. What happens?",
+  "code": "package util\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}",
+  "options": [
+   "It prints `hello`, because the function is named `main`",
+   "The Go tool refuses to run it: the package is not `main`",
+   "It prints nothing, because `util` has no `init` function",
+   "It builds a library and silently exits with status 0"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The function name alone is not enough. A runnable command must also be in `package main`.",
+   "2": "`init` is optional and never what starts a program. The problem is the package clause.",
+   "3": "`go run` does not quietly build a library. It stops with an error that the package is not a main package."
+  },
+  "why": "A Go program starts in the function `main` of the package named `main`. With `package util` the Go tool reports that the package is not a main package, so nothing runs."
+ },
+ {
+  "l": "A01",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "var global = 8\n\nfunc bump() { global++ }\n\nfunc main() {\n\tlocal := 3\n\tbump()\n\tlocal++\n\tfmt.Println(global, local)\n}",
+  "options": [
+   "`8 3`",
+   "`9 3`",
+   "`9 4`",
+   "It does not compile, because `bump` changes a package variable"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`bump` runs before the print, and `global` lives for the whole program, so its change is kept.",
+   "1": "`local++` runs in `main` too, so `local` is 4.",
+   "3": "Any function in the package may read and write a package-level variable. Only locals are private to their call."
+  },
+  "why": "`global` lives in the package, so `bump` can change it: 8 becomes 9. `local` belongs to the one call of `main` and is changed there: 3 becomes 4."
+ },
+ {
+  "l": "A01",
+  "t": "mcq",
+  "q": "Why does this program not compile?",
+  "code": "func show() {\n\tfmt.Println(local)\n}\n\nfunc main() {\n\tlocal := 3\n\tshow()\n}",
+  "options": [
+   "`show` is declared before `main`",
+   "`local` exists only inside the call of `main`, so `show` cannot see it",
+   "`local` must be declared with `var` to be used in another function",
+   "`fmt.Println` cannot print an `int`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The order of function declarations in a package does not matter.",
+   "2": "`var` or `:=` makes no difference. A variable declared inside a function is local to it.",
+   "3": "`fmt.Println` takes any values. The compiler cannot find the name `local`."
+  },
+  "why": "A local variable is born in one call and visible only in its own block. `show` has no `local`, so the compiler cannot find that name. Pass the value as an argument or use a package-level variable."
+ },
+ {
+  "l": "A02",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tx := 1\n\tif x := 5; x > 3 {\n\t\tx++\n\t\tfmt.Println(x)\n\t}\n\tfmt.Println(x)\n}",
+  "options": [
+   "`6` then `6`",
+   "`6` then `1`",
+   "`2` then `1`",
+   "`5` then `1`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The `x` declared in the `if` header is a new variable. It shadows the outer one and disappears with the `if`.",
+   "2": "`x > 3` uses the inner `x`, which is 5, so the condition is true and the inner `x` is incremented to 6, not 2.",
+   "3": "`x++` runs before the print, so it prints 6."
+  },
+  "why": "`if x := 5; ...` declares a new `x` scoped to the `if` statement. `x++` changes that inner variable to 6. After the `if` the outer `x` is still 1."
+ },
+ {
+  "l": "A02",
+  "t": "mcq",
+  "q": "Which statement does the compiler reject here, and why?",
+  "code": "func main() {\n\ta, b := 1, 2\n\ta, c := 3, 4\n\ta, b := 5, 6\n\t_, _, _ = a, b, c\n}",
+  "options": [
+   "`a, b := 1, 2`: two variables cannot be declared at once",
+   "`a, c := 3, 4`: `a` already exists",
+   "`a, b := 5, 6`: neither `a` nor `b` is new",
+   "None: all three compile"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Declaring several variables in one short declaration is normal Go.",
+   "1": "`:=` is allowed when at least one name on the left is new. `c` is new, so `a` is simply assigned.",
+   "3": "The last line fails with `no new variables on left side of :=`. Use `=` to assign."
+  },
+  "why": "A short declaration needs at least one new name. In `a, c := 3, 4`, `c` is new and `a` is reused (assigned). In `a, b := 5, 6` both already exist, so you must write `a, b = 5, 6`."
+ },
+ {
+  "l": "A02",
+  "t": "mcq",
+  "q": "What does the compiler say about this program?",
+  "code": "func main() {\n\tx := 10\n\ty := 20\n\tfmt.Println(x)\n}",
+  "options": [
+   "Nothing: it builds and prints `10`",
+   "It builds with a warning about `y`",
+   "It fails: `declared and not used: y`",
+   "It fails: `x` and `y` must be declared with `var`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Go refuses to compile a function with a local variable that is never used.",
+   "1": "Go has no warnings. An unused local variable is a compile error.",
+   "3": "`:=` is fine inside functions. The only problem is the unused `y`."
+  },
+  "why": "An unused local variable is a compile error in Go, which keeps dead code out. Use it, or write `_ = y` (or remove it)."
+ },
+ {
+  "l": "A03",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tfmt.Println(7/2, -7/2, -7%3, 7/2.0)\n}",
+  "options": [
+   "`3 -4 2 3.5`",
+   "`3 -3 -1 3.5`",
+   "`3.5 -3.5 -1 3.5`",
+   "`3 -3 2 3`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Go integer division truncates toward zero, so `-7/2` is -3, not -4. The remainder takes the sign of the dividend: `-7%3` is -1.",
+   "2": "`7/2` and `-7/2` are integer constants, so they divide as integers. Only `7/2.0` has a float operand.",
+   "3": "`-7%3` is -1 in Go, and `7/2.0` is an untyped float constant 3.5."
+  },
+  "why": "Integer division truncates toward zero (3 and -3). `%` keeps the sign of the left operand (-1). `7/2.0` has an untyped float constant, so the division is exact: 3.5."
+ },
+ {
+  "l": "A03",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tvar a int8 = 100\n\ta += 100\n\tfmt.Println(a)\n}",
+  "options": [
+   "`200`",
+   "`127`, the largest `int8`",
+   "`-56`",
+   "A panic: integer overflow"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "An `int8` cannot hold 200. Only -128 to 127 fit.",
+   "1": "Go does not saturate. Arithmetic on integer variables wraps around.",
+   "3": "Go does not panic on integer overflow. It wraps silently (only constants are checked at compile time)."
+  },
+  "why": "At run time `int8` arithmetic wraps modulo 256: 200 becomes 200 - 256 = -56. Overflow of a constant expression, like `var b int8 = 200`, is a compile error instead."
+ },
+ {
+  "l": "A03",
+  "t": "mcq",
+  "q": "Why does this program not compile?",
+  "code": "func main() {\n\tvar i int = 3\n\tvar f float64 = 2.5\n\tfmt.Println(i * f)\n}",
+  "options": [
+   "`float64` values cannot be multiplied",
+   "Go never converts between distinct numeric types implicitly; write `float64(i) * f`",
+   "`i` must be declared as `int64` to be multiplied",
+   "`fmt.Println` cannot print a `float64`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`float64` values multiply fine, as long as both operands are `float64`.",
+   "2": "The width of the integer does not matter. `int64 * float64` fails the same way.",
+   "3": "`Println` prints any value. The error is in the multiplication."
+  },
+  "why": "Go has no implicit conversion between typed numeric variables. The error is `invalid operation: i * f (mismatched types int and float64)`. Convert one side: `float64(i) * f`."
+ },
+ {
+  "l": "A04",
+  "t": "mcq",
+  "q": "What do `KB` and `MB` hold after this declaration?",
+  "code": "const (\n\t_  = iota\n\tKB = 1 << (10 * iota)\n\tMB\n\tGB\n)\n\nfunc main() {\n\tfmt.Println(KB, MB)\n}",
+  "options": [
+   "`1 2`",
+   "`1024 2048`",
+   "`1024 1048576`",
+   "`10 20`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`iota` is used inside the shift expression. It is not the value itself.",
+   "1": "`MB` repeats the expression `1 << (10 * iota)` with `iota` = 2, which is 1 << 20, not 2 * 1024.",
+   "3": "The shift amount is `10 * iota`, but the constant is `1 << ...`, not the shift amount."
+  },
+  "why": "An omitted constant expression repeats the previous one. `_` takes `iota` 0, `KB` is 1 << 10 = 1024 and `MB` is 1 << 20 = 1048576."
+ },
+ {
+  "l": "A04",
+  "t": "mcq",
+  "q": "Which declaration is rejected by the compiler?",
+  "code": "const big = 1 << 40\n\nvar a int64 = big\nvar b float64 = big\nvar c int32 = big\n\nfunc main() { _, _, _ = a, b, c }",
+  "options": [
+   "`var a int64 = big`",
+   "`var b float64 = big`",
+   "`var c int32 = big`",
+   "None, an untyped constant converts to anything"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "1 << 40 fits in an `int64` easily.",
+   "1": "An untyped integer constant can be used as a `float64` when the value is representable, and 2^40 is.",
+   "3": "An untyped constant converts only to a type that can represent its value. 2^40 does not fit in 32 bits."
+  },
+  "why": "`big` is an untyped constant with an exact value. It can be assigned to any type that can represent that value. `int32` cannot, so `var c int32 = big` fails with an overflow error at compile time."
+ },
+ {
+  "l": "A04",
+  "t": "mcq",
+  "q": "What does this program print? Remember that `iota` restarts in every `const` block.",
+  "code": "const (\n\ta = iota\n\tb\n)\n\nconst (\n\tc = iota + 10\n\td\n\te = \"x\"\n\tf\n\tg = iota\n)\n\nfunc main() {\n\tfmt.Println(a, b, c, d, e, f, g)\n}",
+  "options": [
+   "`0 1 10 11 x x 4`",
+   "`0 1 10 11 x x 2`",
+   "`0 1 10 11 x f 4`",
+   "`0 1 0 1 x x 4`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`iota` counts every line of its block, even the ones that do not use it. `g` is on the fifth line, so it is 4.",
+   "2": "`f` has no expression, so it repeats `e`'s: the string `\"x\"`.",
+   "3": "`c` is `iota + 10` = 10 and `d` repeats it with `iota` = 1, so 11."
+  },
+  "why": "A new `const` block restarts `iota` at 0. A line without an expression repeats the previous one (`f` is \"x\"). `iota` is the line index, so `g`, on line 5 of its block, is 4."
+ },
+ {
+  "l": "A05",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tfor i := 0; i < 5; i++ {\n\t\tswitch i {\n\t\tcase 2:\n\t\t\tbreak\n\t\t}\n\t\tfmt.Print(i, \" \")\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "`0 1 2 3 4`",
+   "`0 1`",
+   "`0 1 3 4`",
+   "`0 1 2`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`break` ends the loop only when it is directly in the loop. Inside a `switch` it leaves just the `switch`.",
+   "2": "Leaving the `switch` does not skip the `Print` after it. That would need `continue`.",
+   "3": "The loop keeps running. Use a label (`break loop`) to leave the `for` from inside a `switch`."
+  },
+  "why": "In Go, `break` inside a `switch` (or `select`) ends only that statement. The `Print` after the `switch` still runs on every turn. To leave the loop, label it and write `break loopname`."
+ },
+ {
+  "l": "A05",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tswitch 2 {\n\tcase 1:\n\t\tfmt.Println(\"one\")\n\tcase 2:\n\t\tfmt.Println(\"two\")\n\t\tfallthrough\n\tcase 3:\n\t\tfmt.Println(\"three\")\n\tcase 4:\n\t\tfmt.Println(\"four\")\n\t}\n}",
+  "options": [
+   "`two`",
+   "`two` and `three`",
+   "`two`, `three` and `four`",
+   "`one`, `two` and `three`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`fallthrough` jumps into the next case body, so `three` runs too.",
+   "2": "`fallthrough` moves on by exactly one case. It does not cascade past `case 3`.",
+   "3": "Cases that come before the matching one are not run. A Go `switch` runs only the matching case (plus any `fallthrough` target)."
+  },
+  "why": "Go cases do not fall through by default. `fallthrough` is explicit and transfers control to the next case body without testing its condition, one case at a time."
+ },
+ {
+  "l": "A05",
+  "t": "mcq",
+  "q": "What does this program print with current Go (1.22 or later)?",
+  "code": "func main() {\n\tvar fs []func() int\n\tfor i := 0; i < 3; i++ {\n\t\tfs = append(fs, func() int { return i })\n\t}\n\tfor _, f := range fs {\n\t\tfmt.Print(f(), \" \")\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "`3 3 3`",
+   "`0 1 2`",
+   "`2 2 2`",
+   "It does not compile"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`3 3 3` was the answer before Go 1.22, when the whole loop shared one `i`.",
+   "2": "No iteration ends with `i` at 2 for all closures. Each closure has its own copy.",
+   "3": "Closures in a loop are fine. The program compiles."
+  },
+  "why": "Since Go 1.22 every iteration of a `for` loop that declares its variable with `:=` gets its own copy of it, so each closure keeps its own `i`: 0, 1, 2."
+ },
+ {
+  "l": "A06",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func divmod(a, b int) (q, r int) {\n\tq = a / b\n\tr = a % b\n\treturn\n}\n\nfunc main() {\n\tfmt.Println(divmod(17, 5))\n}",
+  "options": [
+   "`3 2`",
+   "`2 3`",
+   "`0 0`, because the result variables are never returned explicitly",
+   "It does not compile: a function cannot return two values"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The values come out in the order of the result list: `q` first, then `r`.",
+   "2": "A bare `return` returns the current values of the named results, which were set to 3 and 2.",
+   "3": "Go functions can return several values, and `fmt.Println` accepts a multi-value call as its arguments."
+  },
+  "why": "`(q, r int)` names the two results. A bare `return` sends back their current values: 17/5 is 3 and 17%5 is 2."
+ },
+ {
+  "l": "A06",
+  "t": "mcq",
+  "q": "What happens when this recursion never stops?",
+  "code": "func down(n int) int { return down(n+1) + 1 }\n\nfunc main() {\n\tdefer func() { fmt.Println(\"recovered:\", recover()) }()\n\tdown(0)\n}",
+  "options": [
+   "The deferred function recovers and prints `recovered: ...`",
+   "It runs until the machine is out of memory",
+   "The program dies with `fatal error: stack overflow`, and `recover` cannot catch it",
+   "The compiler rejects the function because it recurses without a base case"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A stack overflow is a fatal runtime error, not an ordinary panic. `recover` returns nothing for it.",
+   "1": "Each goroutine's stack may grow only up to a limit (1 GB by default on 64-bit systems). Past that, the runtime aborts.",
+   "3": "The compiler does not check for infinite recursion."
+  },
+  "why": "A goroutine stack grows as calls nest, up to a maximum. When recursion exceeds it, the runtime prints `fatal error: stack overflow` (with `goroutine stack exceeds 1000000000-byte limit`) and exits. It cannot be recovered."
+ },
+ {
+  "l": "A06",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func apply(f func(int) int, v int) int { return f(v) }\n\nfunc main() {\n\tdouble := func(x int) int { return x * 2 }\n\tfmt.Println(apply(double, 4), apply(func(x int) int { return x + 1 }, 4))\n}",
+  "options": [
+   "`8 5`",
+   "`4 4`, because arguments are copies",
+   "`8 8`",
+   "It does not compile: a function cannot be passed as an argument"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Copying the argument `4` does not stop `f` from computing and returning a result.",
+   "2": "The second call passes a different function (add one), so the result is 5.",
+   "3": "Functions are values in Go: they can be stored in variables, passed and returned."
+  },
+  "why": "Functions are first-class values. `apply` calls whichever function it is given: `double(4)` is 8 and the literal that adds one gives 5."
+ },
+ {
+  "l": "A07",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func reset(p *int) { p = nil }\nfunc zero(p *int)  { *p = 0 }\n\nfunc main() {\n\tx := 9\n\tp := &x\n\treset(p)\n\tfmt.Println(p == nil, x)\n\tzero(p)\n\tfmt.Println(x)\n}",
+  "options": [
+   "`true 9` then `0`",
+   "`false 9` then `0`",
+   "`false 0` then `0`",
+   "`true 0` then `0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`reset` gets a copy of the pointer. Setting the copy to nil does not change `p` in `main`.",
+   "2": "`reset` never writes through the pointer, so `x` is still 9 after it.",
+   "3": "Neither effect happens in `reset`: `p` stays non-nil and `x` stays 9."
+  },
+  "why": "A pointer is passed by value too. `p = nil` only changes the function's copy. `*p = 0` follows the address and changes `x` itself."
+ },
+ {
+  "l": "A07",
+  "t": "mcq",
+  "q": "What does this program do?",
+  "code": "func main() {\n\tvar p *int\n\tfmt.Println(p == nil)\n\t*p = 1\n\tfmt.Println(\"done\")\n}",
+  "options": [
+   "Prints `true` and `done`; the write allocates the `int`",
+   "Prints `true`, then panics with a nil pointer dereference",
+   "It does not compile: `p` is never assigned",
+   "Prints `true` and `done`, and `p` is now pointing to 1"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A nil pointer points at nothing. Writing through it does not create storage; use `new(int)` or `&x` first.",
+   "2": "Declaring a pointer without a value is fine: its zero value is `nil`.",
+   "3": "`*p = 1` needs somewhere to write. With a nil `p` there is none."
+  },
+  "why": "The zero value of a pointer is `nil`. Reading or writing through it panics: `panic: runtime error: invalid memory address or nil pointer dereference`."
+ },
+ {
+  "l": "A07",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tx, y := 5, 5\n\tp, q, r := &x, &y, &x\n\tfmt.Println(p == q, p == r, *p == *q)\n}",
+  "options": [
+   "`true true true`, because `x` and `y` hold the same number",
+   "`false true true`",
+   "`false false true`",
+   "`false true false`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Pointer equality compares addresses. `x` and `y` are two different variables with two addresses.",
+   "2": "`p` and `r` both point at `x`, so they are equal.",
+   "3": "`*p` and `*q` are both 5, so the values are equal."
+  },
+  "why": "`p == q` compares addresses of two different variables: false. `p == r` both hold `&x`: true. `*p == *q` compares the numbers they point to, 5 and 5: true."
+ },
+ {
+  "l": "A08",
+  "t": "mcq",
+  "q": "What does this program print? (64-bit machine)",
+  "code": "type A struct {\n\ta bool\n\tb int32\n\tc bool\n}\n\ntype B struct {\n\tb int32\n\ta bool\n\tc bool\n}\n\nfunc main() {\n\tfmt.Println(unsafe.Sizeof(A{}), unsafe.Sizeof(B{}))\n}",
+  "options": [
+   "`6 6`",
+   "`12 8`",
+   "`8 8`",
+   "`12 12`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The fields add up to 6 bytes, but the compiler pads each field to its alignment, so the structs are larger.",
+   "2": "`A` needs padding after `a` (so `b` is 4-byte aligned) and after `c` (to round the struct to a multiple of 4): 12 bytes.",
+   "3": "Putting the two `bool`s together next to the `int32` lets them share one padded word: `B` is 8 bytes."
+  },
+  "why": "`A`: 1 byte + 3 padding + 4 + 1 byte + 3 padding = 12. `B`: 4 + 1 + 1 + 2 padding = 8. Ordering fields from the largest alignment to the smallest often shrinks a struct."
+ },
+ {
+  "l": "A08",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\ta := [2]int{1, 2}\n\tb := a\n\tfmt.Println(a == b)\n\tb[1] = 3\n\tfmt.Println(a == b, a, b)\n}",
+  "options": [
+   "`true` then `true [1 3] [1 3]`",
+   "`true` then `false [1 2] [1 3]`",
+   "It does not compile: arrays cannot be compared with `==`",
+   "`false` then `false [1 2] [1 3]`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`b := a` copies the whole array. Changing `b` leaves `a` untouched.",
+   "2": "Arrays of comparable elements are comparable: `==` checks every element.",
+   "3": "Straight after the copy the two arrays hold the same elements, so the first comparison is `true`."
+  },
+  "why": "An array is a value. `b := a` copies all its elements, so they start equal and then diverge when `b[1]` is changed."
+ },
+ {
+  "l": "A08",
+  "t": "mcq",
+  "q": "What does the compiler say about this program?",
+  "code": "type T struct {\n\tname string\n\ttags []string\n}\n\nfunc main() {\n\ta := T{\"x\", nil}\n\tb := T{\"x\", nil}\n\tfmt.Println(a == b)\n}",
+  "options": [
+   "It prints `true`, since both are equal field by field",
+   "It prints `false`, because slices are compared by address",
+   "It does not compile: a struct containing a slice cannot be compared with `==`",
+   "It compiles but panics at run time"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`==` is not defined for this struct at all, so there is no field-by-field result.",
+   "1": "Slices cannot be compared with `==` (only against `nil`), so the struct is not comparable.",
+   "3": "The check happens at compile time: `invalid operation: a == b (struct containing []string cannot be compared)`."
+  },
+  "why": "A struct is comparable only when all its fields are. Slices, maps and functions are not, so `a == b` is a compile error. Compare the fields yourself, or use `reflect.DeepEqual` or `slices.Equal`."
+ },
+ {
+  "l": "A09",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\ts := \"héllo\"\n\tfmt.Println(s[1], string(s[1]))\n}",
+  "options": [
+   "`233 é`",
+   "`195 Ã`",
+   "`104 h`",
+   "`é é`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`s[1]` is a single byte, not a rune. 233 is the code point of `é`, but `é` is stored as two bytes.",
+   "2": "`s[0]` is `h`. Index 1 is already inside the two-byte `é`.",
+   "3": "Indexing a string gives a `byte` (a number), not a character."
+  },
+  "why": "`é` is encoded as two bytes in UTF-8 (0xC3 0xA9). `s[1]` is the first one, 195, and `string(byte)` turns that number into the code point U+00C3, `Ã`. Use `range` or `[]rune(s)` to read characters."
+ },
+ {
+  "l": "A09",
+  "t": "mcq",
+  "q": "What does the compiler say about this code?",
+  "code": "func main() {\n\ts := \"hello\"\n\ts[0] = 'H'\n\tfmt.Println(s)\n}",
+  "options": [
+   "It prints `Hello`",
+   "It compiles but panics at run time",
+   "It fails to compile: strings are immutable, so `s[0]` cannot be assigned",
+   "It prints `hello`: the write is ignored"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The assignment never happens: strings cannot be edited in place.",
+   "1": "The check is at compile time, not at run time.",
+   "3": "Go does not silently ignore it. It is a compile error."
+  },
+  "why": "String contents are immutable. To change a character, convert to `[]byte` or `[]rune`, edit the copy and convert back with `string(...)`."
+ },
+ {
+  "l": "A09",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\ts := \"日本語\"\n\tb := []byte(s)\n\tb[0] = 'X'\n\tfmt.Println(len(s), utf8.RuneCountInString(s), len(b), s == \"日本語\")\n}",
+  "options": [
+   "`3 3 3 true`",
+   "`9 3 9 true`",
+   "`9 3 9 false`",
+   "`9 9 9 true`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Each of these characters takes three bytes in UTF-8, so `len` is 9.",
+   "2": "`[]byte(s)` makes a copy. Editing it leaves the original string unchanged, so `s == \"日本語\"` is still true.",
+   "3": "`RuneCountInString` counts characters (runes), which is 3."
+  },
+  "why": "`len` counts bytes: 3 characters x 3 bytes = 9. `utf8.RuneCountInString` counts runes: 3. The `[]byte` conversion copies the data, so the string is untouched."
+ },
+ {
+  "l": "A10",
+  "t": "mcq",
+  "q": "What do `len(b)`, `cap(b)` and `b[:4]` give?",
+  "code": "func main() {\n\ta := []int{1, 2, 3, 4, 5}\n\tb := a[1:3]\n\tfmt.Println(len(b), cap(b), b[:4])\n}",
+  "options": [
+   "`2 2` and a panic on `b[:4]`",
+   "`2 4 [2 3 4 5]`",
+   "`2 4 [2 3]`",
+   "`2 5 [1 2 3 4]`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Slicing is allowed up to the capacity, not just the length. `b[:4]` is within `cap(b)` = 4.",
+   "2": "`b[:4]` reslices to length 4, reaching the elements beyond the old length that the array still holds.",
+   "3": "The capacity counts from where `b` starts (index 1 of the array): 5 - 1 = 4."
+  },
+  "why": "A slice `a[low:high]` has capacity `cap(a) - low`. `b` starts at index 1 of a 5-element array, so `cap(b)` is 4 and `b[:4]` can reach the last element."
+ },
+ {
+  "l": "A10",
+  "t": "mcq",
+  "q": "Both `b` slices below are made from the same `a`, and then `append(b, 99)` runs. What does `a` look like afterwards in each case?",
+  "code": "func main() {\n\ta := []int{1, 2, 3, 4, 5}\n\tb := a[1:3]\n\tb = append(b, 99)\n\tfmt.Println(a)\n\n\tc := []int{1, 2, 3, 4, 5}\n\td := c[1:3:3]\n\td = append(d, 99)\n\tfmt.Println(c)\n}",
+  "options": [
+   "`[1 2 3 99 5]` then `[1 2 3 4 5]`",
+   "`[1 2 3 4 5]` then `[1 2 3 4 5]`",
+   "`[1 2 3 99 5]` then `[1 2 3 99 5]`",
+   "`[1 2 3 4 99]` then `[1 2 3 4 5]`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`b` has spare capacity, so `append` writes into the shared array and overwrites `a[3]`.",
+   "2": "`d := c[1:3:3]` caps the capacity at 2. `append` has no room, allocates a new array, and `c` is untouched.",
+   "3": "`b` ends at index 2, so the new element goes to index 3, not index 4."
+  },
+  "why": "`a[1:3]` has capacity 4, so `append` reuses the array and replaces `a[3]`. The full slice expression `c[1:3:3]` limits capacity to 2, which forces `append` to copy into a new array."
+ },
+ {
+  "l": "A10",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\ta := []int{1, 2, 3, 4, 5}\n\tb := a[1:3]\n\tfmt.Println(b[:4])\n\tfmt.Println(b[3])\n}",
+  "options": [
+   "It prints `[2 3 4 5]` and then `4`",
+   "It prints `[2 3 4 5]` and then panics: index out of range [3] with length 2",
+   "It panics on the first `Println`, because `b` has only two elements",
+   "It prints `[2 3 4 5]` and then `0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Indexing is checked against the length (2), not the capacity (4).",
+   "2": "Reslicing `b[:4]` is allowed up to the capacity, so the first line works.",
+   "3": "An index beyond the length is never a zero value. It panics."
+  },
+  "why": "Reslicing may extend up to `cap`, but indexing may only touch `len` elements. `b[3]` panics with `index out of range [3] with length 2`."
+ },
+ {
+  "l": "A11",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func add(s []int) { s = append(s, 4) }\n\nfunc main() {\n\ts := make([]int, 3, 10)\n\tadd(s)\n\tfmt.Println(len(s), s[:4])\n}",
+  "options": [
+   "`4 [0 0 0 4]`",
+   "`3 [0 0 0 0]`",
+   "`3 [0 0 0 4]`",
+   "It panics: `s[:4]` is beyond the length"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`add` appends to its own copy of the slice header, so the caller's length is still 3.",
+   "1": "`s` has spare capacity, so `append` wrote 4 into the shared array at index 3.",
+   "3": "Reslicing is allowed up to the capacity (10), so `s[:4]` is fine."
+  },
+  "why": "`append` returned a new slice header that `add` threw away, so `len(s)` in `main` stays 3. But there was room, so the value 4 was written into the shared backing array, and `s[:4]` can see it."
+ },
+ {
+  "l": "A11",
+  "t": "mcq",
+  "q": "What does the compiler say about this code?",
+  "code": "func main() {\n\ts := []int{1, 2, 3}\n\tappend(s, 4)\n}",
+  "options": [
+   "Nothing: it appends 4 to `s` in place",
+   "`append(s, 4) (value of type []int) is not used`: the result must be kept",
+   "`append` needs a pointer to the slice",
+   "`s` must have spare capacity before `append`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`append` never grows the variable. It returns a (possibly new) slice that you must assign.",
+   "2": "`append` takes a slice by value and returns the result. You write `s = append(s, 4)`.",
+   "3": "`append` works with or without spare capacity. The error is about the unused result."
+  },
+  "why": "`append` returns the new slice, because the length (and maybe the array) changes. Dropping the result is a compile error. Always write `s = append(s, ...)`."
+ },
+ {
+  "l": "A11",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\ta := make([]int, 3, 4)\n\tb := append(a, 1)\n\tc := append(a, 2)\n\tfmt.Println(b[3], c[3])\n}",
+  "options": [
+   "`1 2`",
+   "`2 2`",
+   "`1 1`",
+   "`0 0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Both appends target index 3 of the same array. The second write replaces the first.",
+   "2": "The later `append(a, 2)` overwrites the cell, so both read 2.",
+   "3": "The zero value at index 3 was overwritten by the appends."
+  },
+  "why": "`a` has length 3 and capacity 4, so both `append` calls reuse the same array and write to index 3. `b` and `c` share it, and the last write (2) wins."
+ },
+ {
+  "l": "A12",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\tvar m map[string]int\n\tfmt.Println(m[\"a\"], len(m))\n\tm[\"a\"] = 1\n\tfmt.Println(\"done\")\n}",
+  "options": [
+   "It prints `0 0` and `done`: writing creates the map",
+   "It prints `0 0`, then panics: assignment to entry in nil map",
+   "It panics on the first `Println`: a nil map cannot be read",
+   "It does not compile: `m` was never made"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A nil map has no storage. A write needs `make(map[string]int)` or a literal first.",
+   "2": "Reading a nil map is allowed: it returns zero values, and `len` is 0.",
+   "3": "Declaring a map variable without `make` compiles. The panic comes when you write."
+  },
+  "why": "Reads from a nil map are safe and return zero values. Writes panic with `assignment to entry in nil map`, so create the map with `make` before storing."
+ },
+ {
+  "l": "A12",
+  "t": "mcq",
+  "q": "Why does the compiler reject `m[\"a\"].n++` here?",
+  "code": "type P struct{ n int }\n\nfunc main() {\n\tm := map[string]P{\"a\": {1}}\n\tm[\"a\"].n++\n}",
+  "options": [
+   "The key `\"a\"` might not exist",
+   "Map values are not addressable, so one field of a struct value cannot be changed in place",
+   "`n` is unexported",
+   "Struct values can never be stored in a map"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A missing key would just give a zero `P`. The error is about assigning into a map element.",
+   "2": "`n` is in the same package, so exported or not does not matter.",
+   "3": "You can store struct values in a map. You just cannot modify their fields in place."
+  },
+  "why": "A map element is not addressable (the map may move entries when it grows). Copy it out, change it, store it back: `p := m[\"a\"]; p.n++; m[\"a\"] = p`, or store `*P` pointers instead."
+ },
+ {
+  "l": "A12",
+  "t": "mcq",
+  "q": "What does this program print? Map iteration order is random, but printing is not.",
+  "code": "func main() {\n\tm := map[string]int{\"banana\": 3, \"apple\": 1, \"cherry\": 2}\n\tfmt.Println(m)\n}",
+  "options": [
+   "A different order on every run",
+   "`map[banana:3 apple:1 cherry:2]`, in insertion order",
+   "`map[apple:1 banana:3 cherry:2]`, with the keys sorted",
+   "It does not print the contents, only the address"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`for range` over a map is randomised, but `fmt` does not iterate in random order.",
+   "1": "Maps remember no insertion order.",
+   "3": "`fmt.Println` prints the key/value pairs of a map."
+  },
+  "why": "The `fmt` package sorts map keys when printing, so the output is stable. A `for range` loop over the same map gives no such guarantee."
+ },
+ {
+  "l": "A13",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "type Box struct {\n\tN    int\n\tTags []string\n}\n\nfunc main() {\n\ta := Box{1, []string{\"x\"}}\n\tb := a\n\tb.N = 2\n\tb.Tags[0] = \"y\"\n\tfmt.Println(a.N, a.Tags)\n}",
+  "options": [
+   "`1 [x]`: the struct is copied, so all of it is separate",
+   "`2 [y]`: structs are shared when assigned",
+   "`1 [y]`: the field `N` is copied, but both `Tags` reach the same array",
+   "`2 [x]`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The struct copy duplicates the slice header, not the elements it points at.",
+   "1": "Assigning a struct copies it. `b.N = 2` does not change `a.N`.",
+   "3": "Neither half is right: `a.N` stays 1 and `a.Tags[0]` is now `y`."
+  },
+  "why": "`b := a` copies every field. For `N` that is an independent number. For `Tags` it copies the slice header, which points to the same backing array, so writing `b.Tags[0]` is seen through `a`."
+ },
+ {
+  "l": "A13",
+  "t": "mcq",
+  "q": "What do the three prints show?",
+  "code": "func f1(a [3]int)  { a[0] = 0 }\nfunc f2(a []int)   { a[0] = 0 }\nfunc f3(a *[3]int) { a[0] = 0 }\n\nfunc main() {\n\tx := [3]int{1, 1, 1}\n\tf1(x)\n\tfmt.Println(x)\n\tf2(x[:])\n\tfmt.Println(x)\n\ty := [3]int{1, 1, 1}\n\tf3(&y)\n\tfmt.Println(y)\n}",
+  "options": [
+   "`[1 1 1]`, `[1 1 1]`, `[1 1 1]`",
+   "`[0 1 1]`, `[0 1 1]`, `[0 1 1]`",
+   "`[1 1 1]`, `[0 1 1]`, `[0 1 1]`",
+   "`[1 1 1]`, `[0 1 1]`, `[1 1 1]`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`f2` receives a slice that views `x`, so its write reaches `x`.",
+   "1": "`f1` receives a copy of the whole array, so its write is lost.",
+   "3": "`f3` receives the address of `y`, so its write reaches `y`."
+  },
+  "why": "`f1` gets a copy of the array. `f2` gets a slice header that points into `x`. `f3` gets a pointer to `y`. Only the last two can change the caller's data."
+ },
+ {
+  "l": "A13",
+  "t": "mcq",
+  "q": "What do `m[\"a\"]` and `clone[\"a\"]` hold at the end?",
+  "code": "func main() {\n\tm := map[string]int{\"a\": 1}\n\talias := m\n\tclone := maps.Clone(m)\n\talias[\"a\"] = 2\n\tclone[\"a\"] = 3\n\tfmt.Println(m[\"a\"], clone[\"a\"])\n}",
+  "options": [
+   "`1 3`",
+   "`2 3`",
+   "`3 3`",
+   "`2 2`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`alias := m` copies the map reference, not the contents, so the write through `alias` is visible in `m`.",
+   "2": "`clone` is an independent copy. Writing to it does not touch `m`.",
+   "3": "`clone[\"a\"] = 3` changes only the clone."
+  },
+  "why": "A map value is a reference to shared storage. `alias` and `m` are the same map, so `m[\"a\"]` becomes 2. `maps.Clone` copies the entries into a new map, so `clone` is separate."
+ },
+ {
+  "l": "A14",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "type C struct{ n int }\n\nfunc (c C) Show() { fmt.Println(c.n) }\n\nfunc main() {\n\tc := C{1}\n\tf := c.Show\n\tc.n = 2\n\tf()\n\tc.Show()\n}",
+  "options": [
+   "`1` then `2`",
+   "`2` then `2`",
+   "`1` then `1`",
+   "`2` then `1`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The method value `c.Show` captured a copy of `c` when it was created, so `f` still sees 1.",
+   "2": "`c.Show()` makes a fresh copy of the current `c`, which now has `n` = 2.",
+   "3": "The order is reversed: `f()` runs first and prints the old value."
+  },
+  "why": "A method value binds its receiver at evaluation time. With a value receiver that means copying `c` right then (n = 1). The later call `c.Show()` copies the updated `c`."
+ },
+ {
+  "l": "A14",
+  "t": "mcq",
+  "q": "Why does this program fail to compile?",
+  "code": "type Incer interface{ Inc() }\n\ntype C struct{ n int }\n\nfunc (c *C) Inc() { c.n++ }\n\nfunc main() {\n\tvar i Incer = C{}\n\t_ = i\n}",
+  "options": [
+   "`Incer` can only be implemented by pointers to interfaces",
+   "The method set of `C` does not include `Inc`: it has a pointer receiver, so only `*C` satisfies `Incer`",
+   "`C{}` is not a valid expression",
+   "A struct must embed the interface to implement it"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "There are no pointers to interfaces here. The issue is which type owns the method.",
+   "2": "`C{}` is a valid composite literal.",
+   "3": "Go uses implicit satisfaction by method set. No embedding is needed."
+  },
+  "why": "The method set of `C` holds only value-receiver methods, while `*C` holds both. `Inc` has a pointer receiver, so use `var i Incer = &C{}`."
+ },
+ {
+  "l": "A14",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "type Animal struct{ Name string }\n\nfunc (a Animal) Speak() string { return a.Name + \" makes a sound\" }\n\ntype Dog struct{ Animal }\n\nfunc (d Dog) Speak() string { return d.Name + \" barks\" }\n\nfunc main() {\n\td := Dog{Animal{\"Rex\"}}\n\tfmt.Println(d.Speak())\n\tfmt.Println(d.Animal.Speak())\n}",
+  "options": [
+   "`Rex makes a sound` twice",
+   "`Rex barks` twice",
+   "`Rex barks` then `Rex makes a sound`",
+   "It does not compile: `Speak` is declared twice"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`Dog` defines its own `Speak`, which wins over the promoted one.",
+   "1": "`d.Animal.Speak()` names the embedded field explicitly, so it calls `Animal`'s method.",
+   "3": "The two methods belong to different types, so no clash. The outer method shadows the promoted one."
+  },
+  "why": "Embedding promotes `Animal`'s methods to `Dog`, but a method declared on `Dog` shadows the promoted one. The embedded field is still reachable by name. There is no virtual dispatch, so this is not inheritance."
+ },
+ {
+  "l": "A15",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func counter() func() int {\n\tn := 0\n\treturn func() int { n++; return n }\n}\n\nfunc main() {\n\ta, b := counter(), counter()\n\tfmt.Println(a(), a(), b())\n}",
+  "options": [
+   "`1 2 3`, because they share the variable",
+   "`1 2 1`: each call of `counter` makes its own `n`",
+   "`1 1 1`: the closure gets a fresh `n` on every call",
+   "`0 1 0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Each call of `counter` creates a new `n`. `a` and `b` capture different ones.",
+   "2": "The same closure keeps its `n` between its calls, so `a` counts 1 then 2.",
+   "3": "`n++` runs before `return n`, so the first result is 1."
+  },
+  "why": "Two calls of `counter()` create two separate variables `n`, each captured by its own closure. Calls to the same closure share that closure's `n`."
+ },
+ {
+  "l": "A15",
+  "t": "mcq",
+  "q": "What does this program print? Note where `i` is declared.",
+  "code": "func main() {\n\tvar fs []func() int\n\tvar i int\n\tfor i = 0; i < 3; i++ {\n\t\tfs = append(fs, func() int { return i })\n\t}\n\tfor _, f := range fs {\n\t\tfmt.Print(f(), \" \")\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "`0 1 2`, as in every Go version since 1.22",
+   "`3 3 3`",
+   "`2 2 2`",
+   "`0 0 0`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The per-iteration copy applies only when the loop declares the variable with `:=`. Here `i` is declared outside.",
+   "2": "The loop ends when `i < 3` fails, so the shared `i` is 3 afterwards.",
+   "3": "`i` is never reset, and all closures read the shared variable after the loop."
+  },
+  "why": "All three closures capture the one `i` declared before the loop. When they run, the loop has finished and `i` is 3."
+ },
+ {
+  "l": "A15",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tx := 1\n\tf := func() int { return x * 10 }\n\tg := func(v int) func() int {\n\t\treturn func() int { return v * 10 }\n\t}(x)\n\tx = 5\n\tfmt.Println(f(), g())\n}",
+  "options": [
+   "`10 10`",
+   "`50 50`",
+   "`50 10`",
+   "`10 50`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`f` captures the variable `x` itself, so it sees the later change.",
+   "1": "`g` receives `x` as an argument, so it holds a copy made when `x` was 1.",
+   "3": "The values are swapped: `f` sees the live variable (50) and `g` the copy (10)."
+  },
+  "why": "A closure refers to the variable, so `f` reads the current `x` (5, giving 50). `g` was built from the parameter `v`, a copy of `x` taken while it was 1, giving 10."
+ },
+ {
+  "l": "A16",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\tvar v any = 42\n\ts, ok := v.(string)\n\tfmt.Printf(\"%q %v\\n\", s, ok)\n\tfmt.Println(v.(string))\n}",
+  "options": [
+   "It prints `\"\" false` and then panics: `interface conversion: interface {} is int, not string`",
+   "It prints `\"\" false` and then `42`",
+   "It prints `\"42\" true` and `42`",
+   "It does not compile: `int` cannot be asserted to `string`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A single-value type assertion panics when the type does not match.",
+   "2": "An assertion does not convert values. It only checks the dynamic type, which is `int`.",
+   "3": "The compiler accepts the assertion because `v` is an interface. It is checked at run time."
+  },
+  "why": "The comma-ok form `v.(string)` reports failure with `ok == false` and a zero value. The single-value form panics when the dynamic type does not match."
+ },
+ {
+  "l": "A16",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tfor _, v := range []any{1, \"a\", 2.5, nil, []int{1}} {\n\t\tswitch v.(type) {\n\t\tcase int, float64:\n\t\t\tfmt.Print(\"num \")\n\t\tcase string:\n\t\t\tfmt.Print(\"str \")\n\t\tcase nil:\n\t\t\tfmt.Print(\"nil \")\n\t\tdefault:\n\t\t\tfmt.Print(\"other \")\n\t\t}\n\t}\n\tfmt.Println()\n}",
+  "options": [
+   "`num str num nil other`",
+   "`num str num other other`",
+   "`int string float64 nil other`",
+   "It does not compile: `nil` cannot be a case"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A nil interface matches `case nil`, before it could reach `default`.",
+   "2": "The cases print fixed words, not type names.",
+   "3": "`case nil` is allowed in a type switch and matches a nil interface value."
+  },
+  "why": "A type switch matches the dynamic type. `int` and `float64` share one case, `nil` matches an empty interface, and the slice falls to `default`."
+ },
+ {
+  "l": "A16",
+  "t": "fill",
+  "q": "Fill the blank so the compiler checks, at no run-time cost, that `*Sq` satisfies `Shape`.",
+  "code": "type Shape interface{ Area() float64 }\n\ntype Sq struct{ s float64 }\n\nfunc (q *Sq) Area() float64 { return q.s * q.s }",
+  "answer": "nil",
+  "pre": "var _ Shape = (*Sq)(",
+  "post": ")",
+  "why": "`var _ Shape = (*Sq)(nil)` is the usual compile-time assertion. It converts a nil `*Sq` to `Shape`, so the build fails if `*Sq` ever stops implementing the interface, and nothing runs at run time."
+ },
+ {
+  "l": "A17",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "type T struct{ n int }\n\nfunc (t *T) Hello() string {\n\tif t == nil {\n\t\treturn \"nil receiver\"\n\t}\n\treturn \"T\"\n}\n\nfunc main() {\n\tvar t *T\n\tfmt.Println(t.Hello())\n}",
+  "options": [
+   "It panics: nil pointer dereference",
+   "`nil receiver`: calling a pointer-receiver method on a nil pointer is legal",
+   "`T`",
+   "It does not compile: `t` is nil"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A method call does not dereference the pointer. Only reading `t.n` would panic.",
+   "2": "`t` is nil, so the `if` branch is taken.",
+   "3": "A nil pointer of a concrete type is a normal value and can call methods."
+  },
+  "why": "A method with a pointer receiver just receives the pointer, even if it is nil. It only panics if the body dereferences it. This lets types like linked lists treat nil as an empty value."
+ },
+ {
+  "l": "A17",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\tvar s []int\n\tvar m map[string]int\n\ts = append(s, 1)\n\tfor range m {\n\t\tfmt.Println(\"never\")\n\t}\n\tfmt.Println(s, s == nil, len(m))\n}",
+  "options": [
+   "It panics at `append`: `s` is nil",
+   "`[1] false 0`",
+   "`[1] true 0`",
+   "It panics at `range m`: `m` is nil"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`append` works on a nil slice and returns a new one.",
+   "2": "After the append, `s` has an array behind it, so it is no longer nil.",
+   "3": "Ranging over a nil map just runs zero times."
+  },
+  "why": "A nil slice is a valid empty slice: `append` allocates a new array for it. A nil map reads as empty and ranges zero times. Only writing to it panics."
+ },
+ {
+  "l": "A17",
+  "t": "mcq",
+  "q": "What happens when this program runs?",
+  "code": "func main() {\n\tvar ch chan int\n\tfmt.Println(\"waiting\")\n\t<-ch\n}",
+  "options": [
+   "It prints `waiting` and then panics with a nil pointer dereference",
+   "It prints `waiting` and returns immediately with a zero value",
+   "It prints `waiting`, and then the runtime reports `fatal error: all goroutines are asleep - deadlock!`",
+   "It does not compile: a nil channel cannot be received from"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Operations on a nil channel do not dereference anything. They block.",
+   "1": "A closed channel returns zero values. A nil channel never does.",
+   "3": "A nil channel is a legal value. Sending to or receiving from it blocks forever."
+  },
+  "why": "Send and receive on a nil channel block forever. With no other goroutine that could ever wake `main`, the runtime detects the deadlock and aborts with `fatal error: all goroutines are asleep - deadlock!`."
+ },
+ {
+  "l": "A18",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "type NotFound struct{ Name string }\n\nfunc (e *NotFound) Error() string { return e.Name + \" not found\" }\n\nfunc main() {\n\terr := fmt.Errorf(\"lookup: %w\", &NotFound{\"cfg\"})\n\tvar nf *NotFound\n\tfmt.Println(errors.As(err, &nf), nf.Name, err)\n}",
+  "options": [
+   "`false  lookup: cfg not found`, because `err` is a `*fmt.wrapError`",
+   "`true cfg lookup: cfg not found`",
+   "`true cfg cfg not found`",
+   "It panics: `nf` is nil"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`errors.As` walks the wrapped chain, so it finds the `*NotFound` inside.",
+   "2": "`err` is the outer error. Its text includes the `lookup: ` prefix.",
+   "3": "`errors.As` sets `nf` before `nf.Name` is evaluated for the call."
+  },
+  "why": "`errors.As` looks along the `%w` chain for an error assignable to `*NotFound`, stores it in `nf` and returns true. The outer error text keeps the added context."
+ },
+ {
+  "l": "A18",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\terr := fmt.Errorf(\"read: %w\", io.EOF)\n\tfmt.Println(err == io.EOF, errors.Is(err, io.EOF), errors.Unwrap(err) == io.EOF)\n}",
+  "options": [
+   "`true true true`",
+   "`false true true`",
+   "`false false true`",
+   "`false true false`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`err` is a wrapper, a different value from `io.EOF`, so `==` is false.",
+   "2": "`errors.Is` follows the wrapped chain and finds `io.EOF`.",
+   "3": "`errors.Unwrap(err)` returns the wrapped `io.EOF` itself."
+  },
+  "why": "Comparing with `==` only sees the outermost error. `errors.Is` walks the chain of wrapped errors. This is why you should use `errors.Is` for sentinel errors such as `io.EOF`."
+ },
+ {
+  "l": "A18",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func main() {\n\ta := errors.New(\"a\")\n\tb := errors.New(\"b\")\n\tj := errors.Join(a, b)\n\tfmt.Println(errors.Is(j, a), errors.Is(j, b))\n\tfmt.Println(j)\n}",
+  "options": [
+   "`true false` then `a`",
+   "`true true` then `a` and `b` on separate lines",
+   "`false false` then `a b`",
+   "`true true` then `a: b`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`errors.Join` keeps all the errors, and `errors.Is` matches any of them.",
+   "2": "The joined error wraps both, so each is found.",
+   "3": "The messages are joined with a newline, not a colon."
+  },
+  "why": "`errors.Join` (Go 1.20) returns one error that wraps all non-nil arguments. `errors.Is` finds either, and `Error()` joins the messages with newlines."
+ },
+ {
+  "l": "A19",
+  "t": "mcq",
+  "q": "What does `f()` return?",
+  "code": "func f() (n int) {\n\tdefer func() { n *= 2 }()\n\tn = 3\n\treturn n + 1\n}\n\nfunc main() {\n\tfmt.Println(f())\n}",
+  "options": [
+   "`4`",
+   "`6`",
+   "`8`",
+   "`3`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The deferred function runs after `return n + 1` has stored 4, and it can still change the named result.",
+   "1": "`return n + 1` first sets `n` to 4. Only then does the deferred call double it.",
+   "3": "`n = 3` is overwritten by the `return` statement."
+  },
+  "why": "`return n + 1` assigns 4 to the named result `n`, then deferred functions run and double it to 8. Only deferred closures over a named result can change what the function returns."
+ },
+ {
+  "l": "A19",
+  "t": "mcq",
+  "q": "What does this program do?",
+  "code": "func helper() {\n\tfmt.Println(\"helper got\", recover())\n}\n\nfunc main() {\n\tdefer func() {\n\t\thelper()\n\t}()\n\tpanic(\"boom\")\n}",
+  "options": [
+   "The panic is recovered, and it prints `helper got boom`",
+   "`helper` prints `helper got <nil>`, and then the program still crashes with `panic: boom`",
+   "It crashes before `helper` is called",
+   "It does not compile: `recover` can only appear in a `defer` statement"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`recover` only stops a panic when it is called directly by the deferred function, not by a function that function calls.",
+   "2": "The deferred function runs while the panic unwinds, so `helper` is called.",
+   "3": "`recover` compiles anywhere. It simply returns nil when it is not called directly by a deferred function during a panic."
+  },
+  "why": "To catch a panic, `recover()` must run directly in the deferred function. One level deeper (`helper`) it returns nil and the panic carries on, finally crashing the program."
+ },
+ {
+  "l": "A19",
+  "t": "order",
+  "q": "Put the lines this program prints in the order they appear.",
+  "code": "func main() {\n\tfmt.Println(\"start\")\n\tdefer fmt.Println(\"deferred 1\")\n\tdefer fmt.Println(\"deferred 2\")\n\tfor i := 0; i < 2; i++ {\n\t\tdefer fmt.Println(\"loop\", i)\n\t}\n\tfmt.Println(\"end\")\n}",
+  "items": [
+   "`start`",
+   "`end`",
+   "`loop 1`",
+   "`loop 0`",
+   "`deferred 2`",
+   "`deferred 1`"
+  ],
+  "why": "Deferred calls run when the function returns, in last-in first-out order. `start` and `end` print right away. Then the most recently deferred call (`loop 1`) runs first, and `deferred 1` runs last."
+ },
+ {
+  "l": "A20",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func Map[T, U any](s []T, f func(T) U) []U {\n\tout := make([]U, 0, len(s))\n\tfor _, v := range s {\n\t\tout = append(out, f(v))\n\t}\n\treturn out\n}\n\nfunc main() {\n\tr := Map([]int{1, 2, 3}, func(x int) string { return strconv.Itoa(x * 2) })\n\tfmt.Printf(\"%q\\n\", r)\n}",
+  "options": [
+   "`[2 4 6]`",
+   "`[\"2\" \"4\" \"6\"]`",
+   "`[\"1\" \"2\" \"3\"]`",
+   "It does not compile: `T` and `U` must be given explicitly"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`%q` quotes strings, and `r` is a `[]string`, not `[]int`.",
+   "2": "The function doubles each number before converting it.",
+   "3": "Go infers `T` from the slice and `U` from the function's return type."
+  },
+  "why": "Type inference gives `T = int` from the slice and `U = string` from the function literal. The result is a `[]string`, which `%q` prints with quotes."
+ },
+ {
+  "l": "A20",
+  "t": "mcq",
+  "q": "Why does this generic function not compile?",
+  "code": "func Sum[T any](a, b T) T {\n\treturn a + b\n}\n\nfunc main() { _ = Sum(1, 2) }",
+  "options": [
+   "`any` is not allowed as a constraint",
+   "The constraint `any` allows every type, and not every type supports `+`; use something like `~int | ~float64`",
+   "Type parameters cannot be used as return types",
+   "`Sum` needs to be called as `Sum[int](1, 2)`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`any` is a valid constraint. It just allows nothing but what every type can do.",
+   "2": "Type parameters can appear as parameter and result types.",
+   "3": "Explicit instantiation is optional. Inference works. The error is inside the body."
+  },
+  "why": "Inside a generic function you can only use operations that every type in the constraint supports. `any` has none, so `a + b` is rejected (`operator + not defined on a`). Constrain `T` with `cmp.Ordered`, `~int | ~int64`, etc."
+ },
+ {
+  "l": "A20",
+  "t": "mcq",
+  "q": "What does this program print?",
+  "code": "func Max[T cmp.Ordered](a, b T) T {\n\tif a > b {\n\t\treturn a\n\t}\n\treturn b\n}\n\nfunc main() {\n\tfmt.Println(Max(3, 7), Max(\"a\", \"b\"), Max(1, 2.5))\n}",
+  "options": [
+   "`7 b 2.5`",
+   "`7 b 2`",
+   "`3 a 1`",
+   "It does not compile: `Max(1, 2.5)` mixes `int` and `float64`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Both arguments are constants, so `T` becomes `float64` and the result is 2.5.",
+   "2": "`Max` returns the larger value, not the first one.",
+   "3": "Untyped constants of different kinds (integer and float) infer the \"larger\" kind, `float64`, so it compiles (Go 1.21+)."
+  },
+  "why": "`cmp.Ordered` allows `>` on numbers and strings. For `Max(1, 2.5)` both arguments are untyped constants, so inference picks `float64` and returns 2.5."
+ }
+]

@@ -16,6 +16,7 @@ const cat = id => [categories.find(c => c.id === id)?.title || id, `/#${id}`];
 export function crumbsFor(path) {
   const [a, b, c] = path.split('/').filter(Boolean);
   if (a === 'academy') {
+    if (b === 'quiz') return [['Quiz arena']];
     const co = courseBySlug(b); if (!co) return [];
     if (!c) return [cat(co.category), [co.title]];
     return [cat(co.category), [co.title, `/academy/${co.slug}`], [TOOLS[c] || co.lessons.find(l => l.slug === c)?.title || c]];

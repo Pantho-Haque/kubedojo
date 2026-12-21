@@ -22,6 +22,7 @@
     "qa": "node scripts/qa.mjs",
     "e2e:edge": "node scripts/e2e-edge.mjs",
     "e2e:course": "node scripts/e2e-course.mjs",
+    "e2e:quiz": "node scripts/e2e-quiz.mjs",
     "typecheck": "tsc -p src/go && pnpm -C worker typecheck",
     "wrangler": "pnpm -C worker exec wrangler",
     "worker:dev": "pnpm -C worker dev",

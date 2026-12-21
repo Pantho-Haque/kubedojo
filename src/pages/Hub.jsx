@@ -1,6 +1,6 @@
 // Tinkerlab home: every course (all in the Academy), playground and practice page, by category, in one place.
 // The catalogue (site/catalog.js) reads the Academy's own index; each category keeps its own colour (--cat).
-// The hero is a "bench" of three instruments, one per section, each a small looping moment of what that section does.
+// The hero is a "bench" of four instruments, one per section, each a small looping moment of what that section does.
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { NAME, tracks as T } from '../site/catalog.js';
@@ -15,10 +15,11 @@ const sum = f => T.reduce((n, t) => n + f(t), 0);
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
 const lessonsIn = t => t.courses.reduce((k, c) => k + c.lessons, 0);
 const AI_ICON = 'M6.5 7L2 12l4.5 5 M17.5 7l4.5 5-4.5 5 M12 7.2l1.35 3.45 3.45 1.35-3.45 1.35L12 16.8l-1.35-3.45L7.2 12l3.45-1.35z';
+const DATA_ICON = 'M4 6c0-1.66 3.58-3 8-3s8 1.34 8 3-3.58 3-8 3-8-1.34-8-3z M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6 M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3';
 const Glyph = ({ t, size = 30 }) => (t.id === 'devops' ? <Logo size={size} /> : t.id === 'go' ? <span className="tl-g" aria-hidden="true">g.</span>
-  : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={AI_ICON} /></svg>);
+  : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.id === 'data' ? DATA_ICON : AI_ICON} /></svg>);
 
-// The three instruments. Decorative (aria-hidden): each panel is one link to its section, labelled in words.
+// The four instruments. Decorative (aria-hidden): each panel is one link to its section, labelled in words.
 // The AI one is the sampling lesson's own example (ai-engineering/a.js): softmax of its logits at temperature 1.
 const DEMO = {
   devops: (
@@ -45,6 +46,12 @@ const DEMO = {
       {[['Paris', 79], ['a', 11], ['located', 6], ['Lyon', 3]].map(([w, p], i) => (
         <span key={w} className="b-bar" style={{ '--p': p / 100, '--i': i }}><span>{w}</span><i /><span>.{String(p).padStart(2, '0')}</span></span>
       ))}
+    </div>
+  ),
+  data: (
+    <div className="b-data">
+      <pre className="b-term"><span className="b-cmd"><b>=#</b> EXPLAIN SELECT * FROM orders WHERE id = 42;</span></pre>
+      <pre><span className="b-swap"><span><span className="b-bad">Seq Scan</span> on orders  <span className="b-dim">(cost=0.00..1791.00 rows=1)</span>{'\n'}  Filter: (id = 42)</span><span><span className="b-ok">Index Scan</span> using orders_pkey on orders  <span className="b-dim">(cost=0.29..8.31 rows=1)</span>{'\n'}  Index Cond: (id = 42)</span></span></pre>
     </div>
   ),
 };
@@ -115,7 +122,7 @@ export default function Hub() {
               <p className="tl-read"><span>{T.length} labs</span><span>{sum(t => t.courses.length)} courses</span><span>{sum(lessonsIn)} lessons</span></p>
               <h1>Learn by tinkering with things you can&apos;t break.</h1>
               <p className="tl-lead">A simulated Kubernetes cluster you can wreck, Go programs you can watch run, and AI models you can open up. Every lesson comes with an animation, a simulator and a quick check.</p>
-              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a></p>
+              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a><Link className="btn" to="/academy/quiz">Take a quiz</Link></p>
               <p className="tl-note">No install, no account. Everything runs in your browser.</p>
             </div>
             <Bench />
@@ -123,6 +130,11 @@ export default function Hub() {
         </section>
 
         <JumpBack />
+
+        <section className="wrap tl-quiz" aria-labelledby="tl-quiz">
+          <div><h2 id="tl-quiz">Quiz arena</h2><p>Twenty questions from any mix of courses, on what you finished or the full syllabus. Each question has a simulator beside it, so you can work out the answer by running commands.</p></div>
+          <Link className="btn btn-primary" to="/academy/quiz">Start a quiz →</Link>
+        </section>
 
         <section id="courses" className="wrap tl-sec">
           <div className="tl-head"><h2>Courses</h2><p>Pick a topic. Each one has step-by-step lessons, and an optional playground when you want to experiment.</p></div>

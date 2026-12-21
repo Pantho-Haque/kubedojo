@@ -1,0 +1,1280 @@
+[
+ {
+  "l": "obs-signals",
+  "t": "mcq",
+  "q": "You want to keep \"requests per second\" for 13 months so you can compare this December with last December. Which signal is the cheap way to do it?",
+  "options": [
+   "Logs: one line per request keeps full detail and costs little",
+   "Traces: every request is stored with all its spans",
+   "Metrics: one series costs the same whether it counts a thousand requests or a billion",
+   "All three cost the same, so it makes no difference"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A log line is written per event, so storage grows with traffic. Thirteen months of request logs is the expensive way.",
+   "1": "Traces are per request and are usually sampled to control cost. They are not a long-term count.",
+   "3": "Cost differs by orders of magnitude: metrics grow with the number of series, logs and traces with traffic."
+  },
+  "why": "A metric is a number over time. Its cost depends on how many series you keep, not on how many requests they count, so months of history stay cheap."
+ },
+ {
+  "l": "obs-signals",
+  "t": "multi",
+  "q": "Which of these jobs is best done with a metric rather than a log or a trace? Pick all that apply.",
+  "options": [
+   "Alert when the checkout error ratio passes 5%",
+   "Graph requests per second over the last month",
+   "Read the exact error text of one failed request",
+   "See which service inside one request spent the most time"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "whyNot": {
+   "2": "The text of one error is detail about one event. That is what a log line holds; a metric only counts.",
+   "3": "A metric is an aggregate over many requests. Only a trace times every span of a single request."
+  },
+  "why": "Metrics are cheap aggregates over many requests: good for alerts and trends. The error text belongs to a log line and the per-request timing of each step belongs to a trace."
+ },
+ {
+  "l": "obs-signals",
+  "t": "mcq",
+  "q": "At 500 million requests a day you cannot afford to store a trace for every request. What does sampling do about it?",
+  "options": [
+   "It compresses each trace so that all of them fit on disk",
+   "It keeps only a fraction of the traces, so storage and cost stop growing in step with traffic",
+   "It lowers the scrape interval of the metrics",
+   "It removes the trace_id so the traces are smaller"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Sampling decides which traces to keep. It does not compress them; the dropped ones are gone.",
+   "2": "Scrape interval belongs to Prometheus metrics. Sampling is about traces.",
+   "3": "The trace_id is what ties spans and logs together. Removing it would make the traces useless."
+  },
+  "why": "Sampling keeps a fraction of the traces (chosen at the start of a request, or after it ends). You trade completeness for cost."
+ },
+ {
+  "l": "obs-signals",
+  "t": "fill",
+  "q": "Putting the same ____ in a metric exemplar, a trace and a log line lets you jump between the three signals. Name the field (two words joined by an underscore).",
+  "answer": [
+   "trace_id",
+   "trace id"
+  ],
+  "why": "The shared trace_id is the key across signals: from a latency exemplar to the trace, then to the log lines written during that request."
+ },
+ {
+  "l": "obs-signals",
+  "t": "order",
+  "q": "Put the steps of a typical investigation in order, from the page to the root cause.",
+  "items": [
+   "An alert fires on a metric: the checkout error ratio is 6%",
+   "You open a trace of one failed request",
+   "The slowest span points at one service, payments-db",
+   "You use the trace_id to find the exact error line in the logs"
+  ],
+  "why": "Metric first (how bad and since when), then a trace (where the time went), then a log (the error text)."
+ },
+ {
+  "l": "obs-model",
+  "t": "mcq",
+  "q": "A service exposes `http_requests_total` with a `method` label (4 values), a `status` label (5 values) and runs on 3 instances (the `instance` label). Assuming every combination occurs, how many series is that for this one metric?",
+  "options": [
+   "12",
+   "60",
+   "3",
+   "1"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That adds the label values (4 + 5 + 3). Labels multiply, they do not add.",
+   "2": "Instances are only one factor. Every method and status pair exists on every instance.",
+   "3": "One series exists for each distinct set of labels, not one per metric name."
+  },
+  "why": "Labels multiply: 4 × 5 × 3 = 60 series. This is why a single label with many values can blow the count up."
+ },
+ {
+  "l": "obs-model",
+  "t": "mcq",
+  "q": "What exactly is one sample in Prometheus?",
+  "options": [
+   "A metric name and a set of labels",
+   "A text line of the /metrics page, including its labels",
+   "A timestamp in milliseconds and a 64-bit float value",
+   "A list of all values of a series in a time window"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That is the identity of a series, not a sample.",
+   "1": "The line is how a target exposes a value. A stored sample is only a timestamp and a number.",
+   "3": "That is a range vector. One sample is a single timestamp and value."
+  },
+  "why": "A series is a name plus labels. A sample is one point on it: a millisecond timestamp and a float64 value."
+ },
+ {
+  "l": "obs-model",
+  "t": "multi",
+  "q": "Which of these are safe to use as label values in a metric, because the set stays small and known? Pick all that apply.",
+  "options": [
+   "The HTTP method (GET, POST, ...)",
+   "The route template, such as /orders/{id}",
+   "The status code",
+   "The user id",
+   "The full request URL with its query string"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Unbounded: each user creates a new series. Keep per-user detail in logs or traces.",
+   "4": "Unbounded: every distinct URL or query string is a new series. Use the route template instead."
+  },
+  "why": "Labels need a small, known set of values. Method, route template and status stay bounded. User ids and full URLs are unbounded, so every new value creates a new series."
+ },
+ {
+  "l": "obs-model",
+  "t": "fill",
+  "q": "Complete the PromQL aggregation that counts how many series each metric name has: `____ by (__name__)({__name__=~\".+\"})`",
+  "answer": [
+   "count"
+  ],
+  "why": "count by (__name__)(…) returns one number per metric name: how many series that name has. It finds the metrics that cost the most memory."
+ },
+ {
+  "l": "obs-model",
+  "t": "mcq",
+  "q": "Why is `http_requests_total{status=\"200\"}` not the same thing as `http_requests_total{status=\"500\"}`, even though both come from the same metric name?",
+  "options": [
+   "Each distinct set of labels is its own series, so the two have separate samples",
+   "The second one is a different metric type",
+   "Prometheus keeps only one series per metric name, and the label picks which",
+   "The status label is only a comment and does not change the data"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The type belongs to the metric name. Both are counters.",
+   "2": "There is one series per label combination, and all of them are kept.",
+   "3": "Labels are part of the identity of a series, not comments."
+  },
+  "why": "A series is the metric name plus every label. Change one label value and you have another series with its own samples."
+ },
+ {
+  "l": "obs-types",
+  "t": "mcq",
+  "q": "A page exposes `queue_depth_total` with `# TYPE queue_depth_total gauge`. What does `promtool check metrics` say about it?",
+  "options": [
+   "Nothing: _total is allowed on every type",
+   "Non-counter metrics should not have a \"_total\" suffix",
+   "The gauge needs a _count suffix instead",
+   "A gauge cannot have a type line"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The _total suffix is a counter convention. The linter reports it on a gauge.",
+   "2": "The linter does not ask for _count. _count is part of a histogram.",
+   "3": "Gauges have `# TYPE` lines like every other type."
+  },
+  "why": "By convention, only counters end in _total. On a gauge the suffix is misleading: it suggests a value that only goes up.",
+  "try": "promtool check metrics < metrics-bad.prom"
+ },
+ {
+  "l": "obs-types",
+  "t": "mcq",
+  "q": "A histogram is called `request_latency_ms` and the linter says metric names should not contain abbreviated units. Which name follows the convention?",
+  "options": [
+   "request_latency_milliseconds",
+   "requestLatencyMs",
+   "request_latency_total",
+   "request_latency_seconds, with the observations recorded in seconds"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The convention is the base unit, which is seconds, not another multiple.",
+   "1": "That also uses an abbreviated unit, and it is camelCase. Metric names are written in snake_case.",
+   "2": "_total marks a counter. A histogram of durations is not one."
+  },
+  "why": "Prometheus convention is base units: seconds for time and bytes for size. Then every dashboard and query uses the same scale.",
+  "try": "promtool check metrics < metrics-bad.prom"
+ },
+ {
+  "l": "obs-types",
+  "t": "mcq",
+  "q": "In one histogram, what always equals the `_count` value?",
+  "options": [
+   "The `le=\"0.5\"` bucket",
+   "The `_sum` value",
+   "The `le=\"+Inf\"` bucket",
+   "The number of buckets"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A finite bucket counts only the observations at or below its bound, so it is smaller than the total.",
+   "1": "_sum is the total of the observed values (for example seconds), not the number of observations.",
+   "3": "The number of buckets says nothing about how many requests were observed."
+  },
+  "why": "Buckets are cumulative and the last one, +Inf, includes every observation. So its value equals _count.",
+  "try": "curl -s localhost:8080/metrics | grep -E 'Inf|_count'"
+ },
+ {
+  "l": "obs-types",
+  "t": "multi",
+  "q": "Which statements about the metric types are true? Pick all that apply.",
+  "options": [
+   "A counter goes back to 0 when the process restarts",
+   "Histogram buckets are cumulative: each one includes the smaller ones",
+   "An OpenMetrics page ends with a `# EOF` line",
+   "The quantiles of several summaries can be averaged to get the quantile of all requests"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Quantiles do not add or average. Averaging p99s gives a number that is not the p99 of all requests. Use histogram buckets, which can be summed."
+  },
+  "why": "Counters reset, buckets are cumulative and OpenMetrics ends with # EOF. Summary quantiles are computed inside each app, so they cannot be combined across instances."
+ },
+ {
+  "l": "obs-types",
+  "t": "fill",
+  "q": "Complete the command that lints the page of a running service: `curl -s localhost:8080/metrics | promtool check ____`",
+  "answer": [
+   "metrics"
+  ],
+  "why": "promtool check metrics reads a /metrics page from stdin and prints one line per problem. No output means no problems, and the exit code is 0.",
+  "try": "curl -s localhost:8080/metrics | promtool check metrics"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "mcq",
+  "q": "A config has `scrape_interval: 5s` and `scrape_timeout: 10s` in `global`. What does `promtool check config` report?",
+  "options": [
+   "It fails: the global scrape timeout is greater than the scrape interval",
+   "SUCCESS: Prometheus uses the larger value for both",
+   "Only a warning, and the config is accepted",
+   "SUCCESS: the timeout is cut to 5s when it is loaded"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Nothing is adjusted silently. The check refuses this config.",
+   "2": "It is an error, not a warning, and the file does not pass.",
+   "3": "The timeout is not cut for you. A scrape could not finish before the next one starts, so the config is rejected."
+  },
+  "why": "A scrape must end before the next starts, so the timeout cannot be longer than the interval. promtool and Prometheus reject the file.",
+  "try": "promtool check config prometheus-timeout.yml"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "mcq",
+  "q": "You type `scrape_intervall: 15s` under `global` in prometheus.yml. What happens when you run `promtool check config` on it?",
+  "options": [
+   "SUCCESS: unknown fields are ignored",
+   "SUCCESS: the interval stays at its default of 1m",
+   "It fails and names the unknown field",
+   "It auto-corrects the name to scrape_interval"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Prometheus parses its config strictly and rejects unknown fields.",
+   "1": "The file is rejected, so there is no config to apply a default to.",
+   "3": "promtool never edits your file. It only reports problems."
+  },
+  "why": "The parser knows the exact field names. A typo shows as \"field scrape_intervall not found\", which is why you check before every reload.",
+  "try": "promtool check config prometheus-typo.yml"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "mcq",
+  "q": "A scrape job has `targets: ['http://api-1:8080/metrics']`. What does `promtool check config` say, and what is the right way to set the path?",
+  "options": [
+   "It is valid: Prometheus reads the path from the URL",
+   "The target is not a valid hostname: write host:port in targets and set the path with metrics_path",
+   "It is valid, but only if the URL uses https",
+   "It fails, and the only fix is to move to service discovery"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A target is a host and a port only. A full URL is rejected.",
+   "2": "The scheme does not belong in targets. It is set with the scheme field of the job.",
+   "3": "Static targets are fine. Only the entry is wrong, not the way the targets are found."
+  },
+  "why": "targets takes host:port. The path comes from the job's metrics_path (default /metrics) and the scheme from its scheme field.",
+  "try": "promtool check config prometheus-url.yml"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "mcq",
+  "q": "Which `metric_relabel_configs` rule stops Prometheus from storing every series whose metric name starts with `go_`?",
+  "options": [
+   "`source_labels: [__name__]`, `regex: 'go_.*'`, `action: keep`",
+   "`source_labels: [__name__]`, `regex: 'go_.*'`, `action: labeldrop`",
+   "`source_labels: [__name__]`, `regex: 'go_.*'`, `action: dropp`",
+   "`source_labels: [__name__]`, `regex: 'go_.*'`, `action: drop`"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "keep does the opposite: it stores only the series that match and drops everything else.",
+   "1": "labeldrop removes label names that match, not whole series. The metric would still be stored.",
+   "2": "dropp is not an action. promtool says: unknown relabel action \"dropp\"."
+  },
+  "why": "drop deletes the samples whose source labels match the regex. It goes in metric_relabel_configs because the metric name only exists after the scrape.",
+  "try": "promtool check config prometheus-relabel.yml"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "multi",
+  "q": "Prometheus writes some series for every target by itself, besides what the target exposes. Which of these are such series? Pick all that apply.",
+  "options": [
+   "up",
+   "scrape_duration_seconds",
+   "scrape_samples_scraped",
+   "__address__"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "__address__ is a temporary target label, not a series. Labels that start with __ are dropped after relabeling."
+  },
+  "why": "Every scrape produces up and the scrape_* series. __address__ is a target label used during relabeling and removed afterwards, so it is not a series at all.",
+  "try": "promtool query instant http://localhost:9090 'scrape_samples_scraped'"
+ },
+ {
+  "l": "obs-scrape",
+  "t": "fill",
+  "q": "Complete the query that lists the targets whose last scrape failed: `up ____ 0`",
+  "answer": [
+   "=="
+  ],
+  "why": "The up series is 1 or 0. up == 0 keeps only the series whose value is 0, so it lists the dead targets.",
+  "try": "promtool query instant http://localhost:9090 'up == 0'"
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "mcq",
+  "q": "Where do the newest samples, from the last couple of hours, live in the Prometheus TSDB?",
+  "options": [
+   "Only in the WAL: blocks are the only place data is queried from",
+   "In the head block in memory, and also in the WAL on disk",
+   "In an immutable block directory that is rewritten on every scrape",
+   "On the target, until the next block is written"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Queries read the head block. The WAL exists so the head can be rebuilt after a crash.",
+   "2": "Blocks are immutable. Nothing rewrites them on each scrape.",
+   "3": "Targets are scraped and keep no history for Prometheus. The samples are stored by Prometheus at once."
+  },
+  "why": "Each scrape appends to the head (in memory) and to the WAL. About every two hours the oldest head data is cut into an immutable block."
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "mcq",
+  "q": "You start Prometheus without any retention flag. How long does it keep data?",
+  "options": [
+   "15 days",
+   "Forever, until you delete blocks by hand",
+   "2 hours, the length of the head block",
+   "30 days"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Retention is on by default and old blocks are removed.",
+   "2": "The head is only the newest data. Blocks go to disk and stay for the retention time.",
+   "3": "The default is 15 days. 30d is a value you set yourself with --storage.tsdb.retention.time=30d."
+  },
+  "why": "The default is --storage.tsdb.retention.time=15d. You can also cap the size with --storage.tsdb.retention.size."
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "mcq",
+  "q": "About how much disk does one sample take in the TSDB after compression, on average?",
+  "options": [
+   "16 bytes: 8 for the timestamp and 8 for the value",
+   "About 1 kilobyte",
+   "Roughly 1 to 2 bytes",
+   "Less than a bit, since repeated values cost nothing"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That is the raw size. Delta and XOR compression in the chunks brings it far below that.",
+   "1": "That is hundreds of times too large for a time series sample.",
+   "3": "Even a repeated value takes some bits. The usual estimate is 1 to 2 bytes per sample."
+  },
+  "why": "Samples are packed into chunks with delta and XOR compression. That is why the disk estimate uses about 1.5 bytes per sample."
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "multi",
+  "q": "What does a block directory on disk contain? Pick all that apply.",
+  "options": [
+   "chunks/ with the compressed samples",
+   "index, the lookup from labels to chunks",
+   "meta.json, which describes the block",
+   "wal/, the write-ahead log of the block"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "The WAL is not inside a block. It is kept next to the blocks and covers only the head."
+  },
+  "why": "A block has chunks/, index, meta.json and tombstones. The WAL is a separate directory next to the blocks, used to rebuild the head."
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "fill",
+  "q": "Complete the flag that caps the disk used by blocks at 200 GB: `--storage.tsdb.retention.____=200GB`",
+  "answer": [
+   "size"
+  ],
+  "why": "retention.time deletes by age and retention.size by total size. When either limit is reached, the oldest whole blocks are deleted."
+ },
+ {
+  "l": "obs-tsdb",
+  "t": "mcq",
+  "q": "Your scrape interval is 30 s. Following the rule of thumb of at least four samples in a rate() window, what is the smallest sensible window?",
+  "options": [
+   "30s",
+   "2m",
+   "1m",
+   "10m"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That window holds one sample, so rate() returns nothing.",
+   "2": "That window holds two samples, which is the bare minimum. One missed scrape and the result disappears.",
+   "3": "A longer window works but smooths more than needed. The rule gives the smallest sensible window, which is 2 minutes."
+  },
+  "why": "Four scrape intervals: 4 × 30 s = 2 minutes. The window then survives a missed scrape and still has the two samples rate() needs."
+ },
+ {
+  "l": "obs-selectors",
+  "t": "mcq",
+  "q": "The label `job` of the series is `api`. What does `up{job=~\"ap\"}` return?",
+  "options": [
+   "The api series, because \"ap\" is a prefix of \"api\"",
+   "An error about an invalid regex",
+   "Nothing: a regex matcher must match the whole value, and \"ap\" is not \"api\"",
+   "All the series, because the match is not case sensitive"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Matchers are anchored. The regex has to match the entire label value, not a part of it.",
+   "1": "The regex is valid, so there is no error. It simply matches no label value.",
+   "3": "Matching is case sensitive and anchored; no series match."
+  },
+  "why": "Prometheus anchors every regex at both ends. Use \"api\" or \"ap.*\" to match api.",
+  "try": "promtool query instant http://localhost:9090 'up{job=~\"ap\"}'"
+ },
+ {
+  "l": "obs-selectors",
+  "t": "mcq",
+  "q": "The `up` series have no `team` label at all. What does `up{team!=\"payments\"}` return?",
+  "options": [
+   "Every up series: a missing label is treated as the empty string, which is not \"payments\"",
+   "Nothing, because the series have no team label",
+   "An error: the team label does not exist",
+   "Only the series that have a team label other than payments"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A series without the label counts as having an empty value, and \"\" differs from \"payments\", so it matches.",
+   "2": "There is no error. PromQL has no schema, so an absent label is just empty.",
+   "3": "Series without the label match as well, since their value is empty."
+  },
+  "why": "!= and !~ match series that lack the label. That is also why `{job!=\"api\"}` returns series without a job label.",
+  "try": "promtool query instant http://localhost:9090 'up{team!=\"payments\"}'"
+ },
+ {
+  "l": "obs-selectors",
+  "t": "mcq",
+  "q": "What does the query `rate(up)` return?",
+  "options": [
+   "The rate of change of up over the default 5 minutes",
+   "0 for every series, because up never changes",
+   "An empty result",
+   "A parse error: rate() expects a range vector, but up is an instant vector"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "There is no default window. The window must be written in the query, like up[5m].",
+   "1": "The query is rejected before any value is computed.",
+   "2": "An empty result means no series matched. Here the query is invalid and fails to parse."
+  },
+  "why": "Functions such as rate() take a range vector, so you write the window: rate(http_requests_total[5m]). rate() is also meant for counters, not for a 0/1 gauge like up.",
+  "try": "promtool query instant http://localhost:9090 'rate(up)'"
+ },
+ {
+  "l": "obs-selectors",
+  "t": "multi",
+  "q": "Which of these expressions are rejected by the PromQL parser? Pick all that apply.",
+  "options": [
+   "`rate(http_requests_total[5m]) offset 1h`",
+   "`rate(up)`",
+   "`up offset 1h`",
+   "`max_over_time(sum(up)[10m:1m])`"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "whyNot": {
+   "2": "Valid: offset follows the selector and gives the value an hour ago.",
+   "3": "Valid: the subquery runs sum(up) every minute for 10 minutes and max_over_time takes the highest."
+  },
+  "why": "offset must come right after a selector (or a subquery), and rate() needs a range vector. A subquery such as sum(up)[10m:1m] is valid."
+ },
+ {
+  "l": "obs-selectors",
+  "t": "fill",
+  "q": "Complete the selector so that it matches only the series whose `status` label starts with 5 (the regex is 5..): `http_requests_total{status____\"5..\"}`",
+  "answer": [
+   "=~"
+  ],
+  "why": "=~ is the regex match. = is an exact match, and !~ is the negated regex. The regex is anchored, so \"5..\" matches exactly three characters.",
+  "try": "promtool query instant http://localhost:9090 'http_requests_total{status=~\"5..\", instance=\"api-1:8080\"}'"
+ },
+ {
+  "l": "obs-selectors",
+  "t": "mcq",
+  "q": "In Prometheus 3, an instant query runs with the default 5-minute lookback. A series' last sample is exactly 5 minutes older than the evaluation time. What does the query return for that series?",
+  "options": [
+   "The old sample, because 5 minutes is still inside the window",
+   "Nothing: the lookback window is left-open, so a sample exactly 5 minutes old is excluded",
+   "The value 0, to show that the series is stale",
+   "An error saying the series is stale"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "In Prometheus 3 the window excludes its left edge, so a sample exactly at the edge does not count.",
+   "2": "A series with no sample in the window is absent. It is not turned into a 0.",
+   "3": "There is no error. The series is just not part of the result."
+  },
+  "why": "Since Prometheus 3, range and lookback windows are left-open: (t − 5m, t]. That is how a dead target's series fade out."
+ },
+ {
+  "l": "obs-rate",
+  "t": "mcq",
+  "q": "Which function should an alerting rule avoid on a counter, because its result depends only on the last two samples?",
+  "options": [
+   "irate()",
+   "rate()",
+   "increase()",
+   "resets()"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "rate() uses every sample in the window, so it is the usual choice for alerts.",
+   "2": "increase() is rate() times the window, and it also uses all the samples in the window.",
+   "3": "resets() counts counter resets in the window. It is not a speed."
+  },
+  "why": "irate() looks at the two newest samples. It reacts fast, but one jittery pair can start or stop an alert. Use it for graphs and rate() for alerts."
+ },
+ {
+  "l": "obs-rate",
+  "t": "mcq",
+  "q": "For one counter, `rate(x[5m])` returns 2. What does `increase(x[5m])` return?",
+  "options": [
+   "2",
+   "10",
+   "120",
+   "600"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "That is the per-second value. increase() is the growth over the whole window.",
+   "1": "That would be a window of 5 seconds. The window here is 5 minutes, which is 300 s.",
+   "2": "That would be a 1-minute window. 5 minutes is 300 seconds."
+  },
+  "why": "increase(x[5m]) is rate(x[5m]) times the window length in seconds: 2 × 300 = 600. Both are extrapolated, so they need not be whole numbers."
+ },
+ {
+  "l": "obs-rate",
+  "t": "mcq",
+  "q": "Which query gives the correct per-job request rate when some instances restart now and then?",
+  "options": [
+   "`rate(sum by (job)(http_requests_total)[5m:])`",
+   "`sum by (job)(rate(http_requests_total[5m]))`",
+   "`sum by (job)(irate(http_requests_total[1m]))`",
+   "`sum by (job)(http_requests_total)`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Summing first mixes the counters, so a reset in one instance looks like a dip in the total instead of being corrected.",
+   "2": "irate uses only the last two samples of each series, so the result is jumpy. rate() over a window is the standard for dashboards and alerts.",
+   "3": "That is the total since each process started, not a rate. It also drops whenever an instance restarts."
+  },
+  "why": "Take rate() of each series first, so each reset is corrected on its own series, then add up with sum."
+ },
+ {
+  "l": "obs-rate",
+  "t": "multi",
+  "q": "Which statements about `rate()` are true? Pick all that apply.",
+  "options": [
+   "It adds the old value back when a sample is lower than the one before (a counter reset)",
+   "It extrapolates to the edges of the window, so the result can be fractional",
+   "It needs a range vector such as http_requests_total[5m]",
+   "It is a good way to read how fast a gauge grows and falls"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "rate() assumes a counter. A gauge that falls looks like a counter reset, so the result is wrong. Use deriv() for a gauge."
+  },
+  "why": "rate() corrects resets, extrapolates and takes a range vector. It is made for counters. On a gauge a drop looks like a reset, so the result is wrong."
+ },
+ {
+  "l": "obs-rate",
+  "t": "fill",
+  "q": "Complete the function that returns how many times a counter was reset in the last hour: `____(http_requests_total[1h])`",
+  "answer": [
+   "resets"
+  ],
+  "why": "resets() counts how many times a sample was lower than the one before in the range. It tells you how often a process restarted."
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "mcq",
+  "q": "`http_requests_total` has the labels job, instance, method and status. What does `sum without (instance)(rate(http_requests_total[5m]))` return?",
+  "options": [
+   "A single series with no labels",
+   "One series per instance",
+   "One series for each combination of the remaining labels: job, method and status",
+   "An error, because without needs a by clause too"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That is what `sum(...)` with no grouping does. without (instance) keeps every other label.",
+   "1": "It is the other way round: instance is the one label that is removed.",
+   "3": "without and by are alternatives. You use one or the other."
+  },
+  "why": "without (instance) drops only the instance label and keeps the rest, so you get one series for each job, method and status.",
+  "try": "promtool query instant http://localhost:9090 'sum without (instance)(rate(http_requests_total[5m]))'"
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "mcq",
+  "q": "What does `topk(2, sum by (instance)(rate(http_requests_total[5m])))` return?",
+  "options": [
+   "The 2 series with the highest values, each with its instance label",
+   "One number: the sum of the two largest instances",
+   "All the series, sorted by value",
+   "The two instances with the lowest rate"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "topk does not add. It keeps the series themselves.",
+   "2": "topk keeps only k series. It does not sort the rest back in.",
+   "3": "That is bottomk. topk keeps the highest values."
+  },
+  "why": "topk(k, v) returns the k series of v with the largest values and leaves their labels as they are. The recap uses it for \"the busiest routes\".",
+  "try": "promtool query instant http://localhost:9090 'topk(2, sum by (instance)(rate(http_requests_total[5m])))'"
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "mcq",
+  "q": "What does `group_left(team, version)` do in `a * on(instance) group_left(team, version) service_info`?",
+  "options": [
+   "It groups the result by team and version, like sum by",
+   "It removes the team and version labels from the left side",
+   "It makes the match work when instances are missing from service_info",
+   "It allows many series of a to match one series of service_info, and copies the team and version labels from service_info to the result"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "group_left is not an aggregation. It changes how two vectors are matched and which labels are copied.",
+   "1": "It copies labels in from the right side. It does not remove any.",
+   "2": "A series without a partner is still dropped from the result."
+  },
+  "why": "service_info is always 1, so multiplying by it leaves the numbers unchanged and only adds the labels. The (team, version) list names what to copy.",
+  "try": "promtool query instant http://localhost:9090 'sum by (instance)(rate(http_requests_total[5m])) * on(instance) group_left(team, version) service_info'"
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "mcq",
+  "q": "In the lab, api-1 and api-2 are up and api-3 is down. What does `avg by (job)(up)` return for the api job?",
+  "options": [
+   "1, because most of the targets are up",
+   "About 0.67: the share of api targets that are up",
+   "2, the number of targets that are up",
+   "0, because one target is down"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "avg is an arithmetic mean of 1, 1 and 0, not a majority vote.",
+   "2": "That is sum by (job)(up). avg divides by the number of series.",
+   "3": "avg is the mean, not the minimum. min by (job)(up) would give 0."
+  },
+  "why": "The mean of 1, 1 and 0 is 2/3. Because up is 0 or 1, the average is the fraction of the job that is alive.",
+  "try": "promtool query instant http://localhost:9090 'avg by (job)(up)'"
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "multi",
+  "q": "Which of these are aggregation operators in PromQL? Pick all that apply.",
+  "options": [
+   "`avg`",
+   "`topk`",
+   "`quantile`",
+   "`percentile`"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "There is no percentile operator. quantile(0.99, v) takes a value across series, and histogram_quantile works on buckets."
+  },
+  "why": "avg, topk and quantile are aggregations. PromQL has no percentile operator: use quantile(0.99, ...) over series, or histogram_quantile over buckets."
+ },
+ {
+  "l": "obs-aggregate",
+  "t": "fill",
+  "q": "Complete the query that returns how many targets are down right now: `____(up == 0)`",
+  "answer": [
+   "count"
+  ],
+  "why": "up == 0 keeps only the dead targets, and count() turns that vector into one number: how many there are.",
+  "try": "promtool query instant http://localhost:9090 'count(up == 0)'"
+ },
+ {
+  "l": "obs-histogram",
+  "t": "mcq",
+  "q": "You run `histogram_quantile(0.95, sum by (job)(rate(http_request_duration_seconds_bucket[5m])))` and get nothing useful. What is missing?",
+  "options": [
+   "A larger window, such as [1h]",
+   "The `le` label in the by clause",
+   "An irate() instead of rate()",
+   "The _sum series"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The window is not the problem. Without le the function has no buckets to read.",
+   "2": "irate does not fix this. The function needs the le label, whatever it is given.",
+   "3": "histogram_quantile needs only the buckets. _sum is for averages."
+  },
+  "why": "histogram_quantile reads the le label to find the buckets. If sum by (job) drops it, nothing is left to interpolate between. Use `sum by (job, le)`."
+ },
+ {
+  "l": "obs-histogram",
+  "t": "mcq",
+  "q": "A histogram has the cumulative buckets ≤0.1 s: 50, ≤0.5 s: 90 and +Inf: 100. What does `histogram_quantile(0.7, …)` estimate?",
+  "options": [
+   "0.5 s",
+   "0.7 s",
+   "0.1 s",
+   "0.3 s"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "That is the upper bound of the bucket where the rank falls. Prometheus interpolates inside it.",
+   "1": "q is a fraction of requests, not a number of seconds.",
+   "2": "That is the lower bound of the bucket. The estimate lies between 0.1 and 0.5."
+  },
+  "why": "The rank is 0.7 × 100 = 70, which falls in (0.1, 0.5]. Interpolate: 0.1 + 0.4 × (70 − 50) / (90 − 50) = 0.3."
+ },
+ {
+  "l": "obs-histogram",
+  "t": "mcq",
+  "q": "Which query gives the share of requests that finished within 0.5 s, from a classic histogram?",
+  "options": [
+   "`sum(rate(x_bucket{le=\"0.5\"}[5m])) / sum(rate(x_bucket{le=\"+Inf\"}[5m]))`",
+   "`histogram_quantile(0.5, sum by (le)(rate(x_bucket[5m])))`",
+   "`rate(x_sum[5m]) / rate(x_count[5m])`",
+   "`x_bucket{le=\"0.5\"}`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is the median: the time that half of the requests stay under, not the share under 0.5 s.",
+   "2": "That is the mean duration in seconds, not a share of requests.",
+   "3": "That is the raw cumulative counter since the process started, not a share."
+  },
+  "why": "Buckets are cumulative, so the le=\"0.5\" bucket counts the requests that took 0.5 s or less, and +Inf counts all of them. Their rates divide to the share."
+ },
+ {
+  "l": "obs-histogram",
+  "t": "mcq",
+  "q": "In Prometheus 3, how do you opt in to scraping native histograms for one job?",
+  "options": [
+   "Rename the metric with a `_native` suffix",
+   "Add an `le=\"native\"` label with relabeling",
+   "Set `scrape_native_histograms: true` on that scrape job",
+   "Nothing: classic histograms are converted on their own"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A native histogram is a different kind of sample, not a different name.",
+   "1": "Native histograms have no le buckets. The buckets are inside the sample.",
+   "3": "Classic histograms stay classic. The target must also offer the protobuf format."
+  },
+  "why": "Opt in per job with scrape_native_histograms: true. Check the release notes of your version, because support has shifted between 3.x releases."
+ },
+ {
+  "l": "obs-histogram",
+  "t": "multi",
+  "q": "How is a native histogram different from a classic one? Pick all that apply.",
+  "options": [
+   "It is one series whose samples are whole sparse histograms",
+   "Its buckets are exponentially sized, with a layout set by a schema",
+   "Quantiles from it are accurate to a few percent",
+   "You must choose the bucket boundaries in the code up front"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "That is the classic histogram. A native histogram needs no boundaries chosen in advance."
+  },
+  "why": "A native histogram is a single series with exponential buckets that follow the data. Choosing the boundaries in advance is the classic way."
+ },
+ {
+  "l": "obs-histogram",
+  "t": "fill",
+  "q": "Complete the query for the 90th percentile of request duration across all instances: `histogram_quantile(____, sum by (le)(rate(http_request_duration_seconds_bucket[5m])))`",
+  "answer": [
+   "0.9",
+   ".9"
+  ],
+  "why": "The first argument is a fraction from 0 to 1, so the p90 is 0.9. Values outside the range give ±Infinity."
+ },
+ {
+  "l": "obs-alerts",
+  "t": "mcq",
+  "q": "A recording rule is written with `record: job:up:sum`, `expr: sum(up)` and `for: 5m`. What does `promtool check rules` say?",
+  "options": [
+   "It fails: for is an invalid field in a recording rule",
+   "SUCCESS: for delays the recording by 5 minutes",
+   "SUCCESS: for is ignored in recording rules",
+   "It fails, because a recording rule name cannot contain colons"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "for belongs to alerting rules only. A recording rule just stores the result at every evaluation.",
+   "2": "The checker rejects the field instead of ignoring it.",
+   "3": "Colons are the convention for recording rule names, like job:up:sum."
+  },
+  "why": "Only alerting rules wait with for. A recording rule writes a new series at each evaluation, so there is nothing to wait for.",
+  "try": "promtool check rules rules-recfor.yml"
+ },
+ {
+  "l": "obs-alerts",
+  "t": "fill",
+  "q": "Every rule in a rule file needs an expression. Complete the field that an alert is missing when `promtool check rules` says \"field 'expr' must be set in rule\": `____: sum(up) == 0`",
+  "answer": [
+   "expr"
+  ],
+  "why": "expr holds the PromQL expression of the rule. For an alert, every series it returns is an active alert.",
+  "try": "promtool check rules rules-noexpr.yml"
+ },
+ {
+  "l": "obs-alerts",
+  "t": "mcq",
+  "q": "With the lab's alertmanager.yml, which receiver gets an alert labelled severity=critical?",
+  "options": [
+   "oncall-pager",
+   "ticket-queue",
+   "None: an alert that matches no child route is dropped",
+   "team-chat, the receiver of the root route, because no child route matches"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "That child route matches severity = page exactly. \"critical\" is not \"page\".",
+   "1": "That child route matches severity = ticket only.",
+   "2": "An alert always matches the root route, which has a receiver. Nothing is dropped."
+  },
+  "why": "Alertmanager walks the tree from the root. When no child matches, the alert stays with the root route's receiver.",
+  "try": "amtool config routes test --config.file=alertmanager.yml severity=critical"
+ },
+ {
+  "l": "obs-alerts",
+  "t": "mcq",
+  "q": "An Alertmanager route says `receiver: nobody`, but the `receivers:` list has only oncall-pager. What does `amtool check-config` report?",
+  "options": [
+   "SUCCESS: the alert is sent nowhere",
+   "It fails: the route uses a receiver, \"nobody\", that is not defined in receivers",
+   "SUCCESS: the first receiver in the list is used instead",
+   "It creates the receiver nobody with no integrations"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The config is invalid, not just silent. The check fails.",
+   "2": "There is no fallback to another receiver.",
+   "3": "amtool only validates. It does not change the file."
+  },
+  "why": "Every receiver named in a route must exist in receivers:. The check finds this before a reload would.",
+  "try": "amtool check-config alertmanager-broken.yml"
+ },
+ {
+  "l": "obs-alerts",
+  "t": "multi",
+  "q": "Which of these are Alertmanager route timing settings? Pick all that apply.",
+  "options": [
+   "`group_wait`",
+   "`group_interval`",
+   "`repeat_interval`",
+   "`for`"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "for is set on an alerting rule in Prometheus. It is how long the expression must stay true before the alert fires."
+  },
+  "why": "group_wait is the delay before the first notification of a group, group_interval the wait before notifying about new alerts in it, and repeat_interval how often it is repeated. for is a field of Prometheus alerting rules."
+ },
+ {
+  "l": "obs-alerts",
+  "t": "mcq",
+  "q": "An inhibit rule has `equal: [job]`. What does that require?",
+  "options": [
+   "The alerts must have the same name",
+   "The job label must be present on every alert in the system",
+   "The source alert and the target alert must carry the same value for the job label",
+   "The target alert must have the job label set to \"equal\""
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "equal lists labels. Here only job has to match.",
+   "1": "It must match between the two alerts the rule connects, not exist on all alerts.",
+   "3": "equal is a list of label names. It is not a value to match."
+  },
+  "why": "Without equal, a TargetDown for one job would mute alerts of every job. With equal: [job], only the alerts of the same job are muted."
+ },
+ {
+  "l": "obs-alerts",
+  "t": "order",
+  "q": "Put the life of one alert in order, from the first evaluation to the notification.",
+  "items": [
+   "The rule expression returns a series: the alert is pending",
+   "The expression keeps returning it for the whole for: duration",
+   "The alert becomes firing and Prometheus sends it to Alertmanager",
+   "Alertmanager groups it and waits group_wait",
+   "The route tree picks the receiver and the notification goes out"
+  ],
+  "why": "Prometheus decides when an alert is firing. Alertmanager only groups, routes, inhibits and silences what it receives."
+ },
+ {
+  "l": "obs-slo",
+  "t": "mcq",
+  "q": "An SLO is 99.95% over 30 days. What is its error budget, as a ratio of requests?",
+  "options": [
+   "0.005, which is 0.5%",
+   "0.0005, which is 0.05%",
+   "0.9995, which is 99.95%",
+   "0.05, which is 5%"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That is the budget of a 99.5% SLO. 99.95% leaves 0.05%.",
+   "2": "That is the SLO itself, the share of good requests. The budget is what is left: 1 minus the SLO.",
+   "3": "That is the budget of a 95% SLO."
+  },
+  "why": "Budget = 1 − SLO = 1 − 0.9995 = 0.0005. Smaller budget, less room for errors."
+ },
+ {
+  "l": "obs-slo",
+  "t": "mcq",
+  "q": "The SLO is 99.9% and the error ratio is 0.5%. What is the burn rate?",
+  "options": [
+   "5",
+   "0.5",
+   "0.2",
+   "500"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is the error ratio as a percent. Burn rate divides it by the budget of 0.1%.",
+   "2": "That is the budget divided by the error ratio, the wrong way round.",
+   "3": "The percent signs got mixed up: 0.005 / 0.001 = 5."
+  },
+  "why": "Burn rate = error ratio ÷ budget = 0.005 ÷ 0.001 = 5. The 30-day budget would last 720 ÷ 5 = 144 hours, 6 days."
+ },
+ {
+  "l": "obs-slo",
+  "t": "mcq",
+  "q": "A 30-day error budget burns at rate 6. How long until it is all spent?",
+  "options": [
+   "6 days",
+   "6 hours",
+   "5 days",
+   "30 days"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That would be a burn rate of 5. 30 days ÷ 6 is not 6 days.",
+   "1": "The 6 in the burn rate is not hours. 720 hours ÷ 6 = 120 hours.",
+   "3": "Only a burn rate of 1 spends the budget in exactly the 30 days."
+  },
+  "why": "720 hours ÷ 6 = 120 hours = 5 days. This is why 6× over 6 hours is an alert that pages."
+ },
+ {
+  "l": "obs-slo",
+  "t": "multi",
+  "q": "Which of these are part of the multi-window burn-rate setup from the lesson? Pick all that apply.",
+  "options": [
+   "A page at 14.4× burn rate over 1 hour and 5 minutes",
+   "A page at 6× burn rate over 6 hours and 30 minutes",
+   "A ticket at 1× burn rate over 3 days and 6 hours",
+   "A page when the error ratio passes 1% for 1 minute, for every service"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "A fixed percentage ignores the SLO: 1% errors is a disaster for 99.99% and normal for 99%."
+  },
+  "why": "Each pair is a long window for significance and a short window so that the alert stops soon after the fix. A fixed 1% threshold for every service ignores the SLO."
+ },
+ {
+  "l": "obs-slo",
+  "t": "fill",
+  "q": "Complete the formula: burn rate = error ratio ÷ the error ____.",
+  "answer": [
+   "budget"
+  ],
+  "why": "The burn rate says how many times faster than \"exactly on budget\" you are spending. A burn rate of 1 uses the whole budget in the SLO window."
+ },
+ {
+  "l": "obs-slo",
+  "t": "mcq",
+  "q": "A burn rate of 14.4 lasts for one hour of a 30-day window. How much of the error budget does it use?",
+  "options": [
+   "14.4%",
+   "2%",
+   "1.44%",
+   "100%"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That forgets the window length. One hour is 1/720 of 30 days.",
+   "2": "That is the error ratio that gives 14.4 for a 99.9% SLO, not the share of budget.",
+   "3": "The whole budget would be gone in 50 hours, not in one."
+  },
+  "why": "14.4 × (1 hour ÷ 720 hours) = 0.02: 2% of the budget in an hour."
+ },
+ {
+  "l": "obs-otel",
+  "t": "mcq",
+  "q": "In `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`, which part is the trace id and how long is it?",
+  "options": [
+   "The second field: 32 hex characters (16 bytes)",
+   "The third field: 16 hex characters",
+   "The first field, 00",
+   "The last field, 01"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The third field is the parent id (the caller's span id), 8 bytes.",
+   "2": "The first field is the version.",
+   "3": "The last field holds the trace flags. Its lowest bit says the trace is sampled."
+  },
+  "why": "The format is version-traceid-parentid-flags: 2, 32, 16 and 2 hex characters."
+ },
+ {
+  "l": "obs-otel",
+  "t": "mcq",
+  "q": "Which resource attribute is the one you must set for every service you instrument?",
+  "options": [
+   "`service.version`",
+   "`service.name`",
+   "`host.name`",
+   "`http.route`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Useful to tell releases apart, but not the one you must set.",
+   "2": "It describes the machine and is usually filled in for you. It does not name the service.",
+   "3": "That is a span attribute for requests. It is not a resource attribute."
+  },
+  "why": "Every telemetry item says which service made it through service.name. You set it with the resource, or with OTEL_SERVICE_NAME."
+ },
+ {
+  "l": "obs-otel",
+  "t": "mcq",
+  "q": "Which attribute name follows the current OpenTelemetry semantic conventions for the HTTP response status?",
+  "options": [
+   "`http.status`",
+   "`statusCode`",
+   "`http.response.status_code`",
+   "`http.status_code`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "A hand-made name. Backends cannot group by it.",
+   "1": "A camelCase name that is not in the conventions.",
+   "3": "This is the older name, which the conventions replaced with http.response.status_code."
+  },
+  "why": "Semantic-convention names let every tool recognise the data. The lesson lists http.request.method, http.response.status_code, url.full and db.system.name."
+ },
+ {
+  "l": "obs-otel",
+  "t": "mcq",
+  "q": "A service uses a `parentbased_traceidratio` sampler and receives a request with the traceparent flags `00`. What does it do with its spans for that request?",
+  "options": [
+   "It samples by trace id ratio and may record the trace",
+   "It records everything, to be safe",
+   "It rejects the request with an error",
+   "It records nothing: a parent-based sampler follows the not-sampled decision of the parent"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The ratio applies only to a root span, a request that has no parent decision.",
+   "1": "The parent-based sampler follows the parent. That keeps one trace complete or absent in every service.",
+   "2": "Sampling never changes whether the request is handled."
+  },
+  "why": "The sampled flag is set by whoever starts the trace and everyone follows it. So a trace is recorded in all the services or in none."
+ },
+ {
+  "l": "obs-otel",
+  "t": "fill",
+  "q": "Complete the environment variable that sets the service.name resource attribute of an OpenTelemetry SDK.",
+  "pre": "OTEL_",
+  "post": "_NAME=checkout",
+  "answer": [
+   "SERVICE",
+   "_SERVICE"
+  ],
+  "why": "OTEL_SERVICE_NAME sets the service.name resource attribute without any code change."
+ },
+ {
+  "l": "obs-otel",
+  "t": "order",
+  "q": "Put the steps of one traced call from web to checkout in order.",
+  "items": [
+   "web starts a root span and makes a new trace_id",
+   "web injects a traceparent header into the HTTP call",
+   "checkout extracts the header from the incoming request",
+   "checkout starts a child span: same trace_id, new span_id, the caller's span as parent",
+   "Both services export their spans and the backend joins them by trace_id"
+  ],
+  "why": "Propagation is inject on the sending side and extract on the receiving side. The shared trace_id is what lets the backend build one tree."
+ },
+ {
+  "l": "obs-collector",
+  "t": "mcq",
+  "q": "Which port does an OTLP receiver listen on for OTLP over HTTP by default?",
+  "options": [
+   "4317",
+   "4318",
+   "9090",
+   "9093"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "4317 is the standard gRPC port. HTTP uses 4318.",
+   "2": "9090 is the Prometheus web port, not OTLP.",
+   "3": "9093 is the Alertmanager port, not OTLP."
+  },
+  "why": "OTLP uses 4317 for gRPC and 4318 for HTTP (with /v1/traces, /v1/metrics and /v1/logs)."
+ },
+ {
+  "l": "obs-collector",
+  "t": "mcq",
+  "q": "In a traces pipeline, which processor should come last, after the sampling processors?",
+  "options": [
+   "batch",
+   "memory_limiter",
+   "tail_sampling",
+   "It makes no difference, order does not matter"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It goes first, so that the Collector refuses data before its memory runs out.",
+   "2": "It must come before batch, so that it decides on the spans it holds.",
+   "3": "Processors run in the order they are listed."
+  },
+  "why": "memory_limiter first, then the sampling and other processors, and batch last, so the exporter sends in efficient batches."
+ },
+ {
+  "l": "obs-collector",
+  "t": "mcq",
+  "q": "Which flag makes Prometheus accept OTLP metrics itself?",
+  "options": [
+   "`--enable-feature=exemplar-storage`",
+   "`--storage.tsdb.retention.time`",
+   "`--web.enable-otlp-receiver`",
+   "`--web.enable-remote-write-receiver`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "That stores exemplars. It does not open an OTLP endpoint.",
+   "1": "That sets how long blocks are kept.",
+   "3": "That opens the remote write endpoint, a different protocol. OTLP has its own flag and its own path, /api/v1/otlp/v1/metrics."
+  },
+  "why": "With --web.enable-otlp-receiver, an OTLP exporter can post metrics to /api/v1/otlp/v1/metrics on the Prometheus web port."
+ },
+ {
+  "l": "obs-collector",
+  "t": "mcq",
+  "q": "A service samples at the head with a probabilistic 1% sampler. About what share of its error traces is kept?",
+  "options": [
+   "100%, because errors are always kept",
+   "0%, errors are never sampled",
+   "About 50%, errors are twice as likely",
+   "About 1%, the same as for every other trace"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Only tail sampling can look at the outcome. A head sampler decides before the request ends.",
+   "1": "They are sampled like any other trace, at 1%.",
+   "2": "The head sampler does not know which requests will fail."
+  },
+  "why": "A head sampler decides when the trace starts, before it is known to be an error. To keep every error you need tail sampling, which decides after the whole trace has arrived."
+ },
+ {
+  "l": "obs-collector",
+  "t": "mcq",
+  "q": "You run several Collectors that do tail sampling. How do you make sure all the spans of one trace reach the same Collector?",
+  "options": [
+   "Put a plain round-robin load balancer in front",
+   "Put a tier in front that routes by trace ID with the `loadbalancing` exporter",
+   "Raise decision_wait on every Collector",
+   "Add a second batch processor"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Spans of one trace then spread over different Collectors, and none of them sees the whole trace.",
+   "2": "A longer wait cannot bring in spans that went to another Collector.",
+   "3": "Batching does not change where spans are sent."
+  },
+  "why": "Tail sampling needs every span of a trace in one place. The loadbalancing exporter sends spans with the same trace ID to the same Collector."
+ },
+ {
+  "l": "obs-collector",
+  "t": "fill",
+  "q": "A Collector component runs only if it is listed in a pipeline. Complete the section name: `service.____`",
+  "answer": [
+   "pipelines"
+  ],
+  "why": "Defining a receiver, processor or exporter is not enough. It is enabled only when a pipeline under service.pipelines names it."
+ },
+ {
+  "l": "obs-collector",
+  "t": "fill",
+  "q": "Complete the Prometheus flag value that stores exemplars: `--enable-feature=____-storage`",
+  "answer": [
+   "exemplar"
+  ],
+  "why": "With exemplar-storage, Prometheus keeps the trace_id exemplars it scrapes and serves them at /api/v1/query_exemplars."
+ }
+]

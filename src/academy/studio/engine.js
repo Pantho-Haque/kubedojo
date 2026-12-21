@@ -515,7 +515,7 @@ const clone = o => { try { return structuredClone(o); } catch (e) { return JSON.
 function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal newly passes
   const kind = c.kind || 'controls';
   const ctrlDefaults = () => Object.fromEntries((c.controls || []).filter(k => k.type !== 'button').map(k => [k.id, k.value != null ? k.value : k.type === 'toggle' ? false : k.type === 'select' ? k.options[0] : k.min]));
-  const init = () => { const s = c.init ? c.init() : {}; if (kind === 'controls') s.v = ctrlDefaults(); if (kind === 'code') Object.assign(s, { code: c.starter || '', out: [], err: null, api: {} }); return s; };
+  const init = () => { const s = c.init ? c.init() : {}; if (kind === 'controls') s.v = { ...s.v, ...ctrlDefaults() }; if (kind === 'code') Object.assign(s, { code: c.starter || '', out: [], err: null, api: {} }); return s; };
   let s = init(); const hist = [], done = new Set(); let hintI = 0, q = [], nq = [];
   const io = { send: (a, b, label, tone) => q.push([a, b, label, tone]), note: (id, text) => nq.push([id, text]) };
   const [W, H] = c.size || [800, 380];
@@ -660,7 +660,7 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   const wide = stage && W / H >= 1.4; // Academy: a wide diagram stacks above its tools in the playground pane, so it gets the pane's full width
   host.append(h('div', { class: 'play k-' + kind + (stage || kind !== 'controls' ? '' : ' solo') + (wide ? ' wide' : '') }, main, side));
   refresh(0);
-  return { destroy() { stage && stage.destroy(); }, showMe, get state() { return s; }, done };
+  return { destroy() { stage && stage.destroy(); }, showMe, get state() { return s; }, done, put(t) { if (term) { term.put(t); term.focus(); } } }; // put: the Quiz arena types a suggested command
 }
 
 /* ---------- Quiz: mcq | multi | order | fill | explain ---------- */
@@ -1289,5 +1289,18 @@ function lessonHash(id, frag) {
   return '#/l/' + id + '/' + (inProg ? S.pos.c : 0);
 }
 const toolHash = (tool, frag) => tool === 'glossary' ? '#/glossary' + (frag && frag.length > 1 ? '/' + frag.slice(1) : '') : tool === 'cheatsheet' ? '#/cheat' : tool === 'project' ? '#/project/' + ((/^#m(\d+)$/.exec(frag || '') || [])[1] ?? C.modules.findIndex(m => m.project)) : '#/' + tool;
-return { show, url, lessonHash, toolHash };
+// Academy: one lesson's playground on its own, for the Quiz arena's practice window. Its state lives only as long as the window.
+function sandbox(host, id) {
+  const l = byId[id], c = l && l.cards.find(x => x.t === 'play'); if (!c) return null;
+  HOST = host; SR = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(CSS + TERM_CSS); }
+  SR.adoptedStyleSheets = [sheet]; host.setAttribute('data-split', '');
+  const el = h('div', { class: 'pane-in' }, h('div', { class: 'pane-h' }, icon('sliders'), h('span', { text: 'Playground' }), h('b', { html: rt(c.h) })));
+  const p = Playground(el, c, l, () => {}, () => {});
+  SR.replaceChildren(h('main', { id: 'main' }, h('aside', { class: 'lpane', 'aria-label': 'Playground: ' + plain(c.h) }, el)), h('div', { class: 'toast', id: 'toast', role: 'status', 'aria-live': 'polite' }));
+  applyTheme(); const mo = new MutationObserver(applyTheme); mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  doc.addEventListener('click', onClick);
+  return { put: t => p.put(t), destroy() { closePop(); p.destroy(); mo.disconnect(); doc.removeEventListener('click', onClick); SR.replaceChildren(); host.removeAttribute('data-split'); } };
+}
+return { show, url, lessonHash, toolHash, sandbox };
 }

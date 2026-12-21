@@ -1,0 +1,32 @@
+// Shared glossary for every PostgreSQL lesson file. Link terms in text with [[term]] or [[term|shown text]].
+// Facts checked against PostgreSQL 19.0 (docker postgres:latest, December 2026) and postgresql.org/docs/19.
+const GLOSSARY = {
+  'heap': 'The main file of a table: a sequence of 8 kB pages holding row versions in no particular order. "Heap" is the name of the table storage format.',
+  'page': 'A fixed 8 kB block, the unit PostgreSQL reads, writes and caches. A heap page has a 24-byte header, line pointers at the front, tuples at the back and free space between.',
+  'tuple': 'One stored version of a row, with a 23-byte header (xmin, xmax, ctid, hint bits) followed by the column values. An UPDATE creates a new tuple; the old one remains until VACUUM.',
+  'ctid': 'The physical address of a row version as (page number, line pointer number), for example (0,3). It changes when the row is updated or the table is rewritten.',
+  'xmin': 'Hidden column: the id of the transaction that created this row version. A snapshot sees the version only if that transaction counts as committed for it.',
+  'xmax': 'Hidden column: the id of the transaction that deleted, updated or locked this row version, or 0. A snapshot treats the version as gone only if that transaction counts as committed for it.',
+  'hot update': 'Heap-only tuple update: an UPDATE that changes no indexed column and finds room on the same page. The new version is chained from the old one and the indexes are not touched.',
+  'snapshot': 'The record of which transactions had committed when a query (or a transaction, at REPEATABLE READ) started: an upper bound xmax, and the list of transactions still running. It decides which tuple versions are visible.',
+  'mvcc': 'Multi-version concurrency control: several versions of a row coexist, and each query sees the ones its snapshot allows. Readers never block writers, and writers never block readers.',
+  'isolation level': 'How much one transaction sees of others\' concurrent work. PostgreSQL has READ COMMITTED (default; a snapshot per statement), REPEATABLE READ (one snapshot per transaction) and SERIALIZABLE (as if one at a time).',
+  'toast': 'The Oversized-Attribute Storage Technique: values in a row larger than about 2 kB are compressed and, if still big, moved in chunks to a hidden TOAST table, leaving a small pointer in the row.',
+  'wal': 'The write-ahead log: a sequential record of every change, flushed to disk before COMMIT returns. It makes commits durable, rebuilds pages after a crash, and feeds replicas and point-in-time recovery.',
+  'checkpoint': 'The moment when all dirty pages in memory are written to the table files and a redo point is recorded, so crash recovery only has to replay WAL after it. Happens every checkpoint_timeout (5 min) or when WAL reaches the limit.',
+  'vacuum': 'Maintenance that removes dead tuples nobody can see, makes their space reusable, updates the visibility map and freezes old rows. VACUUM FULL rewrites the table; plain VACUUM does not shrink the file.',
+  'autovacuum': 'Background workers that run VACUUM and ANALYZE for you when enough rows have changed (by default 50 plus 20% of the table), and to prevent transaction id wraparound.',
+  'bloat': 'Space in a table or index taken by dead tuples and free space that has not been reused, so scans read more pages than the data needs.',
+  'wraparound': 'Transaction ids are 32-bit and compared in a circle. After about 2 billion transactions an unfrozen old row would look as if it were in the future, so vacuum freezes old rows, and PostgreSQL stops accepting writes if it falls too far behind.',
+  'b-tree': 'The default index type: a balanced tree of sorted keys. A lookup walks root, internal and leaf pages (3 to 4 for millions of rows), then fetches the row from the heap by ctid.',
+  'gin': 'Generalized Inverted Index: maps each element (a word, an array item, a JSON key) to the rows that contain it. The usual index for jsonb, arrays and full-text search.',
+  'brin': 'Block Range Index: stores only the minimum and maximum of each range of pages. Tiny, and effective on huge tables whose column values follow the physical order (such as timestamps in an append-only table).',
+  'planner': 'The part of PostgreSQL that turns a query into an execution plan: it generates candidate plans, estimates the cost of each from statistics, and picks the cheapest.',
+  'statistics': 'What ANALYZE stores for the planner: row and page counts per table (pg_class) and per column the null fraction, distinct count, most common values and histogram (pg_stats).',
+  'lock': 'A guard that makes conflicting operations take turns. Row locks serialise writers of a row; table locks (eight modes, from ACCESS SHARE to ACCESS EXCLUSIVE) protect against schema changes. Waiters queue in order.',
+  'process': 'A running program of the operating system with its own memory. PostgreSQL starts one backend process per client connection.',
+  'connection pool': 'A shared set of server connections lent to many clients, so the database sees few connections however many clients exist.',
+  'pgbouncer': 'A lightweight connection pooler for PostgreSQL. In transaction mode it lends a server connection to a client for one transaction at a time, so session state does not persist.',
+  'pg_stat_statements': 'An extension (loaded with shared_preload_libraries, then CREATE EXTENSION) that records calls, time and rows for every normalised statement, with constants replaced by $1, $2 ….',
+  'streaming replication': 'A standby server connects to the primary and continuously replays its WAL, keeping a near-identical copy. pg_stat_replication on the primary shows each standby and its lag.'
+};

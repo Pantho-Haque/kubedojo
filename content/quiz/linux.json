@@ -1,0 +1,615 @@
+[
+  {
+    "l": "where-am-i",
+    "q": "On one unknown box, `ps -p 1` shows an init system (`systemd` or `init`). On another it shows `python3 server.py`. What does PID 1 tell you?",
+    "options": ["The first is a VM or real host; the second is most likely a container, where the app is PID 1", "Both are containers", "Both are virtual machines", "PID 1 says nothing about where you are"],
+    "answer": 0,
+    "whyNot": { "1": "A container's PID 1 is its main process, so an init system points to a VM or a host.", "2": "A VM boots a full system with an init program. A container whose PID 1 is the app is not a VM.", "3": "PID 1 is one of the best clues, because it is the first process the kernel starts in that environment." },
+    "why": "On a VM or host, PID 1 is an init system that starts services. In a container, PID 1 is whatever the container was told to run, usually the app.",
+    "try": "ps -p 1"
+  },
+  {
+    "l": "where-am-i",
+    "t": "multi",
+    "q": "Read this output. Which two groups explain why `deploy` can read system logs under `/var/log` and can use `sudo`?",
+    "code": "uid=1000(deploy) gid=1000(deploy) groups=1000(deploy),4(adm),27(sudo),998(docker)",
+    "options": ["adm", "sudo", "docker", "deploy"],
+    "answer": [0, 1],
+    "whyNot": { "2": "The docker group gives access to the Docker daemon. It does not grant sudo or log access.", "3": "deploy is the user's own primary group. It grants nothing extra over system logs." },
+    "why": "On Ubuntu, membership of `adm` allows reading most log files, and membership of `sudo` allows running commands as root.",
+    "try": "id"
+  },
+  {
+    "l": "where-am-i",
+    "t": "fill",
+    "q": "Complete the command that prints just the kernel version.",
+    "pre": "uname",
+    "answer": "-r",
+    "why": "`uname -r` prints the kernel release. `uname -a` prints everything, including the kernel version and CPU type.",
+    "try": "uname -r"
+  },
+  {
+    "l": "where-am-i",
+    "q": "You run `env | grep KUBERNETES` and see `KUBERNETES_SERVICE_HOST=10.96.0.1`. What does that tell you?",
+    "options": ["You are probably inside a Kubernetes pod, because the kubelet injects these variables", "You are on a bare-metal VM with no containers", "You are logged in as root", "Kubernetes is installed on the host but not in use"],
+    "answer": 0,
+    "whyNot": { "1": "A plain VM has no such variables unless someone set them by hand.", "2": "The variables say nothing about your user. Check `id` for that.", "3": "They are set inside containers that Kubernetes starts, which means Kubernetes is in use." },
+    "why": "Pods get `KUBERNETES_*` variables (and a token under `/run/secrets/kubernetes.io/serviceaccount`). They are a quick clue that you are in a container run by Kubernetes.",
+    "try": "kubectl exec api-6f7d9c-x2k -- env"
+  },
+  {
+    "l": "zsh-home",
+    "q": "`type ll` prints `ll is an alias for ls -lah`. Why does `ll` say \"not found\" in a Debian pod?",
+    "options": ["The alias lives in your `~/.zshrc` on the VM; the pod's bash never read that file", "Debian does not have `ls`", "Aliases only work for the root user", "The pod is out of memory"],
+    "answer": 0,
+    "whyNot": { "1": "`ls` exists in every image. The alias `ll` is just a nickname for it.", "2": "Aliases work for any user. They exist only in shells that defined them.", "3": "Memory pressure has no effect on shell aliases." },
+    "why": "`ll` is not a program. It is an alias learned from `~/.zshrc` when zsh started, so other shells on other machines do not have it.",
+    "try": "type ll"
+  },
+  {
+    "l": "zsh-home",
+    "q": "You run `cat /etc/shadow` and get `Permission denied`. Which command repeats it as root without retyping?",
+    "options": ["`sudo !!`", "`!! sudo`", "`sudo -l`", "`cd -`"],
+    "answer": 0,
+    "whyNot": { "1": "`!!` expands to the whole previous command, so it has to come after `sudo`.", "2": "`sudo -l` only lists what you may run as root. It does not rerun anything.", "3": "`cd -` flips to the previous folder, not the previous command." },
+    "why": "`!!` is replaced by your last command line, so `sudo !!` runs it again as root. Other shortcuts: `!$` is the last argument, and ↑ walks the history."
+  },
+  {
+    "l": "zsh-home",
+    "t": "fill",
+    "q": "Which command jumps back to the folder you were in before? Type it.",
+    "answer": ["cd -", { "re": "^cd\\s+-$", "f": "i" }],
+    "why": "`cd -` swaps to the previous directory (and prints it). Run it twice and you flip back and forth.",
+    "try": "cd /var/log && cd -"
+  },
+  {
+    "l": "zsh-home",
+    "q": "In zsh, what does `ls ~/**/*.py` do that `ls ~/*.py` does not?",
+    "options": ["It searches every folder below your home, at any depth", "It lists only hidden Python files", "It searches only one level down", "It runs every Python file it finds"],
+    "answer": 0,
+    "whyNot": { "1": "Hidden files need a leading dot. `**` is about depth.", "2": "A single `*` matches within one level. The double star recurses.", "3": "`ls` only lists names. It never runs files." },
+    "why": "`**/` is zsh's recursive glob. It expands to the files from all subfolders (bash needs `globstar` or `find` for this).",
+    "try": "ls ~/**/*.py"
+  },
+  {
+    "l": "hop-into-pods",
+    "q": "In `kubectl exec -it api-6f7d9c-x2k -- sh`, what is the `--` for?",
+    "options": ["It ends kubectl's own options: everything after it is the command to run in the pod", "It means \"all containers\"", "It runs the command as root", "It is a comment"],
+    "answer": 0,
+    "whyNot": { "1": "Choosing a container uses `-c NAME`. The double dash does not select containers.", "2": "The user comes from the container image or its securityContext, not from `--`.", "3": "The shell would not treat it as a comment, and kubectl needs it as a separator." },
+    "why": "The double dash separates kubectl's flags from the command. `-i` keeps stdin open and `-t` gives you a terminal. It starts a new process in the running container, not ssh."
+  },
+  {
+    "l": "hop-into-pods",
+    "q": "You run `kubectl exec -it api-6f7d9c-x2k -- bash` and get `executable file not found in $PATH` with exit code 126. What is the right next step?",
+    "options": ["The image (Alpine) has no bash; run `sh` instead", "Install bash on your laptop", "Restart the Kubernetes API server", "Add `sudo` before `kubectl`"],
+    "answer": 0,
+    "whyNot": { "1": "The program must exist inside the container, not on your laptop.", "2": "The API server accepted the request. The failure was inside the container.", "3": "`sudo` changes who runs kubectl locally and does not add programs to the pod." },
+    "why": "Alpine images use busybox `sh`. When the program is not in the image, the runtime reports it was not found and exits with 126.",
+    "try": "kubectl exec -it api-6f7d9c-x2k -- bash"
+  },
+  {
+    "l": "hop-into-pods",
+    "t": "fill",
+    "q": "The distroless `payments` pod has no shell. Complete the command that attaches a busybox debug container next to it.",
+    "pre": "kubectl",
+    "post": "-it payments-7b9f-m4t --image=busybox --target=payments",
+    "answer": "debug",
+    "why": "`kubectl debug` adds an ephemeral debug container with the tools you need, and `--target` lets it see the app container's processes."
+  },
+  {
+    "l": "hop-into-pods",
+    "q": "Which statement about `kubectl exec` is true?",
+    "options": ["It starts a new process inside the already running container", "It starts a brand-new container from the image", "It opens an ssh session to the pod", "It restarts the pod"],
+    "answer": 0,
+    "whyNot": { "1": "No new container is created. The process joins the existing one.", "2": "There is no ssh server in a typical container. kubectl asks the API server, which asks the kubelet.", "3": "Nothing is restarted by exec." },
+    "why": "`kubectl exec` runs a program in the running container. Anything you install in it vanishes when the container is replaced."
+  },
+  {
+    "l": "read-the-manual",
+    "q": "You forgot the name of the command that reports free disk space. Which command searches all manual pages by keyword?",
+    "options": ["`man -k disk`", "`man disk`", "`ls --help disk`", "`whatis -r disk`"],
+    "answer": 0,
+    "whyNot": { "1": "`man disk` looks for a page called disk, which usually does not exist.", "2": "`--help` belongs to a command you already know, and it takes no search word.", "3": "`whatis` looks up the exact name of a command, not keywords inside descriptions." },
+    "why": "`man -k WORD` (also `apropos WORD`) searches page names and short descriptions. Here it finds `df` and `du`.",
+    "try": "man -k disk"
+  },
+  {
+    "l": "read-the-manual",
+    "q": "`man passwd` explains how to change your password. How do you read about the `/etc/passwd` **file**?",
+    "options": ["`man 5 passwd`", "`man passwd -f`", "`man /etc/passwd`", "`man file passwd`"],
+    "answer": 0,
+    "whyNot": { "1": "There is no such flag. The section number selects the page.", "2": "`man` takes a page name, not a path.", "3": "`file` is not an argument of `man` here. It would be treated as another page name." },
+    "why": "File formats are in section 5 and user commands in section 1. `whatis passwd` lists every section that has a page.",
+    "try": "whatis passwd"
+  },
+  {
+    "l": "read-the-manual",
+    "q": "What does `...` mean in a SYNOPSIS such as `rm [OPTION]... FILE...`?",
+    "options": ["The item before it can be repeated", "The item is required", "The rest of the page is missing", "The item is a secret value"],
+    "answer": 0,
+    "whyNot": { "1": "Required items have no brackets and no dots. Dots say that you may repeat the item.", "2": "Dots are part of the grammar. Nothing is missing from the page.", "3": "Capitals show what you fill in, not secrecy." },
+    "why": "`FILE...` means one file or many. `[OPTION]...` is optional and repeatable. CAPITALS are values you provide, and anything in lowercase or a flag is typed exactly."
+  },
+  {
+    "l": "fs-map",
+    "q": "`ls -ld /tmp` prints `drwxrwxrwt`. What does the final `t` mean?",
+    "options": ["The sticky bit: everyone can create files, but you can delete only your own", "The folder is a symbolic link", "Nobody can write to it", "The folder is mounted from the network"],
+    "answer": 0,
+    "whyNot": { "1": "A link would start with `l` instead of `d`.", "2": "`rwx` for others means anyone can write.", "3": "The mode bits do not say whether something is mounted from the network." },
+    "why": "`/tmp` is mode 1777: world-writable plus the sticky bit, shown as `t`. That is how many users can share one scratch folder safely.",
+    "try": "ls -ld /tmp"
+  },
+  {
+    "l": "fs-map",
+    "q": "`ls -ld /bin` shows `lrwxrwxrwx 1 root root 7 ... /bin -> usr/bin`. What does it mean?",
+    "options": ["`/bin` is a symbolic link that points to `usr/bin`", "`/bin` is a folder holding a file called `usr/bin`", "`/bin` is empty", "`/bin` can only be read by root"],
+    "answer": 0,
+    "whyNot": { "1": "A folder would start with `d`. Here the first letter is `l` for link.", "2": "Being a link says nothing about being empty: it points to `usr/bin`, which holds the programs. The size 7 is just the length of the target path text.", "3": "A symlink's own mode is always `rwxrwxrwx`. Access is decided by the target." },
+    "why": "The first character is the type: `-` file, `d` folder, `l` link. The arrow shows the target. `readlink -f` shows the final real path.",
+    "try": "ls -ld /bin"
+  },
+  {
+    "l": "fs-map",
+    "q": "A pod has no `top`, `uptime` or `ps`. Why can `cat /proc/loadavg` still help you?",
+    "options": ["`/proc` is made up by the kernel on every read, so it works even when tools are missing", "`/proc` is a folder of programs", "`/proc` stores logs on disk", "It only works as root"],
+    "answer": 0,
+    "whyNot": { "1": "`/proc` holds live kernel data, not programs.", "2": "Logs live under `/var/log`. `/proc` is not on disk at all.", "3": "Most `/proc` files are readable by every user." },
+    "why": "`/proc` and `/sys` expose live kernel data as files. `cat` is enough to read the load average, a process's command line, or open ports.",
+    "try": "cat /proc/loadavg"
+  },
+  {
+    "l": "permissions",
+    "t": "fill",
+    "q": "Which octal mode leaves `~/app/.env` readable and writable by its owner only?",
+    "pre": "chmod",
+    "post": "~/app/.env",
+    "answer": "600",
+    "why": "r=4, w=2, x=1, so owner `rw-` is 6 and group and others `---` are 0. Secrets belong at 600.",
+    "try": "stat -c '%a %U %n' ~/app/.env"
+  },
+  {
+    "l": "permissions",
+    "q": "A file shows `-rwxr-x---` with owner `deploy` and group `ops`. Who can run it?",
+    "options": ["The owner and members of group `ops`; everyone else is refused", "Only the owner", "Everyone", "Only members of `ops`, not the owner"],
+    "answer": 0,
+    "whyNot": { "1": "The group row `r-x` also has execute.", "2": "Others have `---`, so they get nothing.", "3": "The owner row `rwx` allows the owner to run it." },
+    "why": "Read the three triplets in order: owner `rwx` (7), group `r-x` (5), others `---` (0). The mode is 750."
+  },
+  {
+    "l": "permissions",
+    "q": "`./deploy.sh` says `permission denied` on a file you own and can read. What is the smallest fix?",
+    "options": ["`chmod u+x deploy.sh`", "`chmod 777 deploy.sh`", "`sudo ./deploy.sh`", "Move the file to `/tmp`"],
+    "answer": 0,
+    "whyNot": { "1": "777 opens the file to everyone, far more than needed.", "2": "sudo would run the script as root, but the execute bit is still missing, and it would hide the cause.", "3": "Moving does not add the execute bit." },
+    "why": "Running a file is its own permission. `ls -l` shows `-rw-r--r--` with no `x`. Adding `x` for the owner fixes exactly that.",
+    "try": "ls -l ~/app/deploy.sh"
+  },
+  {
+    "l": "permissions",
+    "q": "A folder you own has mode `rw-r--r--` (no `x`). What happens when you `cd` into it?",
+    "options": ["Permission denied, because entering a folder needs execute (`x`)", "It works; read is enough", "It works, but `ls` shows nothing", "The folder is deleted"],
+    "answer": 0,
+    "whyNot": { "1": "Read lets you list names, but `cd` needs execute.", "2": "You cannot enter it at all, so you will not get as far as `ls`.", "3": "Permissions never delete anything." },
+    "why": "On a folder: `r` lists names, `w` creates or deletes entries, `x` lets you enter it (`cd`) and reach what is inside."
+  },
+  {
+    "l": "permissions",
+    "q": "`umask` prints `0022`. What modes do new files and new folders get?",
+    "options": ["Files 644, folders 755", "Files 755, folders 644", "Files 600, folders 700", "Files 666, folders 777"],
+    "answer": 0,
+    "whyNot": { "1": "New files do not get execute bits by default. Folders need `x`, files do not.", "2": "That would need a umask of 077.", "3": "666 and 777 are the starting points before the umask is subtracted." },
+    "why": "Files start from 666 and folders from 777, and the umask removes bits: 666 - 022 = 644, 777 - 022 = 755.",
+    "try": "umask"
+  },
+  {
+    "l": "sudo-root",
+    "q": "Why does `sudo echo \"down at 22:00\" > /etc/motd` still say permission denied?",
+    "options": ["Your own shell opens `/etc/motd` for the redirect before sudo runs, so only `echo` was root", "sudo cannot run echo", "`/etc/motd` is a folder", "The text contains a colon"],
+    "answer": 0,
+    "whyNot": { "1": "sudo runs echo fine. The failure happens before sudo starts.", "2": "`/etc/motd` is a file. The error is about opening it for writing.", "3": "Colons are ordinary characters." },
+    "why": "The shell sets up redirections before it launches any program, and it does that as you. Use `echo text | sudo tee /etc/motd` or `sudo sh -c 'echo text > /etc/motd'`.",
+    "try": "sudo echo \"Maintenance at 22:00\" > /etc/motd"
+  },
+  {
+    "l": "sudo-root",
+    "q": "What does `sudo -l` show?",
+    "options": ["The commands you are allowed to run as root", "The log of past sudo commands", "The list of users who are root", "The sudo version"],
+    "answer": 0,
+    "whyNot": { "1": "Logs are in the journal or `/var/log/auth.log`. `-l` means list privileges.", "2": "It lists your own permissions, not other users.", "3": "The version is `sudo -V`." },
+    "why": "`sudo -l` reads `/etc/sudoers` for you. `(ALL : ALL) ALL` means you may run anything as anyone.",
+    "try": "sudo -l"
+  },
+  {
+    "l": "sudo-root",
+    "t": "fill",
+    "q": "Complete the command that appends a line to a root-owned file, instead of overwriting it.",
+    "pre": "echo \"more text\" | sudo tee",
+    "post": "/etc/motd",
+    "answer": "-a",
+    "why": "`tee` writes its input to a file, and `-a` appends. Because `tee` itself runs under sudo, it can open the root-owned file."
+  },
+  {
+    "l": "sudo-root",
+    "q": "You open a root shell with `sudo -i`. How can you tell, and what should you do when the job is done?",
+    "options": ["The prompt ends in `#`; type `exit` to go back to your own user", "The prompt ends in `$`; stay there", "There is no visible sign; close the terminal", "The prompt turns green; reboot"],
+    "answer": 0,
+    "whyNot": { "1": "`$` is the normal-user prompt. `#` marks root.", "2": "The `whoami` command and the prompt show it. Closing the terminal works but loses your session.", "3": "Colours depend on your theme, and no reboot is needed." },
+    "why": "Do the job as root, then `exit`. Staying root longer than needed makes mistakes more expensive."
+  },
+  {
+    "l": "vi-editing",
+    "q": "You edit a file in vi and type `:q`. vi answers `E37: No write since last change`. What are your options?",
+    "options": ["`:wq` to save and quit, or `:q!` to quit without saving", "`:q` again; it will work the second time", "Press Ctrl+C to save", "`:x!` deletes the file"],
+    "answer": 0,
+    "whyNot": { "1": "vi refuses every time while there are unsaved changes.", "2": "Ctrl+C does not save. It only interrupts a pending command.", "3": "`:x!` writes and quits, it never deletes the file." },
+    "why": "E37 means you have unsaved changes. Choose `:wq` (save and quit) or `:q!` (throw them away)."
+  },
+  {
+    "l": "vi-editing",
+    "t": "order",
+    "q": "Put the keystrokes in order to add a new line to a file in vi and save it.",
+    "items": ["`o` opens a new line and starts INSERT mode", "Type the text", "`Esc` returns to NORMAL mode", "`:wq` then Enter saves and quits"],
+    "why": "vi starts in NORMAL mode, where keys are commands. Switch to INSERT to type, Esc to stop, and then use a `:` command to save."
+  },
+  {
+    "l": "vi-editing",
+    "q": "Which command changes `log_level: debug` to `log_level: info` in `~/app/config.yaml` from the shell, with no editor?",
+    "options": ["`sed -i 's/log_level: debug/log_level: info/' ~/app/config.yaml`", "`sed 's/debug/info/' ~/app/config.yaml`", "`echo info > ~/app/config.yaml`", "`grep -i info ~/app/config.yaml`"],
+    "answer": 0,
+    "whyNot": { "1": "Without `-i`, sed only prints the changed text and the file stays as it was.", "2": "That overwrites the whole file with the word `info`.", "3": "grep only searches. It never changes the file." },
+    "why": "`sed -i` edits in place. Check the result afterwards with `grep log_level ~/app/config.yaml`.",
+    "try": "sed -i 's/log_level: debug/log_level: info/' ~/app/config.yaml && grep log_level ~/app/config.yaml"
+  },
+  {
+    "l": "vi-editing",
+    "t": "fill",
+    "q": "You typed the wrong text in vi's NORMAL mode and changed a line. Which single key undoes the last change?",
+    "answer": "u",
+    "exact": true,
+    "why": "`u` undoes the last change in NORMAL mode. `Ctrl+R` redoes it."
+  },
+  {
+    "l": "pipes-redirects",
+    "q": "What is the difference between `ls /etc /nope > out.txt 2>&1` and `ls /etc /nope 2>&1 > out.txt`?",
+    "options": ["In the first, both output and errors go into the file; in the second the error still prints on screen", "They are identical", "In the first the errors still print; in the second both go into the file", "Both discard the errors"],
+    "answer": 0,
+    "whyNot": { "1": "Redirects run left to right, so the order changes the result.", "2": "It is the other way round. `2>&1` copies where stdout points at that moment.", "3": "Neither command discards anything. `2>/dev/null` does that." },
+    "why": "`2>&1` means \"send stderr where stdout points now\". In the first form stdout was already the file. In the second, stdout was still the terminal when it was copied.",
+    "try": "ls /etc /nope 2>&1 > /tmp/out2.txt"
+  },
+  {
+    "l": "pipes-redirects",
+    "t": "fill",
+    "q": "Which redirection operator **appends** to a file instead of replacing it? Complete the command.",
+    "pre": "echo started",
+    "post": "log.txt",
+    "answer": ">>",
+    "why": "`>` truncates the file, `>>` appends to it."
+  },
+  {
+    "l": "pipes-redirects",
+    "q": "What does `grep -q www-data /etc/passwd && echo found || echo missing` print if the user exists?",
+    "options": ["`found`", "`missing`", "Both words", "The matching line"],
+    "answer": 0,
+    "whyNot": { "1": "`||` runs only if the first part fails. `grep -q` exits 0 on a match.", "2": "`echo missing` is skipped after success.", "3": "`-q` makes grep quiet. It prints nothing, it only sets the exit code." },
+    "why": "`&&` runs the next command on success (exit 0), `||` runs it on failure. `-q` makes grep silent.",
+    "try": "grep -q www-data /etc/passwd && echo found || echo missing"
+  },
+  {
+    "l": "pipes-redirects",
+    "q": "What does `df -h | tee /tmp/disk.txt | grep root` do?",
+    "options": ["Saves the whole `df` output to a file and shows only the lines with `root`", "Saves only the `root` lines", "Shows everything and saves nothing", "Runs `df` twice"],
+    "answer": 0,
+    "whyNot": { "1": "tee writes everything it receives before grep filters it.", "2": "tee passes the data on, so grep still receives and shows it.", "3": "df runs once. tee copies its output." },
+    "why": "`tee` copies its input to a file and passes it on, so you can save the raw data and keep filtering in the same pipeline.",
+    "try": "df -h | tee /tmp/disk.txt | grep root"
+  },
+  {
+    "l": "log-triage",
+    "t": "order",
+    "q": "Put the stages of the \"top 3 client IPs\" pipeline in order.",
+    "items": ["`awk '{print $1}' access.log` picks the IP column", "`sort` puts equal IPs next to each other", "`uniq -c` counts each run of equal IPs", "`sort -rn` puts the biggest count first", "`head -3` keeps the top three"],
+    "why": "Pick the field, sort so duplicates are adjacent, count them, sort by count, keep the top. Skipping the first `sort` breaks `uniq -c`.",
+    "try": "awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -3"
+  },
+  {
+    "l": "log-triage",
+    "q": "`grep -c ' 500 ' /var/log/nginx/access.log` prints `7`. What is `7`?",
+    "options": ["The number of lines that contain ` 500 `", "The seventh matching line", "The count of different IPs", "The port number"],
+    "answer": 0,
+    "whyNot": { "1": "`-c` prints a count, not a line.", "2": "grep counts lines, and does not group by IP.", "3": "A port is not involved." },
+    "why": "`grep -c` counts matching lines instead of printing them. Use `grep ' 500 ' file | head` to see the lines themselves.",
+    "try": "grep -c ' 500 ' /var/log/nginx/access.log"
+  },
+  {
+    "l": "log-triage",
+    "q": "What does `awk '$9 >= 500 {print $7}' access.log` print?",
+    "options": ["The path (field 7) of every request whose status (field 9) is 500 or more", "The status of every request with a path above 500", "Every line that contains the number 500", "The 500 slowest requests"],
+    "answer": 0,
+    "whyNot": { "1": "The condition is on field 9 and the print is field 7.", "2": "That would be grep. awk compares a numeric field here.", "3": "Nothing is sorted by speed in this command." },
+    "why": "An awk program is `condition { action }`. Piping that into `sort | uniq -c | sort -rn` ranks the failing paths.",
+    "try": "awk '$9 >= 500 {print $7}' /var/log/nginx/access.log | sort | uniq -c | sort -rn"
+  },
+  {
+    "l": "log-triage",
+    "q": "In an `auth.log` line the client IP is always the 4th field from the end, while the number of words before it varies. Which awk expression prints it?",
+    "options": ["`$(NF-3)`", "`$4`", "`$NF`", "`$(4-NF)`"],
+    "answer": 0,
+    "whyNot": { "1": "`$4` counts from the start, and the fields before the IP vary in number.", "2": "`$NF` is the last field, not the fourth from the end.", "3": "That is not a valid way to count back from the end." },
+    "why": "`NF` is the number of fields on the line, so `$(NF-3)` is the 4th from the end. Then `sort | uniq -c | sort -rn` ranks the attackers.",
+    "try": "grep 'Failed password' /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn"
+  },
+  {
+    "l": "find-xargs",
+    "q": "What does `-mtime +30` mean in `find /srv/backups -type f -mtime +30`?",
+    "options": ["Files last modified more than 30 days ago", "Files modified in the last 30 days", "Files exactly 30 bytes in size", "Files with 30 hard links"],
+    "answer": 0,
+    "whyNot": { "1": "That would be `-mtime -30`. The plus sign means older than.", "2": "Size tests use `-size`.", "3": "Link counts use `-links`." },
+    "why": "`+N` means more than N days ago, `-N` means within the last N days. Always preview with just the test before you add `-delete` or `-exec rm`.",
+    "try": "find /srv/backups -type f -mtime +30"
+  },
+  {
+    "l": "find-xargs",
+    "q": "You run `find / -size +1G` as a normal user and get a list of files followed by lines like `find: '/root': Permission denied`. How do you keep the output clean?",
+    "options": ["Add `2>/dev/null` to throw away the errors on stderr", "Add `> /dev/null`", "Run it with `-quiet`", "Search in a smaller folder with `-depth`"],
+    "answer": 0,
+    "whyNot": { "1": "`>` redirects stdout, which would throw away the file list you want.", "2": "find has no `-quiet` option.", "3": "`-depth` changes traversal order. It does not hide errors." },
+    "why": "The error messages travel on stderr (fd 2). `2>/dev/null` discards only them.",
+    "try": "find / -size +1G"
+  },
+  {
+    "l": "find-xargs",
+    "t": "fill",
+    "q": "Complete the safe pipeline that handles file names with spaces.",
+    "pre": "find /tmp -name \"*.log\" -print0 | xargs",
+    "post": "rm",
+    "answer": "-0",
+    "why": "`-print0` ends each name with a NUL byte and `xargs -0` splits on NUL, so names containing spaces stay whole."
+  },
+  {
+    "l": "find-xargs",
+    "q": "Which of these is the safest way to delete old backups?",
+    "options": ["First run the `find ... -type f -mtime +20` without any action, read the list, then add `-delete`", "Run `find / -mtime +20 -delete` as root", "Run `rm -rf /srv/backups/*` and hope", "Use `find ... | xargs rm` on names with spaces"],
+    "answer": 0,
+    "whyNot": { "1": "Searching from `/` with `-delete` can remove system files. Narrow the path and add `-type f`.", "2": "That deletes every backup, not only the old ones.", "3": "Spaces split the names, so xargs may run `rm` on the wrong words." },
+    "why": "Preview first with just the tests, check the list, then add `-delete` (or `-exec rm {} +`). Keep `-type f` so folders are not matched."
+  },
+  {
+    "l": "processes",
+    "q": "`uptime` shows a load average of 1.12 on a machine with 2 CPU cores. What does it mean?",
+    "options": ["About one process is running or waiting at any moment, so a 2-core box is not overloaded", "The CPU is at 112 percent", "Memory is 1.12 GB", "The machine will crash"],
+    "answer": 0,
+    "whyNot": { "1": "Load is a count of processes, not a percentage.", "2": "Load average is about runnable tasks, not memory.", "3": "A load below the number of cores means there is spare capacity." },
+    "why": "Compare load with `nproc`. Load near or above the core count means processes are queueing for the CPU.",
+    "try": "uptime; nproc"
+  },
+  {
+    "l": "processes",
+    "q": "You started `sleep 300 &`. How do you stop it using its job number?",
+    "options": ["`kill %1`", "`kill 1`", "`kill -9 sleep`", "`stop sleep`"],
+    "answer": 0,
+    "whyNot": { "1": "A bare `1` is PID 1, the init system, so use `%` for job numbers.", "2": "kill needs a PID or a job spec, not a name. `pkill sleep` works by name.", "3": "There is no `stop` command for this." },
+    "why": "`cmd &` runs in the background as job 1, 2 and so on. `jobs` lists them and `kill %N` signals one."
+  },
+  {
+    "l": "processes",
+    "q": "`ps aux | grep sleep` shows two lines, even though only one `sleep` is running. What is the second line?",
+    "options": ["The `grep sleep` command itself, because its own command line contains the word", "A second hidden sleep", "The parent shell", "An error message"],
+    "answer": 0,
+    "whyNot": { "1": "Only one sleep was started. Check the PIDs.", "2": "The shell would show its own name, not `grep sleep`.", "3": "Errors would go to stderr, not appear as a process line." },
+    "why": "grep is a process too, and `ps` sees its command line `grep sleep`. `pgrep -a sleep` avoids that.",
+    "try": "sleep 300 & ps aux | grep sleep"
+  },
+  {
+    "l": "processes",
+    "q": "As the normal user you run `kill 811`, where 811 is the root-owned nginx master. What happens?",
+    "options": ["`operation not permitted`: you can only signal your own processes", "nginx stops", "The kernel kills your shell", "Nothing is printed"],
+    "answer": 0,
+    "whyNot": { "1": "A signal to another user's process is refused for non-root users.", "2": "The kernel does not punish you. The request is simply denied.", "3": "A refusal is reported as an error." },
+    "why": "Only root can signal every process. Use `sudo kill PID`, or better `sudo systemctl stop nginx` for a managed service.",
+    "try": "kill 811"
+  },
+  {
+    "l": "systemd-logs",
+    "t": "order",
+    "q": "Put the three commands in the order you use them to diagnose a failing service called `worker`.",
+    "items": ["`systemctl --failed`", "`systemctl status worker`", "`journalctl -u worker -n 20 --no-pager`"],
+    "why": "Find what is broken, read its state and exit code, then read the full recent log of that unit.",
+    "try": "systemctl --failed"
+  },
+  {
+    "l": "systemd-logs",
+    "t": "fill",
+    "q": "Complete the command that shows the last 20 log lines of the unit `worker` only.",
+    "pre": "journalctl",
+    "post": "worker -n 20 --no-pager",
+    "answer": "-u",
+    "why": "`journalctl -u UNIT` filters the journal to one unit. `-n 20` limits it to the last 20 lines.",
+    "try": "journalctl -u worker -n 20 --no-pager"
+  },
+  {
+    "l": "systemd-logs",
+    "q": "After `sudo systemctl stop app`, `curl -s localhost` returns `502 Bad Gateway` from nginx. Why?",
+    "options": ["nginx is up, but the app behind it (its upstream) is not answering", "nginx crashed", "The DNS name is wrong", "The firewall is blocking port 80"],
+    "answer": 0,
+    "whyNot": { "1": "A crashed nginx would give a refused connection, not a 502 page.", "2": "`localhost` needs no DNS lookup, and the page came from nginx.", "3": "A firewall block would hang or refuse. Here nginx answered." },
+    "why": "A 502 means the proxy is working but cannot get a valid reply from the program behind it. Start the app again with `sudo systemctl start app`.",
+    "try": "sudo systemctl stop app && curl -s localhost"
+  },
+  {
+    "l": "systemd-logs",
+    "q": "What does `sudo systemctl enable --now nginx` do?",
+    "options": ["Starts nginx now and also at every boot", "Starts nginx only now", "Enables nginx only at the next boot", "Reloads the nginx config"],
+    "answer": 0,
+    "whyNot": { "1": "`enable` also sets up start at boot, and `--now` adds the immediate start.", "2": "`--now` makes it start immediately as well.", "3": "Reloading config is `systemctl reload nginx`." },
+    "why": "`enable` controls start at boot, and `--now` also starts it right away. `systemctl is-active nginx` confirms."
+  },
+  {
+    "l": "disk-full",
+    "t": "order",
+    "q": "Put the top-down steps for finding what fills a disk in order.",
+    "items": ["`df -h` shows which filesystem is full", "`sudo du -sh /var/* /srv/* | sort -rh | head` shows which folder is biggest", "`find / -size +1G` finds the guilty file", "`lsof +L1` checks for deleted files that are still held open"],
+    "why": "Go from the whole disk to the folder to the file, then look for space still held by deleted files.",
+    "try": "df -h"
+  },
+  {
+    "l": "disk-full",
+    "q": "`df -h` shows plenty of free space, but creating a file fails with `No space left on device`. Which command should you try next?",
+    "options": ["`df -i`, because the filesystem may be out of inodes", "`du -sh /`", "`free -h`", "`uptime`"],
+    "answer": 0,
+    "whyNot": { "1": "`du` adds up what is used, but the free space already looks fine.", "2": "`free` is about memory, not disk.", "3": "`uptime` shows load, not storage." },
+    "why": "A filesystem can run out of inodes (file records) while blocks are still free, usually from millions of tiny files.",
+    "try": "df -i"
+  },
+  {
+    "l": "disk-full",
+    "q": "You `rm` a 6 GB log that the app is still writing, but `df -h /` still shows 94% used. Why?",
+    "options": ["The app still holds the file open, so the data is freed only when it lets go", "rm only hides files for a day", "df is cached for an hour", "The trash folder still holds it"],
+    "answer": 0,
+    "whyNot": { "1": "rm removes the name at once. The space is what stays.", "2": "df reads live numbers.", "3": "The command line `rm` has no trash." },
+    "why": "A file's data is freed only when no name and no open file descriptor point at it. `lsof +L1` finds deleted-but-open files, and restarting the app releases the space.",
+    "try": "rm /var/log/app/debug.log && df -h /"
+  },
+  {
+    "l": "disk-full",
+    "q": "Why do you sort `du -sh` output with `sort -rh` rather than `sort -rn`?",
+    "options": ["`-h` understands human sizes such as 8.4G and 4.0K, `-n` only reads plain numbers", "`-h` means header", "`-n` sorts alphabetically", "There is no difference"],
+    "answer": 0,
+    "whyNot": { "1": "Here `-h` means human-numeric sort. It has nothing to do with headers.", "2": "`-n` is numeric sorting, but the suffix letters confuse it.", "3": "With suffixes, `-n` would rank 900K above 8G, so the results differ." },
+    "why": "`sort -h` compares numbers with unit suffixes (K, M, G). `-r` puts the largest first.",
+    "try": "sudo du -sh /var/* /srv/* 2>/dev/null | sort -rh | head"
+  },
+  {
+    "l": "network-vm",
+    "q": "`nc -zv -w 3 db.internal 5432` prints `timed out`. What does that most likely mean?",
+    "code": "$ nc -zv -w 3 db.internal 5432\nnc: connect to db.internal (10.0.2.15) port 5432 (tcp) timed out: Operation now in progress",
+    "options": ["The name resolved, but packets get no answer: something drops them (firewall, route, dead host)", "The name does not exist", "Nothing listens on the port, and the host said so", "The password is wrong"],
+    "answer": 0,
+    "whyNot": { "1": "The name resolved to 10.0.2.15, so DNS worked.", "2": "That is a refused connection, which comes back instantly.", "3": "nc does not authenticate. It only tests whether the port accepts a connection." },
+    "why": "Refused is quick (host up, nothing listening). Timed out means the packets vanish. Could not resolve means DNS or `/etc/hosts` is wrong.",
+    "try": "nc -zv -w 3 db.internal 5432"
+  },
+  {
+    "l": "network-vm",
+    "q": "`curl http://nope.internal` fails with `curl: (6) Could not resolve host`. Where do you look?",
+    "options": ["Name resolution: DNS, `/etc/hosts` or resolver config", "The remote service's logs", "The firewall rules for port 80", "The app's memory limit"],
+    "answer": 0,
+    "whyNot": { "1": "The request never reached any service. The name did not turn into an address.", "2": "A firewall problem would give a timeout, after the name resolved.", "3": "Memory has nothing to do with looking up a name." },
+    "why": "Exit code 6 means the name failed to resolve. `getent hosts NAME` checks how programs resolve it.",
+    "try": "curl http://nope.internal"
+  },
+  {
+    "l": "network-vm",
+    "t": "fill",
+    "q": "Complete the command that lists listening TCP ports with the process that owns each.",
+    "pre": "sudo ss",
+    "answer": "-tlnp",
+    "why": "`ss -tlnp` shows TCP (`t`), listening (`l`), numeric ports (`n`) and the owning process (`p`, which needs root to show other users' processes).",
+    "try": "sudo ss -tlnp"
+  },
+  {
+    "l": "network-vm",
+    "q": "Why use `getent hosts db.internal` instead of `nslookup db.internal` to check how a program will resolve a name?",
+    "options": ["`getent` follows the same sources a program does (`/etc/hosts` and DNS, in the configured order)", "`getent` is faster", "`nslookup` is not installed on Linux", "`getent` changes the DNS records"],
+    "answer": 0,
+    "whyNot": { "1": "Speed is not the reason.", "2": "It may or may not be installed. The point is where it looks.", "3": "It only reads. It never modifies DNS." },
+    "why": "`nslookup` asks a DNS server directly and ignores `/etc/hosts`. `getent hosts` goes through the system resolver, like your programs do.",
+    "try": "getent hosts db.internal"
+  },
+  {
+    "l": "network-vm",
+    "q": "Which command prints only the HTTP status code of `http://localhost`?",
+    "options": ["`curl -o /dev/null -s -w '%{http_code}\\n' localhost`", "`curl -I localhost | wc -l`", "`ping localhost`", "`curl -v localhost`"],
+    "answer": 0,
+    "whyNot": { "1": "That counts the lines of the headers, not the code.", "2": "ping tests ICMP reachability, not HTTP.", "3": "`-v` prints all the headers and the body, not just the code." },
+    "why": "`-o /dev/null` drops the body, `-s` silences progress, and `-w '%{http_code}\\n'` prints the status code.",
+    "try": "curl -o /dev/null -s -w '%{http_code}\\n' localhost"
+  },
+  {
+    "l": "pod-debugging",
+    "q": "In the api pod, `nslookup postgres` fails but `nslookup postgres.db` works. Why?",
+    "options": ["`postgres` is a Service in the `db` namespace; short names resolve only inside your own namespace", "`postgres` is too short to be a DNS name", "DNS is down for short names", "The pod must be restarted"],
+    "answer": 0,
+    "whyNot": { "1": "Short names are fine inside the same namespace.", "2": "The DNS server answered the second query, so it is up.", "3": "A restart does not change which namespace a Service is in." },
+    "why": "The pod's search domains start with its own namespace. For a Service elsewhere, use `service.namespace` (here `postgres.db`).",
+    "try": "kubectl exec api-6f7d9c-x2k -- nslookup postgres.db"
+  },
+  {
+    "l": "pod-debugging",
+    "q": "You want the container's real memory limit. Which command gives it?",
+    "options": ["`cat /sys/fs/cgroup/memory.max`", "`free -h`", "`uptime`", "`df -h`"],
+    "answer": 0,
+    "whyNot": { "1": "`free` shows the whole node's memory, not the cgroup limit.", "2": "`uptime` is about load.", "3": "`df` is about disk." },
+    "why": "A container's limit lives in its cgroup. `memory.max` holds the limit in bytes, and `memory.events` counts kills (`oom_kill`).",
+    "try": "kubectl exec worker-5c8b4-q9z -- cat /sys/fs/cgroup/memory.max"
+  },
+  {
+    "l": "pod-debugging",
+    "q": "`memory.events` of the worker pod shows `oom_kill 3`. What does it mean?",
+    "code": "low 0\nhigh 0\nmax 27\noom 3\noom_kill 3",
+    "options": ["The kernel killed the container three times for exceeding its memory limit", "The worker has 3 GB of memory", "Three pods share this limit", "The worker was restarted by the user three times"],
+    "answer": 0,
+    "whyNot": { "1": "It is a counter of kills, not an amount of memory.", "2": "The cgroup file belongs to this one container.", "3": "`oom_kill` counts kernel OOM kills, not manual restarts." },
+    "why": "Kubernetes reports the same events as `OOMKilled` with exit code 137 in `kubectl describe pod` (Last State).",
+    "try": "kubectl exec worker-5c8b4-q9z -- cat /sys/fs/cgroup/memory.events"
+  },
+  {
+    "l": "pod-debugging",
+    "t": "fill",
+    "q": "A container crashed and restarted. Complete the flag that shows the logs of the **previous** (crashed) container.",
+    "pre": "kubectl logs worker-5c8b4-q9z",
+    "answer": "--previous",
+    "why": "Plain `kubectl logs` shows the current container. `--previous` (or `-p`) shows the one that just died, which holds the clue.",
+    "try": "kubectl logs worker-5c8b4-q9z --previous"
+  },
+  {
+    "l": "pod-debugging",
+    "q": "`free -h` inside a pod shows 14 GiB total, yet the pod is OOM-killed at 256 MiB. Why the difference?",
+    "options": ["`free` reports the whole node; the container is limited by its cgroup", "`free` is broken in containers", "The pod has no limit", "OOM kills only happen on full nodes"],
+    "answer": 0,
+    "whyNot": { "1": "`free` works, but it reads node-wide numbers.", "2": "The kills prove a limit exists (256 MiB here).", "3": "A container over its cgroup limit is killed even when the node has plenty free." },
+    "why": "Read the limit from `/sys/fs/cgroup/memory.max` and compare it with real usage. Do not trust `free` inside a container.",
+    "try": "kubectl exec api-6f7d9c-x2k -- free -h"
+  },
+  {
+    "l": "shell-scripts",
+    "q": "A script runs `cp config.yaml /etc/app/` (which fails) and then `echo \"deploy finished\"`. The last line prints and the script exits 0. Why?",
+    "options": ["By default a script keeps going after errors, and its exit status is that of the last command", "`cp` never fails", "The shell hides errors in scripts", "Scripts exit 0 unless they contain `exit 1`"],
+    "answer": 0,
+    "whyNot": { "1": "`cp` fails when it cannot write the destination.", "2": "The error message prints, but the script continues.", "3": "A script's status is that of its last command, not 0 by default." },
+    "why": "Add `set -e` so the script stops at the first failure (and `set -u`, `set -o pipefail`, usually written `set -euo pipefail`)."
+  },
+  {
+    "l": "shell-scripts",
+    "q": "In a script, `target=${1:-localhost}` runs with no argument. What is `target`?",
+    "options": ["`localhost`, the default after `:-`", "Empty", "`1`", "An error: unbound variable"],
+    "answer": 0,
+    "whyNot": { "1": "The default makes it non-empty.", "2": "`$1` is the first argument, and `:-` is the fallback if it is unset or empty.", "3": "A default is given, so even `set -u` is satisfied." },
+    "why": "`${VAR:-default}` uses the default when the variable is unset or empty. It is the standard way to make an argument optional."
+  },
+  {
+    "l": "shell-scripts",
+    "q": "You write `~/bin/healthcheck.sh` with `#!/bin/bash` on the first line and run `healthcheck.sh`. The shell says `permission denied`. What is missing?",
+    "options": ["The execute bit: run `chmod +x ~/bin/healthcheck.sh`", "A `.exe` extension", "The word `bash` in the filename", "Root ownership"],
+    "answer": 0,
+    "whyNot": { "1": "Linux does not use extensions to decide what runs.", "2": "The shebang already names the interpreter. Neither the filename nor its extension matters.", "3": "You can run your own scripts. They only need `x`." },
+    "why": "A new file has mode 644, with no execute bit. `chmod +x` fixes it, and `~/bin` on the `PATH` lets you run it by name.",
+    "try": "printf '%s\\n' '#!/bin/bash' 'echo hi' > ~/bin/h.sh && ./bin/h.sh"
+  },
+  {
+    "l": "shell-scripts",
+    "t": "order",
+    "q": "Put the steps of making a health-check script in order.",
+    "items": ["Write the file with a `#!/bin/bash` first line and `set -e`", "`chmod +x ~/bin/healthcheck.sh`", "Run it: `healthcheck.sh localhost:9999`", "Check `echo $?` to see it failed with a non-zero code"],
+    "why": "Write it, make it executable, run it against something that should fail, and verify that it fails loudly."
+  },
+  {
+    "l": "shell-scripts",
+    "q": "What does `set -x` do in a script?",
+    "options": ["Prints each command (prefixed with `+`) before running it", "Exits at the first error", "Treats unset variables as errors", "Makes the script executable"],
+    "answer": 0,
+    "whyNot": { "1": "That is `set -e`.", "2": "That is `set -u`.", "3": "Executable permission is set with `chmod +x`." },
+    "why": "`set -x` (or `bash -x script`) traces every line as it runs, which makes it easy to see where a script goes wrong."
+  }
+]

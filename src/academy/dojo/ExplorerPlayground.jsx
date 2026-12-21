@@ -6,14 +6,17 @@ import { simKey } from '../progress.js';
 
 const SUBJECT = { terraform: ['terraform', 'Terraform'], cicd: ['gitops', 'CI/CD'], 'helm-3': ['helm', 'Helm 3'], 'helm-4': ['helm4', 'Helm 4'] };
 
-export default function ExplorerPlayground({ course, onCommand, apiRef }) {
+// sandbox: the Quiz arena's practice window, a fresh simulator under its own key, cleared when it opens and closes
+export default function ExplorerPlayground({ course, onCommand, apiRef, sandbox = false }) {
   const host = useRef(null); const onCmd = useRef(onCommand);
   useEffect(() => { onCmd.current = onCommand; }, [onCommand]);
   useEffect(() => {
     const el = host.current; const [subject, name] = SUBJECT[course] || [course, course];
-    const api = Explorer(el, subject, { mode: 'dojo', name, storageKey: simKey(course), onCommand: e => onCmd.current?.(e) });
+    const key = simKey(course) + (sandbox ? '.quiz' : ''); const drop = () => { try { localStorage.removeItem(key); } catch { /* blocked */ } };
+    if (sandbox) drop();
+    const api = Explorer(el, subject, { mode: 'dojo', name, storageKey: key, onCommand: e => onCmd.current?.(e) });
     apiRef.current = { setValue: api.setValue, focus: api.focus, reset: api.reset };
-    return () => { api.stop(); apiRef.current = null; el.innerHTML = ''; };
-  }, [course, apiRef]);
+    return () => { api.stop(); apiRef.current = null; el.innerHTML = ''; if (sandbox) drop(); };
+  }, [course, apiRef, sandbox]);
   return <div className="ac-product dj-ex" ref={host} />;
 }

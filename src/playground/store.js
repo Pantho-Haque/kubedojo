@@ -42,7 +42,7 @@ class Store {
   bump() { this.version++; for (const l of [...this.listeners]) l(); }
 
   /* ---- your files live in this browser (localStorage) ---- */
-  saveFsNow = () => { if (!this.sim) return; try { const j = JSON.stringify(this.sim.fs.snapshot()); this.fsBytes = j.length; if (j.length > 4500000) { this.fsStatus = 'toobig'; return; } localStorage.setItem(FS_KEY, j); this.fsStatus = 'ok'; } catch (e) { this.fsStatus = 'unavailable'; } };
+  saveFsNow = () => { if (!this.sim || this.sandbox) return; try { const j = JSON.stringify(this.sim.fs.snapshot()); this.fsBytes = j.length; if (j.length > 4500000) { this.fsStatus = 'toobig'; return; } localStorage.setItem(FS_KEY, j); this.fsStatus = 'ok'; } catch (e) { this.fsStatus = 'unavailable'; } };
   scheduleSave() { clearTimeout(this.saveT); this.saveT = setTimeout(() => { this.saveFsNow(); if (this.vizTab === 'files') this.bump(); }, 300); }
 
   /* ---- the session (world + terminal histories) lives in this browser too ---- */
@@ -57,8 +57,9 @@ class Store {
     for (const t of this.terms) t.dispose();
     this.fsStatus = storageWorks() ? 'ok' : 'unavailable';
     // a ?run= example link plays in a fresh world and saves nothing, so the session you had is still there next time
-    this.ephemeral = !fresh && typeof location !== 'undefined' && new URLSearchParams(location.search).has('run');
-    const sim = this.sim = new PG.Sim(loadFs()); sim.fs.onChange = () => this.scheduleSave(); sim.speed = this.speed;
+    // the Quiz arena's practice window (sandbox) gets an empty world of its own: nothing loaded, nothing saved
+    this.ephemeral = !!this.sandbox || (!fresh && typeof location !== 'undefined' && new URLSearchParams(location.search).has('run'));
+    const sim = this.sim = new PG.Sim(this.sandbox ? null : loadFs()); sim.fs.onChange = () => this.scheduleSave(); sim.speed = this.speed;
     this.restored = !fresh && !this.ephemeral && sim.restoreState(lsGet(STATE_KEY));
     sim.start(250, 0.25); sim.onChange(() => { this.scheduleState(); this.bump(); });
     PG.resetHook = async () => { this.reset(); };
@@ -71,10 +72,11 @@ class Store {
       this.terms.push(t); this.termSeq = Math.max(this.termSeq, id);
     }
     if (this.terms.length) this.showTerm(this.terms[0]); else this.addTerm();
-    if (this.ephemeral) this.active.print('— this example runs in a fresh world and is not saved: your own session comes back next time you open the playground —', 'dim');
+    if (this.sandbox) this.active.print('— a practice world for the quiz: fresh, and never saved. Your lesson world is untouched —', 'dim');
+    else if (this.ephemeral) this.active.print('— this example runs in a fresh world and is not saved: your own session comes back next time you open the playground —', 'dim');
     this.bump();
   }
-  reset() { event('world_reset'); this.sim.stop(); this.forgetSession(); this.boot(true); }
+  reset() { event('world_reset'); this.sim.stop(); if (!this.sandbox) this.forgetSession(); this.boot(true); } // a sandbox reset never touches the saved session
   mount() { if (!this.sim) this.boot(); else this.sim.start(250, 0.25); } // leaving the page pauses the simulated clock, coming back resumes it
   unmount() { if (this.sim) this.sim.stop(); this.saveFsNow(); clearTimeout(this.stateT); this.stateT = null; this.saveStateNow(); for (const t of this.terms) this.saveTerm(t); }
 

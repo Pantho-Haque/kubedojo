@@ -1,0 +1,535 @@
+[
+  {
+    "l": "welcome",
+    "q": "In the shorthand **K8s**, what does the 8 stand for?",
+    "options": ["The eight core components of the control plane", "The eight letters between the K and the s", "Version 8 of Kubernetes", "The eight nodes a starter cluster needs"],
+    "answer": 1,
+    "whyNot": { "0": "The control plane has no fixed count of eight; the number is not about components.", "2": "Kubernetes versions are 1.33, 1.34 and so on. The 8 is not a version.", "3": "A cluster can have one node or thousands. The 8 is only about spelling." },
+    "why": "K, then u-b-e-r-n-e-t-e (eight letters), then s. It is a nickname in the same style as i18n for internationalization."
+  },
+  {
+    "l": "welcome",
+    "q": "What is `kubectl`?",
+    "options": ["The part of the cluster that stores the desired state", "The command-line tool you use to ask Kubernetes to show or change something", "A program that builds container images from your code", "The agent that runs on every worker node"],
+    "answer": 1,
+    "whyNot": { "0": "That is etcd. kubectl only sends requests to the API server; it stores nothing itself.", "2": "Images are built with a tool like `docker build`. Kubernetes runs images, it does not build them.", "3": "That is the kubelet. kubectl runs on your own computer, not on the nodes." },
+    "why": "kubectl is your remote control: every command you type becomes a request to the cluster's API server."
+  },
+  {
+    "l": "welcome",
+    "q": "Your notes say: \"I want 3 copies of pizza running, always.\" In Kubernetes terms, what is that sentence?",
+    "options": ["The actual state of the cluster", "The desired state that Kubernetes works to make true", "A log line from the app", "A Dockerfile"],
+    "answer": 1,
+    "whyNot": { "0": "The actual state is what is running right now, for example only 2 copies. Kubernetes compares the two.", "2": "Logs are the output an app writes while running. A wish is not output.", "3": "A Dockerfile describes how to build an image, not how many copies should run." },
+    "why": "You describe the end result (desired state) and Kubernetes keeps comparing it with reality and fixing any gap. This idea is the goal of the whole course."
+  },
+  {
+    "l": "welcome",
+    "t": "fill",
+    "q": "Type the kubectl command that lists the machines (nodes) in the cluster.",
+    "answer": ["kubectl get nodes", { "re": "^kubectl\\s+get\\s+(nodes?|no)$", "f": "i" }],
+    "why": "`kubectl get <thing>` lists things of one kind. Nodes are the machines that make up the cluster.",
+    "try": "kubectl get nodes"
+  },
+  {
+    "l": "why",
+    "t": "order",
+    "q": "Put the reconciliation loop in the order it happens.",
+    "items": ["You write the wish: \"3 copies of pizza\"", "Kubernetes checks reality: only 2 are running", "Kubernetes closes the gap by starting 1 more", "It keeps checking, forever"],
+    "why": "Wish, look at reality, fix the gap, repeat. The loop never stops, which is why a crash at 2am is repaired without you."
+  },
+  {
+    "l": "why",
+    "q": "You asked for 3 copies. This is what Kubernetes sees right now. What does it do next?",
+    "code": "NAME    READY   UP-TO-DATE   AVAILABLE\npizza   2/3     3            2",
+    "options": ["Nothing: 2 of 3 is close enough", "Starts one more pod to close the gap", "Restarts the 2 running pods", "Deletes the Deployment"],
+    "answer": 1,
+    "whyNot": { "0": "Kubernetes does not accept a gap. The loop keeps going until reality equals the wish.", "2": "The running pods are healthy. Restarting them would widen the gap, not close it.", "3": "A missing replica is the Deployment's job to fix. It never deletes itself for that." },
+    "why": "READY 2/3 means 2 running out of 3 wanted. The controller sees the difference and creates another pod from the template.",
+    "try": "kubectl get deploy -A"
+  },
+  {
+    "l": "why",
+    "q": "Which situation is the one where plain Kubernetes is probably **overkill**?",
+    "options": ["One tiny app on a single server with no uptime promise", "Several services that need updates with no downtime", "Apps that must restart themselves after a crash", "Workloads that must scale when traffic grows"],
+    "answer": 0,
+    "whyNot": { "1": "Updating with no downtime is exactly what rolling updates give you.", "2": "Self-healing is the main thing the control loop provides.", "3": "Scaling replicas up and down is what Deployments are for." },
+    "why": "For one small app a single server or a hosting platform is simpler. Kubernetes pays off with several services, zero-downtime updates, self-healing and scaling."
+  },
+  {
+    "l": "containers",
+    "q": "You ran `docker build -t myname/pizza:v1 .` on your laptop, then created a Deployment with that image. The nodes report they cannot pull it. What is the missing step?",
+    "options": ["Push the image to a registry the cluster can reach", "Copy the Dockerfile onto each node", "Restart kubectl", "Rename the image to `latest`"],
+    "answer": 0,
+    "whyNot": { "1": "Kubernetes never builds images from a Dockerfile. Nodes only pull finished images.", "2": "kubectl is only the remote control. The failure is on the nodes, which have no way to fetch an image that exists only on your laptop.", "3": "The tag has nothing to do with it. An image that is not in a reachable registry fails under any tag." },
+    "why": "You build the image and push it (`docker push myname/pizza:v1`). Kubernetes pulls it from the registry. An image that only exists on your laptop is invisible to the cluster."
+  },
+  {
+    "l": "containers",
+    "q": "In the image name `nginx:1.27`, what is `1.27`?",
+    "options": ["The tag, which picks a version of the image", "The port the container listens on", "The registry the image comes from", "The number of copies to run"],
+    "answer": 0,
+    "whyNot": { "1": "Ports are set separately, for example with `containerPort: 80`.", "2": "A registry is a host name such as `ghcr.io`. With none shown, Docker Hub is assumed.", "3": "Copies are the `replicas` of a Deployment, not part of an image name." },
+    "why": "An image is named `name:tag`. The tag usually marks a version, so `nginx:1.27` and `nginx:1.28` are different builds of the same image name.",
+    "try": "kubectl get deploy shop-web -n shop-frontend -o wide"
+  },
+  {
+    "l": "containers",
+    "t": "order",
+    "q": "Put these steps in the order they happen when you ship the pizza app.",
+    "items": ["`docker build -t myname/pizza:v1 .` builds the image", "`docker push myname/pizza:v1` uploads it to a registry", "Kubernetes pulls the image onto a node", "The container starts and runs the app"],
+    "why": "You build and push. Kubernetes pulls and runs. Kubernetes never builds your image for you."
+  },
+  {
+    "l": "containers",
+    "t": "fill",
+    "q": "Complete the command that uploads your image to a registry so a cluster can pull it.",
+    "pre": "docker",
+    "post": "myname/pizza:v1",
+    "answer": "push",
+    "why": "`docker push` uploads an image to a registry, and `docker pull` downloads it. Kubernetes does the pulling for you."
+  },
+  {
+    "l": "cluster",
+    "t": "order",
+    "q": "Follow `kubectl apply` through the cluster. Put the steps in order.",
+    "items": ["kubectl sends the request to the API server", "The API server saves the wish in etcd", "A controller notices a pod is needed and creates a pod record", "The scheduler picks a node for the pod", "The kubelet on that node tells the runtime to start the container", "The kubelet reports Running back to the API server"],
+    "why": "Everything goes through the API server. Controllers and the scheduler watch it and react, and the kubelet finally makes it real on the node."
+  },
+  {
+    "l": "cluster",
+    "q": "A new pod is stuck without a node assigned. Which component's job is to choose a node with enough free CPU and memory?",
+    "options": ["The scheduler", "etcd", "kube-proxy", "The container runtime"],
+    "answer": 0,
+    "whyNot": { "1": "etcd only stores data. It never makes decisions.", "2": "kube-proxy sets up Service networking on each node. It does not place pods.", "3": "The runtime (usually containerd) starts containers only after a node was already chosen." },
+    "why": "The scheduler watches for pods with no node and assigns each one to the best-fitting node."
+  },
+  {
+    "l": "cluster",
+    "t": "multi",
+    "q": "Which of these are part of the **control plane** (the brain)? Pick all that apply.",
+    "options": ["API server", "etcd", "kubelet", "Scheduler", "kube-proxy", "Controller manager"],
+    "answer": [0, 1, 3, 5],
+    "whyNot": { "2": "The kubelet runs on every worker node, making sure its containers are running.", "4": "kube-proxy also runs on every node, to route Service traffic to the right pod." },
+    "why": "The control plane is the API server, etcd, the scheduler and the controller manager. Each worker node runs a kubelet, a container runtime and kube-proxy."
+  },
+  {
+    "l": "pod",
+    "q": "What does the `-` in front of `name: pizza` mean in this YAML?",
+    "code": "spec:\n  containers:\n    - name: pizza\n      image: nginx:1.27\n      ports:\n        - containerPort: 80",
+    "options": ["It starts one item in a list", "It comments the line out", "It subtracts one from the replicas", "It marks the field as optional"],
+    "answer": 0,
+    "whyNot": { "1": "Comments in YAML start with `#`.", "2": "YAML is data, not arithmetic. Replicas are set with the `replicas` field.", "3": "Fields are not marked optional with a dash. A dash always begins a list item." },
+    "why": "A `-` starts an item in a list. `containers` is a list, so a Pod can hold several containers, each starting with its own `-`."
+  },
+  {
+    "l": "pod",
+    "q": "You create a bare Pod (no Deployment) with `kubectl apply -f pod.yaml`, then run `kubectl delete pod pizza`. What happens?",
+    "options": ["It is gone, and nothing creates a replacement", "A new pod with the same name appears at once", "The container restarts inside the same pod", "kubectl refuses, because pods cannot be deleted"],
+    "answer": 0,
+    "whyNot": { "1": "Only a controller such as a Deployment replaces deleted pods. A bare pod has none.", "2": "A kubelet restarts a crashed container inside a surviving Pod. A deleted Pod is simply gone.", "3": "Pods can be deleted any time. Deleting is how you remove one." },
+    "why": "A bare Pod has no owner that keeps a count. Deleting it ends it for good, which is why you create Deployments instead of Pods."
+  },
+  {
+    "l": "pod",
+    "t": "fill",
+    "q": "Almost every manifest has the same four top-level parts. Name the last one, where you describe the wish.",
+    "pre": "apiVersion, kind, metadata and",
+    "answer": "spec",
+    "why": "`apiVersion` picks the API version, `kind` says what you are describing, `metadata` holds name and labels, and `spec` is the wish itself.",
+    "try": "kubectl explain pod"
+  },
+  {
+    "l": "deploy",
+    "q": "`kubectl apply -f deployment.yaml` is rejected with an error about the selector not matching the template labels. Which pair of fields in the file is the mistake?",
+    "code": "spec:\n  selector:\n    matchLabels:\n      app: pizza\n  template:\n    metadata:\n      labels:\n        app: piza",
+    "options": ["`selector.matchLabels` says `pizza` but the template label says `piza`", "`replicas` is missing", "`image` has no tag", "`kind` should be `Pod`"],
+    "answer": 0,
+    "whyNot": { "1": "`replicas` is optional and defaults to 1. It cannot cause a selector error.", "2": "A missing tag means `latest`. It is a bad habit but not a selector problem.", "3": "A Deployment is the right kind here. Changing it to Pod would drop the self-healing." },
+    "why": "The selector is how the Deployment finds the pods it owns, so the labels in the pod template must satisfy it. Here `pizza` and `piza` differ by one letter, and the API server refuses the file."
+  },
+  {
+    "l": "deploy",
+    "t": "fill",
+    "q": "Complete the command that sets the Deployment `pizza` to 6 copies.",
+    "pre": "kubectl scale deployment pizza",
+    "answer": ["--replicas=6", { "re": "^--replicas[= ]6$", "f": "i" }],
+    "why": "`kubectl scale` changes the replica count. The Deployment then starts or stops pods until the count matches.",
+    "try": "kubectl scale deployment shop-web --replicas=4 -n shop-frontend"
+  },
+  {
+    "l": "deploy",
+    "q": "You run `kubectl delete deployment pizza`. What happens to its pods?",
+    "options": ["They are removed along with the Deployment", "They keep running forever, now unmanaged", "They are recreated by the scheduler", "Nothing, until you delete the ReplicaSet too"],
+    "answer": 0,
+    "whyNot": { "1": "Pods owned by a Deployment are cleaned up with it. They do not become orphans.", "2": "The scheduler only places pods that exist. It never creates them.", "3": "Deleting a Deployment also removes the ReplicaSet and pods it created." },
+    "why": "Deleting a pod only gets it replaced. To really remove the pods, scale down or delete the Deployment, which takes its ReplicaSet and Pods with it."
+  },
+  {
+    "l": "nodedies",
+    "q": "A node stops responding. About how long does Kubernetes wait before it decides the node is dead and replaces its pods elsewhere (by default)?",
+    "options": ["About 5 minutes", "Immediately, in under a second", "About 24 hours", "It never does; you must delete the pods by hand"],
+    "answer": 0,
+    "whyNot": { "1": "A silent node might just have a network hiccup, so Kubernetes waits rather than reacting at once.", "2": "A whole day of downtime would be far too long. The default wait is minutes.", "3": "The controller replaces the pods on its own once the wait is over." },
+    "why": "The lesson's practice speeds the delay up, but a real cluster waits about 5 minutes before treating a silent node as lost and rescheduling its pods."
+  },
+  {
+    "l": "nodedies",
+    "q": "Which setup survives losing one whole node with the least disruption?",
+    "options": ["`replicas: 3`, with the pods spread across different nodes", "`replicas: 1`, because Kubernetes moves running pods live", "`replicas: 3`, with all three pods on the same node", "A bare Pod, because pods heal themselves"],
+    "answer": 0,
+    "whyNot": { "1": "Pods never move while running. With 1 replica you get downtime until a new pod starts elsewhere.", "2": "If the node dies, all three pods die together and the app is down until replacements start.", "3": "A bare Pod is not replaced at all if its node dies." },
+    "why": "Run at least 2 replicas of anything important, on different nodes. The survivors keep serving while replacements are created."
+  },
+  {
+    "l": "nodedies",
+    "q": "Look at where the `shop-web` pods run. Why is this layout good for surviving a node failure?",
+    "code": "NAME                       READY   STATUS    NODE\nshop-web-724b89302-qjwpt   1/1     Running   gke-prod-1-default-pool-7f3a-a1b2\nshop-web-724b89302-ckzx6   1/1     Running   gke-prod-1-default-pool-7f3a-c3d4",
+    "options": ["The two pods are on different nodes, so one node dying leaves one pod serving", "Both pods share one IP, so they never fail", "The pods are on two nodes, so Kubernetes will move them when a node dies", "The pod names prove the nodes are healthy"],
+    "answer": 0,
+    "whyNot": { "1": "Each pod has its own IP. Sharing one IP is a Service, not a pod.", "2": "Pods never move. Kubernetes creates new ones elsewhere. The point is that the other node keeps serving meanwhile.", "3": "Names are just generated labels. They say nothing about node health." },
+    "why": "`-o wide` shows the NODE column. Replicas on different nodes mean one dead node does not take the whole app down.",
+    "try": "kubectl get pods -n shop-frontend -o wide"
+  },
+  {
+    "l": "service",
+    "q": "A Service has no endpoints, so every request to it fails. What is the most likely cause?",
+    "code": "$ kubectl get endpoints pizza\nNAME    ENDPOINTS   AGE\npizza   <none>      5m",
+    "options": ["The Service selector does not match any ready pod's labels", "The Service type must be NodePort", "The cluster has too many nodes", "The Service needs an Ingress first"],
+    "answer": 0,
+    "whyNot": { "1": "The type only decides who can reach the Service. A ClusterIP Service gets endpoints like any other.", "2": "Node count does not decide a Service's endpoints.", "3": "An Ingress sits in front of a Service. The Service finds its pods without one." },
+    "why": "A Service sends traffic to pods whose labels match its selector and which are Ready. `<none>` means no pod matches, or none is ready yet, so compare `kubectl get pods --show-labels` with the selector."
+  },
+  {
+    "l": "service",
+    "q": "In the output of `kubectl describe svc shop-web -n shop-frontend`, which line lists the addresses of the pods the Service sends traffic to?",
+    "options": ["Endpoints", "Selector", "IP", "TargetPort"],
+    "answer": 0,
+    "whyNot": { "1": "Selector is the label rule, such as `app=shop-web`. It says how pods are chosen, not which ones were chosen.", "2": "IP is the Service's own stable address, not the pods'.", "3": "TargetPort is the port on the pod where traffic lands." },
+    "why": "Endpoints shows the live pod IP and port pairs behind the Service. It changes as pods come and go, while the Service IP stays the same.",
+    "try": "kubectl describe svc shop-web -n shop-frontend"
+  },
+  {
+    "l": "service",
+    "q": "This Service is created. A pod in the same namespace calls it. Which port does the caller use, and which port does the container listen on?",
+    "code": "spec:\n  selector:\n    app: pizza\n  ports:\n    - port: 80\n      targetPort: 8080",
+    "options": ["Callers use 80, the container listens on 8080", "Callers use 8080, the container listens on 80", "Both use 80", "Both use 8080"],
+    "answer": 0,
+    "whyNot": { "1": "It is the other way round: `port` is the Service's front door, `targetPort` is where the container listens.", "2": "`targetPort: 8080` says traffic is forwarded to 8080 on the pod.", "3": "Callers use the Service's `port`, which is 80 here." },
+    "why": "`port` is the port callers use on the Service (`http://pizza`), and `targetPort` is the port the container listens on. They only need to be equal when you want them to be."
+  },
+  {
+    "l": "outside",
+    "q": "In the PORT(S) column of this LoadBalancer Service, what is the number after the colon (`31488`)?",
+    "code": "NAME                TYPE           CLUSTER-IP   EXTERNAL-IP   PORT(S)\nshop-web-internal   LoadBalancer   10.96.0.6    10.140.2.14   80:31488/TCP",
+    "options": ["A NodePort opened on every node, in the 30000-32767 range", "The number of requests served", "The pod's container port", "The port of the ingress controller"],
+    "answer": 0,
+    "whyNot": { "1": "PORT(S) lists ports, not counters.", "2": "The container's own port is the `targetPort` in the manifest and is not shown here. The left number, 80, is the Service port.", "3": "No ingress controller is involved in a LoadBalancer Service." },
+    "why": "A LoadBalancer Service is built on top of a NodePort: Kubernetes opens a high port (30000-32767) on every node, and the cloud load balancer forwards to it.",
+    "try": "kubectl get svc -A"
+  },
+  {
+    "l": "storage",
+    "q": "A DaemonSet runs one pod on every node. In this cluster `kubectl get ds -n kube-system` shows DESIRED 3 for each DaemonSet, and every node matches their selector. How many nodes does the cluster have?",
+    "options": ["3", "1", "It cannot be known from DESIRED", "As many as there are pods in kube-system"],
+    "answer": 0,
+    "whyNot": { "1": "One node would give DESIRED 1, since a DaemonSet wants one pod per node.", "2": "For a DaemonSet without a node selector, DESIRED equals the number of nodes it fits on.", "3": "kube-system holds many other pods. DESIRED counts only this DaemonSet's pods." },
+    "why": "A DaemonSet's desired count follows the node count. Add a node and a pod appears on it automatically.",
+    "try": "kubectl get ds -n kube-system"
+  },
+  {
+    "l": "health",
+    "q": "A container goes over its **CPU limit** (not its memory limit). What happens?",
+    "options": ["It is slowed down (throttled), not killed", "It is killed with OOMKilled", "The pod is deleted and recreated on another node", "The node is cordoned"],
+    "answer": 0,
+    "whyNot": { "1": "OOMKilled is for going over the memory limit. CPU can be slowed down, memory cannot.", "2": "Kubernetes does not evict a pod for using its CPU limit. It only throttles the container.", "3": "Limits apply per container. They never change the node's scheduling state." },
+    "why": "CPU is compressible: go over the limit and you are throttled. Memory is not: go over its limit and the container is killed. Requests are what the scheduler reserves."
+  },
+  {
+    "l": "debug",
+    "q": "A new pod shows `CreateContainerConfigError`. What is the most likely cause?",
+    "options": ["A ConfigMap or Secret it references does not exist", "The image tag is wrong", "The app exits right after starting", "No node has enough CPU"],
+    "answer": 0,
+    "whyNot": { "1": "A wrong tag gives ImagePullBackOff, because the image cannot be pulled.", "2": "An app that starts and then exits gives CrashLoopBackOff.", "3": "Not enough capacity leaves the pod Pending, with `Insufficient cpu` in its Events." },
+    "why": "The container cannot even be created because something it needs, such as a ConfigMap or Secret named in `envFrom`, is missing. `kubectl describe pod` shows which one in Events."
+  },
+  {
+    "l": "config",
+    "q": "A pod using `envFrom: secretRef: name: pizza-secret` shows `CreateContainerConfigError`. What do you check first?",
+    "options": ["That the Secret `pizza-secret` exists in the pod's namespace", "That the Deployment has at least 3 replicas", "That the image is on Docker Hub", "That the node has a public IP"],
+    "answer": 0,
+    "whyNot": { "1": "Replica count has nothing to do with a missing Secret.", "2": "An image problem gives ImagePullBackOff, a different status.", "3": "Nodes do not need public IPs to read Secrets from the API server." },
+    "why": "The container cannot be created if a referenced Secret or ConfigMap is missing (and it must be in the same namespace as the pod). `kubectl get secret pizza-secret` shows NotFound if so.",
+    "try": "kubectl get secret pizza-secret"
+  },
+  {
+    "l": "config",
+    "t": "fill",
+    "q": "Complete the command that creates a Secret named `pizza-secret` holding a password.",
+    "pre": "kubectl create",
+    "post": "generic pizza-secret --from-literal=DB_PASSWORD=s3cret",
+    "answer": "secret",
+    "why": "`kubectl create secret generic` builds a Secret from literals or files. Remember that the value is only base64-encoded, not encrypted.",
+    "try": "kubectl create secret generic pizza-secret --from-literal=DB_PASSWORD=s3cret"
+  },
+  {
+    "l": "config",
+    "q": "Where do `MENU_SIZE=large` (a normal setting) and `DB_PASSWORD` (a sensitive value) belong?",
+    "options": ["`MENU_SIZE` in a ConfigMap, `DB_PASSWORD` in a Secret", "Both in a ConfigMap", "Both baked into the image", "`MENU_SIZE` in a Secret, `DB_PASSWORD` in a ConfigMap"],
+    "answer": 0,
+    "whyNot": { "1": "A ConfigMap is readable by anyone allowed to read ConfigMaps, and tools often treat Secrets more carefully.", "2": "Anyone who pulls the image could read the password, and you would rebuild per environment.", "3": "That is reversed. Sensitive values go in a Secret." },
+    "why": "ConfigMaps hold normal settings, Secrets hold sensitive values, and the same image runs everywhere with different config injected."
+  },
+  {
+    "l": "rollout",
+    "t": "order",
+    "q": "Put the steps of a healthy rolling update in order.",
+    "items": ["You change the image in the Deployment", "A new pod starts", "The new pod becomes Ready (its readiness probe passes)", "One old pod is removed", "The cycle repeats until all pods run the new version"],
+    "why": "New up, old down, one at a time. The readiness probe is what tells Kubernetes the new pod can take traffic before an old one is removed."
+  },
+  {
+    "l": "rollout",
+    "t": "fill",
+    "q": "Which `kubectl rollout` subcommand lists the earlier revisions of a Deployment?",
+    "pre": "kubectl rollout",
+    "post": "deployment/pizza",
+    "answer": "history",
+    "why": "`rollout history` lists revisions, and `rollout undo` returns to the previous one. Kubernetes keeps old ReplicaSets around for this.",
+    "try": "kubectl rollout history deployment/shop-web -n shop-frontend"
+  },
+  {
+    "l": "rollout",
+    "q": "Your app cannot run two versions at once (a schema change). Which rollout strategy stops every old pod before starting new ones?",
+    "options": ["Recreate", "RollingUpdate", "Canary", "Blue/green"],
+    "answer": 0,
+    "whyNot": { "1": "RollingUpdate, the default, replaces pods a few at a time, so old and new run together for a while.", "2": "A canary sends a small share of traffic to the new version while the old one still runs.", "3": "Blue/green runs both versions side by side and switches all traffic at once." },
+    "why": "Recreate stops all old pods first and then starts new ones. You get downtime in between, but never two versions running together."
+  },
+  {
+    "l": "security",
+    "q": "Alice has a Role `pod-reader` (get, list, watch on pods) bound to her in the namespace `prod`. What does this print?",
+    "code": "kubectl auth can-i delete pods -n prod --as alice",
+    "options": ["`no`", "`yes`", "`yes`, because every user may delete their own pods", "An error: `--as` is not a flag"],
+    "answer": 0,
+    "whyNot": { "1": "The Role grants only get, list and watch. Nothing is allowed unless a binding allows it, so delete is denied.", "2": "There is no such default. Without a matching Role, a verb is denied.", "3": "`--as` is a real flag, used to check what another user or service account may do." },
+    "why": "RBAC is deny by default: only listed verbs are allowed. `kubectl auth can-i` answers yes or no for a verb, which makes it a quick way to test a Role.",
+    "try": "kubectl auth can-i delete pods -n shop-frontend --as alice"
+  },
+  {
+    "l": "security",
+    "q": "A pod in namespace `dev` needs to call the Service `pizza` that lives in namespace `prod`. Which address works?",
+    "options": ["`http://pizza.prod`", "`http://pizza`", "`http://prod/pizza`", "`http://pizza.dev`"],
+    "answer": 0,
+    "whyNot": { "1": "A bare Service name only resolves to a Service in the caller's own namespace, here `dev`.", "2": "That is not a DNS name. The namespace is part of the host name, after the Service name.", "3": "That would look for `pizza` in `dev`, which is the caller's own namespace." },
+    "why": "Service DNS names are `<service>.<namespace>`, plus `.svc.cluster.local` for the full form. Namespaces organise names but do not block the network."
+  },
+  {
+    "l": "security",
+    "t": "fill",
+    "q": "Which `securityContext` field makes Kubernetes refuse to start a container that would run as root? Write it as `field: true`.",
+    "answer": ["runAsNonRoot: true", { "re": "^runAsNonRoot\\s*:\\s*true$", "f": "i" }],
+    "why": "`runAsNonRoot: true` is one of the 5 basics: do not run containers as root, so a hacked container has less power."
+  },
+  {
+    "l": "helm",
+    "t": "fill",
+    "q": "Your upgrade broke the app. Complete the Helm command that returns release `my-app` to revision 1.",
+    "pre": "helm",
+    "post": "my-app 1",
+    "answer": "rollback",
+    "why": "`helm rollback <release> <revision>` restores an earlier revision of the whole bundle, just as `kubectl rollout undo` does for one Deployment."
+  },
+  {
+    "l": "helm",
+    "q": "What does `-f values-prod.yaml` do in `helm install pizza ./pizza-chart -f values-prod.yaml`?",
+    "options": ["Overrides the chart's default values with the ones in that file", "Forces the install even when it fails", "Makes Helm follow log output", "Chooses which cluster to install into"],
+    "answer": 0,
+    "whyNot": { "1": "`-f` is for a values file here. It does not force anything.", "2": "Following logs is not a Helm install option, and `-f` is not the follow flag here.", "3": "The cluster comes from your current kubectl context, not from a values file." },
+    "why": "The chart is a template; the values file fills it in. One chart plus `values-dev.yaml` and `values-prod.yaml` gives two environments from the same templates."
+  },
+  {
+    "l": "helm",
+    "q": "Which tool patches plain YAML without templates, and is built into kubectl?",
+    "options": ["Kustomize, used with `kubectl apply -k`", "Argo CD", "Helm", "etcd"],
+    "answer": 0,
+    "whyNot": { "1": "Argo CD is a GitOps controller that keeps the cluster matching a git repo. It is not built into kubectl.", "2": "Helm uses templates and is a separate program.", "3": "etcd is the cluster's database, not a YAML tool." },
+    "why": "Kustomize layers patches over plain YAML and ships inside kubectl (`kubectl apply -k`). Helm templates the YAML instead."
+  },
+  {
+    "l": "laptop",
+    "q": "In the name **kind**, what does the project stand for, and why is it cheap and fast?",
+    "options": ["Kubernetes IN Docker: each node is just a container on your laptop", "Kubernetes In Data-center: it rents small cloud nodes", "Kubernetes Integrated Network Daemon: it skips the control plane", "Kubernetes Installer: it runs a script on bare metal"],
+    "answer": 0,
+    "whyNot": { "1": "kind runs locally and costs nothing. No cloud is involved.", "2": "kind has a full control plane. It is a real Kubernetes cluster, just packaged in containers.", "3": "It is not a bare-metal installer. The nodes are containers, which is why Docker must be running." },
+    "why": "kind = Kubernetes IN Docker. Every node is a Docker container, so a 3-node cluster starts in about a minute and is free to throw away."
+  },
+  {
+    "l": "laptop",
+    "q": "Before running the exercises you check `kubectl config current-context`. What is the value of this check?",
+    "options": ["A context says which cluster kubectl will change, so you know the exercise will not touch the wrong one", "It prints the current namespace's pods", "It starts the kind cluster if it is stopped", "It checks that Docker has enough disk space"],
+    "answer": 0,
+    "whyNot": { "1": "Pod listing is `kubectl get pods`. A context is the cluster-and-user pair kubectl uses.", "2": "kubectl never starts a kind cluster. Only `kind` and Docker do that.", "3": "kubectl knows nothing about Docker's disk space." },
+    "why": "kubectl always talks to one cluster at a time: the current context. Seeing `kind-pizza` confirms your deletes and rollouts hit the practice cluster, not a real one.",
+    "try": "kubectl config current-context"
+  },
+  {
+    "l": "laptop",
+    "q": "After `kubectl port-forward svc/pizza 8080:80` the terminal seems stuck. What is going on, and what do you do?",
+    "options": ["It is working: the command stays running while the tunnel is open. Use a second terminal and press Ctrl+C here to stop it", "It has crashed; run it again", "It is waiting for a login; type your password", "It is installing the ingress controller; wait"],
+    "answer": 0,
+    "whyNot": { "1": "A tunnel that is open is exactly what you want. Running it again would just fail because the port is already used.", "2": "port-forward does not ask for a login. It uses your kubeconfig.", "3": "It installs nothing. It only forwards one local port to the Service." },
+    "why": "`port-forward` keeps running for as long as the tunnel is needed. Browse http://localhost:8080, run other commands in a second terminal, and press Ctrl+C when finished."
+  },
+  {
+    "l": "laptop",
+    "q": "You ship `nginx:does-not-exist` with `kubectl set image`. `kubectl get pods` shows one pod in ImagePullBackOff but the old pods are still Running. Why are the old pods still there?",
+    "options": ["The rolling update only removes an old pod after its replacement is Ready, and the new one never will be", "Kubernetes ignores image changes it cannot pull", "The old pods were restarted with the old image automatically", "kind keeps a hidden copy of every pod"],
+    "answer": 0,
+    "whyNot": { "1": "It does not ignore the change: the new ReplicaSet is created and the rollout is simply stuck.", "2": "Nothing is restarted. The old pods never stopped.", "3": "kind adds nothing like that. This is plain Deployment behaviour." },
+    "why": "A rolling update replaces pods one at a time and waits for Ready. A broken release stalls instead of taking you down, and `kubectl rollout undo` brings the old version back."
+  },
+  {
+    "l": "laptop",
+    "t": "order",
+    "q": "Put the laptop exercise in order, from nothing to a service you can open in the browser.",
+    "items": ["`kind create cluster --name pizza --config kind.yaml`", "`kubectl get nodes`", "`kubectl create deployment pizza --image=nginx:1.27 --replicas=3`", "`kubectl expose deployment pizza --port=80`", "`kubectl port-forward svc/pizza 8080:80`"],
+    "why": "Create the cluster, confirm its nodes, deploy, give the pods a Service, and tunnel the Service to your laptop."
+  },
+  {
+    "l": "k3s",
+    "t": "multi",
+    "q": "Which of these does **k3s** include out of the box? Pick all that apply.",
+    "options": ["The Traefik ingress controller", "A LoadBalancer implementation", "local-path storage", "metrics-server", "Prometheus and Grafana", "Argo CD"],
+    "answer": [0, 1, 2, 3],
+    "whyNot": { "4": "Monitoring is something you add yourself, for example with the kube-prometheus-stack chart in the Day 2 lesson.", "5": "GitOps tools such as Argo CD are an optional extra, not part of k3s." },
+    "why": "k3s is lightweight but ships the essentials: Traefik for Ingress, a LoadBalancer implementation, local-path storage and metrics-server."
+  },
+  {
+    "l": "k3s",
+    "q": "Why does the lesson tell you to run every k3s step in the same terminal window?",
+    "options": ["Later steps reuse the `$CP_IP` and `$TOKEN` shell variables", "k3s only accepts one terminal at a time", "Multipass closes the VMs when a window closes", "kubectl needs the window to stay focused"],
+    "answer": 0,
+    "whyNot": { "1": "k3s does not care how many terminals you use.", "2": "VMs keep running after the window closes.", "3": "Focus has no effect on kubectl." },
+    "why": "`CP_IP` and `TOKEN` are shell variables set in one window. A new window would not have them, and the join command would silently use empty values."
+  },
+  {
+    "l": "k3s",
+    "q": "The worker VMs join the control plane with `K3S_URL` and `K3S_TOKEN`. What are these two values?",
+    "options": ["The control plane's address (port 6443) and the join token, the password workers use", "The kubeconfig path and the Docker registry", "The node's name and its IP", "The Helm repo and the chart version"],
+    "answer": 0,
+    "whyNot": { "1": "The kubeconfig is for kubectl on your Mac. Workers join with a URL and token.", "2": "Names and IPs identify nodes but do not prove the worker may join.", "3": "Helm is not involved in joining nodes." },
+    "why": "`K3S_URL=https://$CP_IP:6443` says where the server is, and `K3S_TOKEN` is the secret read from the control plane (`node-token`) that authorises a worker to join."
+  },
+  {
+    "l": "k3s",
+    "q": "The kubeconfig copied from the control plane VM contains `server: https://127.0.0.1:6443`. The lesson edits it with `sed \"s/127.0.0.1/$CP_IP/\"`. Why?",
+    "options": ["127.0.0.1 means the VM itself, so from your Mac it would point back at your own computer", "127.0.0.1 is blocked by k3s", "It is a typo in the k3s installer", "It switches kubectl to use HTTP instead of HTTPS"],
+    "answer": 0,
+    "whyNot": { "1": "k3s does not block it. Inside the VM, 127.0.0.1 is the correct address.", "2": "It is correct when kubectl runs on the VM, which is where the file was created.", "3": "The scheme stays https. Only the address changes." },
+    "why": "127.0.0.1 always means 'this computer'. On the VM that is the API server, but on your Mac it is your Mac, so you point kubectl at the VM's real IP."
+  },
+  {
+    "l": "k3s",
+    "q": "The Ingress for `pizza.local` is created, but your browser cannot find `pizza.local`. The lesson adds a line to `/etc/hosts`. What does that line do?",
+    "options": ["It maps the name `pizza.local` to the control plane's IP, because no real DNS knows it", "It installs the Traefik ingress controller", "It opens port 80 on the VM", "It creates the Service for pizza"],
+    "answer": 0,
+    "whyNot": { "1": "Traefik is already installed by k3s.", "2": "Ports are opened by the cluster, not by the hosts file.", "3": "The Service was created by `kubectl expose`." },
+    "why": "`pizza.local` is not a real domain. The hosts file tells your Mac to send that name to `$CP_IP`, where Traefik reads the Host header and routes to the pizza Service."
+  },
+  {
+    "l": "k3s",
+    "t": "fill",
+    "q": "Complete the command that lists every context in your kubeconfig, so you can switch between clusters.",
+    "pre": "kubectl config",
+    "answer": "get-contexts",
+    "why": "`kubectl config get-contexts` shows the contexts and marks the current one with `*`. `kubectl config use-context <name>` switches.",
+    "try": "kubectl config get-contexts"
+  },
+  {
+    "l": "day2",
+    "q": "`kubectl top nodes` fails with `error: Metrics API not available`. What is missing?",
+    "options": ["metrics-server", "An ingress controller", "A StorageClass", "A kubeconfig"],
+    "answer": 0,
+    "whyNot": { "1": "Ingress controllers route HTTP traffic. They do not collect CPU and memory numbers.", "2": "A StorageClass is for disks, not for metrics.", "3": "A missing kubeconfig would stop every kubectl command, not only `top`." },
+    "why": "`kubectl top` reads CPU and memory from the Metrics API, which metrics-server provides. k3s installs it for you; many other clusters need it added.",
+    "try": "kubectl get deploy -n kube-system"
+  },
+  {
+    "l": "day2",
+    "q": "Your cluster runs Kubernetes 1.33. How should you upgrade it?",
+    "options": ["To 1.34, one minor version at a time, control plane first and then workers", "Straight to the newest version, workers first", "Never; clusters should stay on one version", "To 1.35 directly, to save time"],
+    "answer": 0,
+    "whyNot": { "1": "The control plane must be upgraded before the workers, and skipping minor versions is not supported.", "2": "Each minor version is supported for roughly a year, so staying put eventually means no security fixes.", "3": "Skipping a minor version (1.33 to 1.35) is not allowed. Go 1.33, 1.34, then 1.35." },
+    "why": "Go one minor version at a time, control plane first, and read the release notes for removed APIs before you start. Plan one upgrade every few months."
+  },
+  {
+    "l": "day2",
+    "t": "order",
+    "q": "Put the steps of upgrading one worker node safely in order.",
+    "items": ["`kubectl drain w1 --ignore-daemonsets --delete-emptydir-data` moves the pods off w1", "Upgrade Kubernetes (or k3s) on w1", "`kubectl uncordon w1` lets pods be scheduled on it again"],
+    "why": "Drain first so no pod is on the node while it is upgraded, then upgrade, then uncordon so pods can come back."
+  },
+  {
+    "l": "day2",
+    "t": "fill",
+    "q": "`kubectl drain` refuses because the node runs DaemonSet-managed pods. Which flag tells it to ignore them? Write the flag.",
+    "answer": ["--ignore-daemonsets", { "re": "^-?-?ignore-daemonsets$", "f": "i" }],
+    "why": "DaemonSet pods are recreated on the same node immediately, so drain cannot move them. `--ignore-daemonsets` tells it to leave them and drain the rest.",
+    "try": "kubectl drain gke-prod-1-default-pool-7f3a-c3d4"
+  },
+  {
+    "l": "day2",
+    "q": "A PodDisruptionBudget on an important app protects it during which operation?",
+    "options": ["A node drain, which would otherwise evict all its replicas at once", "A crash of the app's own process", "A change of the container image", "A Secret being edited"],
+    "answer": 0,
+    "whyNot": { "1": "A crash is handled by liveness probes and restarts. A PDB only limits voluntary disruptions.", "2": "Image changes follow the rollout strategy, not a PDB.", "3": "A PDB does not watch Secrets." },
+    "why": "A PDB says how many replicas must stay up. A drain respects it, so upgrading nodes never takes the whole app down at once."
+  },
+  {
+    "l": "day2",
+    "q": "Which of these is a real backup of a database that runs in a PVC?",
+    "options": ["A database-aware backup copied off the node, and a restore you have tested", "The PVC itself, because it survives pod restarts", "A second pod reading the same volume", "The Deployment's YAML in git"],
+    "answer": 0,
+    "whyNot": { "1": "A PVC survives pod restarts, but it lives on one machine. If that machine is lost, so is the data.", "2": "A second reader on the same disk is not a copy. A mistake or corruption affects both.", "3": "YAML in git rebuilds the cluster's objects, not the data inside the database." },
+    "why": "A volume is not a backup. Use database-aware backups (or tools such as Velero with supported volumes), keep copies away from the node, and practise the restore."
+  },
+  {
+    "l": "grad",
+    "t": "order",
+    "q": "Put the standard debugging routine in order.",
+    "items": ["`kubectl get pods` to see the STATUS", "`kubectl describe pod <name>` and read the Events", "`kubectl logs <name> --previous` to see what the app said before it crashed", "`kubectl exec -it <name> -- sh` to look around inside"],
+    "why": "get, describe, logs, exec: status, events, app output, then a look inside. Almost every problem is solved with these four."
+  },
+  {
+    "l": "grad",
+    "q": "You ship a new image. The new pod shows ImagePullBackOff, while the old pods still serve traffic. What is the quickest safe recovery?",
+    "options": ["`kubectl rollout undo deployment/pizza`", "`kubectl delete cluster`", "Delete every pod and wait", "Scale the Deployment to 0"],
+    "answer": 0,
+    "whyNot": { "1": "There is no such command, and it would be extreme anyway.", "2": "Deleting pods only makes the Deployment recreate them from the same broken template.", "3": "Scaling to 0 turns the old working pods off too, which causes the outage you were avoiding." },
+    "why": "Undo points the Deployment back at the previous ReplicaSet. Old pods were never removed, so users never noticed."
+  },
+  {
+    "l": "grad",
+    "t": "fill",
+    "q": "Type the kubectl command that lists pods in **all** namespaces.",
+    "answer": ["kubectl get pods -A", { "re": "^kubectl\\s+get\\s+(pods?|po)\\s+(-A|--all-namespaces)$", "f": "i" }],
+    "why": "`-A` is short for `--all-namespaces`. It is the first command of the routine: what is running everywhere?",
+    "try": "kubectl get pods -A"
+  },
+  {
+    "l": "grad",
+    "q": "Which pairing of a Kubernetes thing and its one-line job is correct?",
+    "options": ["Service: a stable name and IP that sends traffic to pods matching a label", "Deployment: stores the cluster's desired state", "Namespace: a firewall between teams", "PVC: a Secret that stores passwords"],
+    "answer": 0,
+    "whyNot": { "1": "A Deployment keeps N copies of a pod running and does rolling updates. etcd stores the state.", "2": "Namespaces organise names but do not block the network. NetworkPolicies do.", "3": "A PVC is a request for a disk that survives pod restarts." },
+    "why": "Service = stable name and IP in front of changing pods, found by label selectors."
+  },
+  {
+    "l": "grad",
+    "q": "Where should the YAML and Helm values of your apps live so you can rebuild the cluster from scratch?",
+    "options": ["In git", "Only in the running cluster", "In a Secret", "On one node's disk"],
+    "answer": 0,
+    "whyNot": { "1": "If the cluster is lost, so is everything that existed only inside it.", "2": "Secrets are for sensitive values, and they live in the same cluster you may lose.", "3": "A node's disk is lost with the node." },
+    "why": "Keep manifests and values in git. Then the cluster itself can be rebuilt, and you only need to restore the data from backups."
+  }
+]

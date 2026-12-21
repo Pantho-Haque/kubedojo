@@ -1,0 +1,896 @@
+[
+ {
+  "l": "ml-tensors",
+  "q": "PyTorch says `mat1 and mat2 shapes cannot be multiplied (4x384 and 768x10)`. What is the likely cause?",
+  "options": [
+   "The layer has too many outputs",
+   "The batch has too few sentences",
+   "The data contains NaN values",
+   "The embedding model gives 384 numbers per sentence, but the layer expects 768 inputs"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The outputs (10) are the other free dimension. They do not need to match anything on the left.",
+   "1": "The batch size (4) is the free dimension. Any number of rows works with a matching inner size.",
+   "2": "NaN values give NaN results, not a shape error."
+  },
+  "why": "Matrix multiplication needs `[a, n] @ [n, b]`: the inner sizes must agree. Here 384 meets 768. Fix the layer (`nn.Linear(384, 10)`) or use an embedding model with 768 dimensions, and print `.shape` after every step to catch this early."
+ },
+ {
+  "l": "ml-tensors",
+  "t": "fill",
+  "q": "A tensor `x` has shape `[16, 128, 384]`. After `x.reshape(-1, 384)`, how many rows does it have?",
+  "answer": [
+   "2048",
+   "2,048"
+  ],
+  "why": "Reshape keeps the total count of numbers: 16 x 128 x 384. With the last axis fixed at 384, `-1` becomes 16 x 128 = 2,048 rows, one per token in the batch."
+ },
+ {
+  "l": "ml-tensors",
+  "q": "You add a bias `b` of shape `[10]` to `x` of shape `[4, 8, 10]` with `x + b`. What is the result shape?",
+  "options": [
+   "[4, 8, 20]",
+   "[4, 8, 10]: the bias is broadcast to every row",
+   "An error: shapes differ",
+   "[10]"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Addition never concatenates. The shape stays the same.",
+   "2": "Broadcasting lines up shapes from the last axis, and 10 matches 10.",
+   "3": "The result has the larger shape, not the smaller one."
+  },
+  "why": "Broadcasting stretches a smaller tensor across the leading axes when the trailing axes match. That is how one bias vector gets added to every token of every sentence in a batch."
+ },
+ {
+  "l": "ml-dot",
+  "t": "fill",
+  "q": "Work it out by hand: `[1, -2, 3] . [2, 0, -1]` = ?",
+  "answer": [
+   "-1",
+   "−1"
+  ],
+  "why": "Multiply pairs and add: 1x2 + (-2)x0 + 3x(-1) = 2 + 0 - 3 = -1. A dot product of two vectors is one number, and it is the building block of every neuron."
+ },
+ {
+  "l": "ml-dot",
+  "t": "fill",
+  "q": "`nn.Linear(384, 10)` has a weight matrix and a bias vector. How many trainable numbers does it have in total?",
+  "answer": [
+   "3850",
+   "3,850"
+  ],
+  "why": "Weights: 384 x 10 = 3,840. Bias: 10. Total 3,850. (PyTorch stores the weights as `[10, 384]` and multiplies `x @ W.T`, but the count is the same.)"
+ },
+ {
+  "l": "ml-dot",
+  "t": "fill",
+  "q": "Vectors a = (3, 4) and b = (4, 3). What is their cosine similarity?",
+  "answer": [
+   "0.96",
+   "24/25",
+   ".96"
+  ],
+  "why": "dot = 3x4 + 4x3 = 24, and both lengths are 5, so cos = 24 / (5 x 5) = 0.96. Cosine ignores length and measures only the angle, which is why it is used to compare embeddings."
+ },
+ {
+  "l": "ml-loss",
+  "t": "fill",
+  "q": "Predictions `[2, 5]` and targets `[3, 3]`. What is the mean squared error?",
+  "answer": [
+   "2.5",
+   "2.50"
+  ],
+  "why": "Errors are -1 and 2, squares 1 and 4, mean (1 + 4) / 2 = 2.5. Squaring punishes big misses much more than small ones, and makes the error positive."
+ },
+ {
+  "l": "ml-loss",
+  "q": "You apply softmax to your model's outputs and then pass the probabilities to `nn.CrossEntropyLoss`. What is wrong?",
+  "options": [
+   "It applies softmax itself, so you softmax twice and the learning signal gets distorted",
+   "CrossEntropyLoss only accepts integers",
+   "It makes the loss negative",
+   "Nothing: that is the standard recipe"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It accepts float logits and integer class labels.",
+   "2": "The loss stays non-negative. The problem is a subtler distortion.",
+   "3": "The standard recipe is raw logits in, labels as class ids. The loss does log-softmax internally (more stable)."
+  },
+  "why": "In PyTorch, give `CrossEntropyLoss` the raw logits. A second softmax squashes values into 0 to 1 and flattens the gradient, so training stalls or gets worse without any error message."
+ },
+ {
+  "l": "ml-loss",
+  "t": "fill",
+  "q": "The model gives the right class a probability of 0.1. What is its cross-entropy, -ln(0.1), to 2 decimals?",
+  "answer": [
+   "2.30",
+   "2.3"
+  ],
+  "why": "-ln(0.1) = 2.30. Compare p = 0.9, where the loss is only 0.11. The less probability the model gave the right answer, the faster the loss grows, so confident wrong answers are punished hardest."
+ },
+ {
+  "l": "ml-gd",
+  "t": "fill",
+  "q": "A weight is w = 3 and its gradient is 4. With learning rate 0.1, what is w after one update `w = w - lr * grad`?",
+  "answer": [
+   "2.6",
+   "2.60"
+  ],
+  "why": "3 - 0.1 x 4 = 2.6. The gradient points uphill, so you subtract it. A smaller learning rate takes smaller steps, a larger one risks overshooting the bottom."
+ },
+ {
+  "l": "ml-gd",
+  "q": "Your loss goes down, but extremely slowly, and is still high after hundreds of steps. There is no NaN. What do you try first?",
+  "options": [
+   "Remove the loss function",
+   "Lower the learning rate to 1e-8",
+   "Raise the learning rate (carefully)",
+   "Double the batch size and lower the rate"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Without a loss there is nothing to minimise.",
+   "1": "That makes steps tiny, so progress is even slower.",
+   "3": "A larger batch makes the gradient smoother, not bigger, and the lower rate would slow things more."
+  },
+  "why": "Too high a rate explodes (2.1, 5.8, 31, NaN). Too low barely moves. Try 10x steps up or down on a log scale and watch the first few hundred steps."
+ },
+ {
+  "l": "ml-gd",
+  "q": "You forget `opt.zero_grad()` in your PyTorch training loop. What happens?",
+  "options": [
+   "The model stops training at once with an error",
+   "Nothing: PyTorch clears them automatically",
+   "Gradients accumulate across steps, so every update uses a growing sum of old gradients",
+   "The learning rate doubles each step"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "No error is raised. That makes it a quiet bug.",
+   "1": "`backward()` adds to `.grad`. Clearing is your job (unless you set it up differently).",
+   "3": "The rate stays the same. The gradients are what grow."
+  },
+  "why": "One step is `loss.backward(); opt.step(); opt.zero_grad()`. Accumulating gradients on purpose is a technique for huge batches, but by accident it makes steps wrong and the loss erratic."
+ },
+ {
+  "l": "ml-backprop",
+  "t": "fill",
+  "q": "A net: h = ReLU(w1 x), y = w2 h, loss L = (y - t)^2, with x = 2, w1 = 1.5, w2 = -2, t = 1. What is dL/dw2?",
+  "answer": [
+   "-42",
+   "−42"
+  ],
+  "why": "Forward: h = 3, y = -6, L = 49. dL/dy = 2(y - t) = -14. Since y = w2 x h, dy/dw2 = h = 3, so dL/dw2 = -14 x 3 = -42. Backprop is the chain rule: multiply the slopes along the path."
+ },
+ {
+  "l": "ml-backprop",
+  "t": "fill",
+  "q": "Same net (x = 2, w1 = 1.5, w2 = -2, t = 1, ReLU active). What is dL/dw1?",
+  "answer": [
+   "56"
+  ],
+  "why": "dL/dy = -14. dy/dh = w2 = -2. dh/dw1 = x = 2 (the ReLU slope is 1 because z = 3 is above 0). So dL/dw1 = -14 x (-2) x 2 = 56."
+ },
+ {
+  "l": "ml-backprop",
+  "q": "A ReLU neuron has `z < 0` for every training example. What happens to the weights feeding it?",
+  "options": [
+   "They get zero gradient and stop learning (a \"dead\" ReLU)",
+   "They are reset to random values",
+   "They learn faster",
+   "They get a huge gradient"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Nothing resets them. They are simply stuck.",
+   "2": "A zero gradient means no update at all.",
+   "3": "ReLU's slope is 0 for negative inputs, so the product in the chain rule is 0."
+  },
+  "why": "ReLU(z) = max(0, z) has slope 1 above 0 and slope 0 below. A neuron stuck below zero passes no gradient back. Leaky ReLU, a smaller learning rate or a better initialisation avoid this."
+ },
+ {
+  "l": "ml-splits",
+  "q": "A dataset has 20 rows, 4 of them fraud. You hold out 5 rows at random for validation. What can go wrong, and what fixes it?",
+  "options": [
+   "Validation might contain no fraud at all; use a stratified split",
+   "Nothing can go wrong with a random split",
+   "Training might contain no legit rows; shuffle again",
+   "Validation might be too accurate; use more data"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "With rare classes a random split can easily miss the minority class.",
+   "2": "With 16 legit rows that is practically impossible, and it is not the real issue.",
+   "3": "The risk is a meaningless score, not an inflated one."
+  },
+  "why": "A stratified split (`train_test_split(..., stratify=y)`) keeps the same class ratio in every part, so rare cases appear in validation. Without fraud rows there, every metric is meaningless."
+ },
+ {
+  "l": "ml-splits",
+  "q": "You standardise features with `StandardScaler().fit(X)` on the whole dataset and only then split into train and test. Why is that a problem?",
+  "options": [
+   "It changes the labels",
+   "The test rows influenced the mean and standard deviation, so information leaked from test into training",
+   "It makes training slower",
+   "Scalers only work after splitting because of memory"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Labels are not touched by feature scaling.",
+   "2": "Speed is unaffected. The problem is the evaluation being too optimistic.",
+   "3": "Memory is not the issue."
+  },
+  "why": "Anything learned from data (scalers, imputers, vocabularies, feature selection) must be fitted on the training part only, then applied to validation and test. A Pipeline does that for you."
+ },
+ {
+  "l": "ml-splits",
+  "q": "You predict next week's sales from past weeks. Which split mirrors production?",
+  "options": [
+   "Train on the older weeks and validate on the newest weeks (time-based split)",
+   "Validate on the oldest weeks",
+   "Train and validate on the same rows",
+   "A random 80/20 split of all rows"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "In production you never predict the past from the future.",
+   "2": "That measures memorisation, not generalisation.",
+   "3": "A random split lets the model peek at the future, so the score looks better than it will be."
+  },
+  "why": "Time-ordered data needs time-ordered splits: sort by date and cut. The newest rows are validation, exactly like production, where you only know the past."
+ },
+ {
+  "l": "ml-overfit",
+  "t": "fill",
+  "q": "With an L2 penalty `alpha * sum(w^2)`, weights `[1, 2, -2]` and alpha = 0.1, how much does the penalty add to the loss?",
+  "answer": [
+   "0.9",
+   "0.90",
+   ".9"
+  ],
+  "why": "Sum of squares: 1 + 4 + 4 = 9. Times 0.1 gives 0.9. Large weights cost more (they are squared), so the optimiser prefers smaller, smoother solutions that chase noise less."
+ },
+ {
+  "l": "ml-overfit",
+  "q": "Training error is 0.40 and validation error is 0.42. Both are high. What is going on?",
+  "options": [
+   "Data leakage",
+   "Overfitting",
+   "The model is perfect",
+   "Underfitting: the model is too simple (or undertrained) to fit even the training data"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Leakage makes validation look too good, not bad.",
+   "1": "Overfitting shows a low training error and a high validation error, the opposite of this.",
+   "2": "An error of 0.4 on training data is not good."
+  },
+  "why": "The gap between training and validation tells you which way to go. A big gap: regularise, add data or simplify. No gap, both bad: add capacity, features or training time. Regularisation would only make this model worse."
+ },
+ {
+  "l": "ml-overfit",
+  "q": "With early stopping (patience 3), validation loss is best at epoch 12 and gets worse after epochs 13, 14 and 15. Which weights do you keep?",
+  "options": [
+   "Start over from epoch 1",
+   "An average of epochs 13 to 15",
+   "The ones from epoch 12",
+   "The ones from epoch 15, the most trained"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "There is nothing wrong with the earlier epochs.",
+   "1": "Averaging weights from the overfit phase would not recover the best point.",
+   "3": "By then the model is memorising the training rows."
+  },
+  "why": "Early stopping keeps the checkpoint with the best validation score and stops after `patience` checks without improvement. It is a cheap regulariser: no extra loss terms, only a validation curve."
+ },
+ {
+  "l": "ml-confusion",
+  "t": "fill",
+  "q": "A cancer screen has TP 45, FP 5, FN 15, TN 935. What is its F1 score, to 2 decimals?",
+  "answer": [
+   "0.82",
+   ".82"
+  ],
+  "why": "F1 = 2TP / (2TP + FP + FN) = 90 / (90 + 5 + 15) = 90 / 110 = 0.818. Precision is 45/50 = 0.90 and recall 45/60 = 0.75, so F1 (their harmonic mean) lands in between, closer to the lower one."
+ },
+ {
+  "l": "ml-confusion",
+  "q": "A model predicts \"legit\" for all 1,000 payments, and 10 of them are fraud. What are its accuracy and recall for fraud?",
+  "options": [
+   "99% accuracy and 0% recall",
+   "50% accuracy and 100% recall",
+   "1% accuracy and 0% recall",
+   "99% accuracy and 99% recall"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It is right on the 990 legit payments, so accuracy is far above 50%.",
+   "2": "It is right on 990 of 1,000, so accuracy is 99%.",
+   "3": "It catches none of the 10 frauds, so fraud recall is 0%."
+  },
+  "why": "When one class is rare, accuracy hides everything: the trivial model scores 99%. Always look at the confusion matrix and the per-class precision and recall."
+ },
+ {
+  "l": "ml-confusion",
+  "q": "Missing a real fraud loses money, while a false alarm only costs a quick review. Which metric should you push up?",
+  "options": [
+   "Precision",
+   "Specificity",
+   "Accuracy",
+   "Recall"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "High precision reduces false alarms. Here those are the cheap mistake.",
+   "1": "Specificity is about correctly clearing legit cases, which is not the costly side here.",
+   "2": "Accuracy mostly measures the majority class."
+  },
+  "why": "Recall = TP / (TP + FN): of all real positives, how many you caught. Choose the metric by which mistake costs more, then set the threshold to match."
+ },
+ {
+  "l": "ml-threshold",
+  "t": "fill",
+  "q": "Raising a threshold left you with 1 false positive and 6 false negatives. A false positive costs $10 and a false negative costs $2. What is the total cost, in dollars?",
+  "answer": [
+   "22",
+   "$22"
+  ],
+  "why": "Cost = c_fp x FP + c_fn x FN = 10 x 1 + 2 x 6 = 22. To pick a threshold, compute this cost at each candidate and choose the lowest, instead of defaulting to 0.5."
+ },
+ {
+  "l": "ml-threshold",
+  "q": "You raise the threshold from 0.5 to 0.8. What usually happens?",
+  "options": [
+   "Precision goes up and recall goes down",
+   "Nothing changes",
+   "Both go up",
+   "Recall goes up and precision goes down"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Higher thresholds mean fewer items are flagged, so the score distribution matters.",
+   "2": "You trade one for the other along the precision-recall curve.",
+   "3": "That is what lowering the threshold does."
+  },
+  "why": "A higher threshold flags fewer items, and the ones it flags are more likely to be right (higher precision), but more real positives slip past (lower recall). Pick the point from the cost of each kind of mistake."
+ },
+ {
+  "l": "ml-threshold",
+  "q": "Which system should use a HIGH threshold, favouring precision?",
+  "options": [
+   "An account auto-ban with no human review",
+   "A search suggestion box",
+   "A cancer screen followed by a doctor's check",
+   "A fraud alert that a human reviews"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A search suggestion box tolerates mistakes either way and is not the clearest case.",
+   "2": "A screen that a doctor double-checks can afford false alarms and must not miss cases: low threshold.",
+   "3": "A human reviews alerts, so false alarms are cheap and misses are costly: low threshold."
+  },
+  "why": "When a false positive causes real harm and nobody checks it (banning a real user), be strict: raise the threshold and accept some misses. When a human checks every flag, flag generously."
+ },
+ {
+  "l": "ml-ranking",
+  "t": "fill",
+  "q": "Relevant chunks are {A, B, C}. The retriever returns [X, A, Y, B, Z]. What is Recall@5, to 2 decimals?",
+  "answer": [
+   "0.67",
+   "2/3",
+   ".67"
+  ],
+  "why": "Two of the three relevant chunks (A and B) are in the top 5: 2/3 = 0.67. Recall@3 would be only 1/3, since just A is in the top 3."
+ },
+ {
+  "l": "ml-ranking",
+  "t": "fill",
+  "q": "Three queries have their first relevant chunk at ranks 1, 2 and 4. What is the MRR, to 2 decimals?",
+  "answer": [
+   "0.58",
+   ".58"
+  ],
+  "why": "Reciprocal ranks are 1, 0.5 and 0.25. Their mean is 1.75 / 3 = 0.583. MRR rewards putting one right answer at the top and ignores everything after it."
+ },
+ {
+  "l": "ml-ranking",
+  "t": "fill",
+  "q": "Ranked relevance is [1, 0, 1] (2 relevant chunks in total). DCG = 1/log2(2) + 0 + 1/log2(4) = 1.5, and the ideal order [1, 1, 0] gives 1.631. What is nDCG, to 2 decimals?",
+  "answer": [
+   "0.92",
+   ".92"
+  ],
+  "why": "nDCG = DCG / ideal DCG = 1.5 / 1.631 = 0.92. A perfect list scores 1. Compared with Recall@K, nDCG also rewards putting relevant chunks higher."
+ },
+ {
+  "l": "ml-embed-pos",
+  "q": "In `x = E[token_id] + P[position]`, why is the position vector added to the token vector?",
+  "options": [
+   "To encode the meaning of the word",
+   "To make the vectors longer",
+   "To remove padding",
+   "So the same word gets a different vector at different positions"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Meaning comes from the embedding table E.",
+   "1": "Adding does not change the length. The dimension stays d.",
+   "2": "Padding is handled by the attention mask."
+  },
+  "why": "Self-attention has no sense of order. Adding a position vector stamps each slot on the token, so \"dog bites man\" and \"man bites dog\" produce different inputs even though the words are the same."
+ },
+ {
+  "l": "ml-embed-pos",
+  "q": "Which statement about the original sinusoidal positional encoding is true?",
+  "options": [
+   "It is only used in decoders",
+   "It has no learned parameters: each position gets a fixed pattern of sines and cosines",
+   "It is the same for all positions",
+   "It is learned from data like the token table"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "It was introduced for the original encoder-decoder Transformer.",
+   "2": "The whole point is that each position gets a different pattern.",
+   "3": "Learned position tables exist (BERT-style), but the sinusoidal one is a fixed formula."
+  },
+  "why": "PE(p, 2i) = sin(p / 10000^(2i/d)) and PE(p, 2i+1) = cos(...): different frequencies per dimension, so each position has a unique fingerprint and relative distances show up as patterns. Modern models mostly use rotary (RoPE) or learned positions instead."
+ },
+ {
+  "l": "ml-attention",
+  "t": "fill",
+  "q": "A query is q = [1, 2] and a key is k = [3, 1] (d = 2). What is the scaled score q . k / sqrt(d), to 2 decimals?",
+  "answer": [
+   "3.54",
+   "3.5",
+   "3.535"
+  ],
+  "why": "q . k = 1x3 + 2x1 = 5. Divide by sqrt(2) = 1.414: 3.54. This score then goes into the softmax with the scores for the other keys."
+ },
+ {
+  "l": "ml-attention",
+  "t": "fill",
+  "q": "Two scaled scores are [1, 0]. After the softmax, what weight does the first key get, to 2 decimals?",
+  "answer": [
+   "0.73",
+   ".73"
+  ],
+  "why": "softmax = e^1 / (e^1 + e^0) = 2.718 / 3.718 = 0.731. The weights add up to 1, and they decide how much of each value vector is mixed into the output."
+ },
+ {
+  "l": "ml-enc-dec",
+  "t": "fill",
+  "q": "A decoder sees only the past, so token i can attend to tokens 1 to i. With 8 tokens, how many token pairs are open (including each token with itself)?",
+  "answer": [
+   "36"
+  ],
+  "why": "n(n + 1) / 2 = 8 x 9 / 2 = 36 of the 64 pairs. The other 28 are masked with -infinity before the softmax, which makes their weights exactly 0."
+ },
+ {
+  "l": "ml-enc-dec",
+  "q": "Which Hugging Face class do you use to load a chat model for text generation?",
+  "options": [
+   "`AutoModelForCausalLM`",
+   "`AutoTokenizer`",
+   "`AutoModel` with mean pooling",
+   "`AutoModelForSequenceClassification`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A tokenizer converts text to ids. It is not a model.",
+   "2": "That gives hidden states for sentence embeddings, an encoder-style use.",
+   "3": "That adds a classification head on an encoder."
+  },
+  "why": "Decoders predict the next token (causal language modelling), so they load with `AutoModelForCausalLM`. Use `AutoModel` plus pooling for embeddings and `AutoModelForSequenceClassification` for labels."
+ },
+ {
+  "l": "ml-kvcache",
+  "t": "fill",
+  "q": "Llama 3 8B needs 131,072 bytes of KV cache per token. For a context of 8,192 tokens, how many GiB is that? (1 GiB = 1,073,741,824 bytes)",
+  "answer": [
+   "1",
+   "1.0",
+   "1 GiB"
+  ],
+  "why": "131,072 x 8,192 = 1,073,741,824 bytes = exactly 1 GiB. The cache grows linearly with context, so 32,768 tokens would need 4 GiB per sequence, and every extra user needs their own."
+ },
+ {
+  "l": "ml-kvcache",
+  "t": "fill",
+  "q": "A 4 GB (4-bit) model is decoded on a GPU with 500 GB/s of memory bandwidth. Each token needs a read of all weights. What is the best-case speed, in tokens per second?",
+  "answer": [
+   "125"
+  ],
+  "why": "4 GB / 500 GB/s = 8 ms per token, so 1 / 0.008 = 125 tokens/s at most. Decoding is limited by memory bandwidth, not by math, which is why smaller (quantized) weights make generation faster."
+ },
+ {
+  "l": "ml-kvcache",
+  "q": "A server runs a 7B model fine in short chats but runs out of GPU memory when users paste long documents. What is the most likely cause?",
+  "options": [
+   "The GPU clock slows down",
+   "The tokenizer leaks memory",
+   "The KV cache grows with the number of tokens in the context",
+   "The weights grow with the prompt"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Clock speed affects speed, not memory.",
+   "1": "The tokenizer uses little memory.",
+   "3": "Weights are fixed. They do not depend on the prompt."
+  },
+  "why": "The cache stores keys and values for every token, in every layer, for every active sequence. Cap the context (`--max-model-len`), use fewer KV heads (GQA), a smaller cache dtype (fp8), or fewer concurrent sequences."
+ },
+ {
+  "l": "ml-training-stages",
+  "q": "Which training row has the shape `{\"prompt\": ..., \"chosen\": ..., \"rejected\": ...}`?",
+  "options": [
+   "A DPO (preference) row",
+   "An embedding row",
+   "A pre-training row",
+   "An SFT row"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Embedding models train on pairs or triples, not on this chosen/rejected format.",
+   "2": "Pre-training rows are plain `{\"text\": ...}`.",
+   "3": "SFT rows are `{\"messages\": [{\"role\": ..., \"content\": ...}]}`."
+  },
+  "why": "Pre-training learns language from raw text. SFT teaches the model to follow instructions from example conversations. DPO nudges it toward answers people prefer, using pairs of a chosen and a rejected reply."
+ },
+ {
+  "l": "ml-training-stages",
+  "t": "fill",
+  "q": "In DPO, `L = -log sigmoid(beta x (margin_chosen - margin_rejected))`. If the chosen and rejected replies moved by exactly the same amount, the margin difference is 0. What is the loss, to 2 decimals?",
+  "answer": [
+   "0.69",
+   "0.693",
+   ".69"
+  ],
+  "why": "sigmoid(0) = 0.5 and -ln(0.5) = 0.693. The loss only drops below that when the model makes the chosen reply more likely than the rejected one, which is the whole point of DPO."
+ },
+ {
+  "l": "ml-training-stages",
+  "q": "A team fine-tunes on 300 pages of product docs so the bot \"knows\" the prices, and it still invents prices. What should they do instead?",
+  "options": [
+   "Use retrieval (RAG) for the facts, and keep fine-tuning for tone and format",
+   "Add more random text to the training data",
+   "Use a higher learning rate",
+   "Fine-tune for more epochs"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Noise does not teach prices.",
+   "2": "A higher rate mostly damages what the model already knew.",
+   "3": "More passes make it memorise phrasing, not reliably store facts, and every doc change means retraining."
+  },
+  "why": "A few passes over 300 pages are a drop next to trillions of pre-training tokens. Facts that change belong in a database the model reads at question time. Fine-tuning is for behaviour: tone, format, refusal style."
+ },
+ {
+  "l": "ml-lora",
+  "t": "fill",
+  "q": "LoRA with r = 16 on one 4096 x 4096 linear layer. How many trainable numbers does it add (A and B together)?",
+  "answer": [
+   "131072",
+   "131,072"
+  ],
+  "why": "r x (d_in + d_out) = 16 x (4096 + 4096) = 131,072, compared with 16.8 million weights in the frozen matrix: under 1% for that module."
+ },
+ {
+  "l": "ml-lora",
+  "t": "fill",
+  "q": "With `r = 16` and `lora_alpha = 8`, what scale factor alpha / r multiplies BA?",
+  "answer": [
+   "0.5",
+   ".5",
+   "1/2"
+  ],
+  "why": "The update is W x + (alpha / r) B A x. With alpha = 8 and r = 16 the factor is 0.5, so the adapter's influence is halved. A common habit is alpha = 2 x r, giving a factor of 2."
+ },
+ {
+  "l": "ml-lora",
+  "t": "fill",
+  "q": "Full fine-tuning with Adam costs about 16 bytes per weight (weight, gradient and optimizer states). How many GB does a 3-billion-parameter model need?",
+  "answer": [
+   "48",
+   "48 GB"
+  ],
+  "why": "3 billion x 16 bytes = 48 GB, far more than a 16 GB GPU. LoRA freezes the base weights and trains small adapters, which cuts the training memory to a fraction."
+ },
+ {
+  "l": "ml-lora",
+  "q": "What does `model.merge_and_unload()` do?",
+  "options": [
+   "It deletes the adapter",
+   "It quantizes the model to 4-bit",
+   "It trains the adapter for one more epoch",
+   "It adds the adapter's change into the base weights so you can serve one plain model"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The adapter is folded into the weights, not just thrown away.",
+   "1": "Quantization is a separate step (for example `llama-quantize`).",
+   "2": "Training happens before merging."
+  },
+  "why": "After merging, the delta is baked into W, so inference has no extra adapter cost and the folder loads like any normal model, ready to convert to GGUF and quantize."
+ },
+ {
+  "l": "ml-quant",
+  "t": "fill",
+  "q": "Using GB = params x bits / 8 / 10^9, how many GB do the weights of a 13-billion-parameter model take at 4 bits?",
+  "answer": [
+   "6.5",
+   "6.50"
+  ],
+  "why": "13e9 x 4 / 8 = 6.5e9 bytes = 6.5 GB. Real files are a bit larger (Q4_K_M uses about 4.9 bits per weight, plus metadata), and you also need room for the KV cache."
+ },
+ {
+  "l": "ml-quant",
+  "q": "You want to run a model with Ollama on a laptop. Which file format is the usual one?",
+  "options": [
+   "GGUF (for example a Q4_K_M quantization)",
+   "ONNX only",
+   "A raw `.safetensors` fp16 folder",
+   "AWQ"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "ONNX is a different runtime.",
+   "2": "That works in Hugging Face, but Ollama (llama.cpp) loads GGUF.",
+   "3": "AWQ builds are served by GPU engines such as vLLM."
+  },
+  "why": "GGUF is the llama.cpp / Ollama format, with many quantization levels (Q8_0, Q6_K, Q4_K_M, Q2_K). GPU servers like vLLM prefer AWQ or GPTQ builds."
+ },
+ {
+  "l": "ml-quant",
+  "q": "Compared with Q4_K_M, what is the main trade-off of Q2_K?",
+  "options": [
+   "It is larger and more accurate",
+   "It is the same size and faster",
+   "It only works on GPUs",
+   "It is much smaller, but quality loss is clearly larger"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Fewer bits per weight means smaller files, not larger.",
+   "1": "Size drops noticeably, so it is not the same.",
+   "2": "GGUF quantizations run on CPUs and GPUs."
+  },
+  "why": "Quantization trades bits for accuracy. 4-bit is the usual sweet spot: about 3 times smaller than fp16 for a small quality cost, while 2-bit saves more but visibly hurts answers."
+ },
+ {
+  "l": "mlcap-xor",
+  "q": "After `uv run python xor.py` the loss falls from 0.6912 to 0.0106, and the predictions are `[0.003 0.988 0.99 0.017]`. What do they mean?",
+  "options": [
+   "Rounded they are 0, 1, 1, 0: the network learned XOR",
+   "The network failed: no prediction is exactly 0 or 1",
+   "The network is stuck at 0.5",
+   "The loss is too low to be real"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Probabilities are never exactly 0 or 1. Close to them is what success looks like.",
+   "2": "Stuck near 0.5 is what happens with no hidden layer. Here the outputs are decisive.",
+   "3": "A low BCE loss is exactly what a solved four-row problem gives."
+  },
+  "why": "XOR asks for 0, 1, 1, 0 for the inputs 00, 01, 10, 11. The hidden layer bends the input space so a final sigmoid can separate it, and a loss near 0.01 means the outputs are confident and right."
+ },
+ {
+  "l": "mlcap-xor",
+  "q": "With `LR=0.1`, the same script ends at loss 0.48 after 1,000 steps and predictions like `[0.247 0.76 0.509 0.496]`. What is the best explanation?",
+  "options": [
+   "The loss function is wrong",
+   "XOR cannot be learned with a hidden layer",
+   "The network has too many layers",
+   "The learning rate is too small for 1,000 steps: it is still on its way down"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The same loss gave 0.0106 with the default rate.",
+   "1": "A hidden layer is what makes XOR learnable.",
+   "2": "The architecture is the same as in the successful run."
+  },
+  "why": "Gradient descent moves a little each step, so a small rate needs many more steps. Raise the rate, or train longer, and watch the loss curve rather than guessing."
+ },
+ {
+  "l": "mlcap-xor",
+  "t": "fill",
+  "q": "Binary cross-entropy for one example whose true label is 1, with predicted probability 0.9, is -ln(0.9). What is it, to 2 decimals?",
+  "answer": [
+   "0.11",
+   "0.105",
+   "0.1"
+  ],
+  "why": "-ln(0.9) = 0.105, about 0.11. If the model had said 0.1 instead, the loss would be 2.30. In the script, `dz2 = (p - y) / len(X)` is the gradient of this loss through the sigmoid, averaged over the four rows."
+ },
+ {
+  "l": "mlcap-spam",
+  "t": "fill",
+  "q": "At threshold 0.5 the filter has TP = 138 and FN = 12. What is the recall, to 2 decimals?",
+  "answer": [
+   "0.92",
+   ".92"
+  ],
+  "why": "Recall = TP / (TP + FN) = 138 / 150 = 0.92: of the 150 real spam messages in the test set, 138 were caught."
+ },
+ {
+  "l": "mlcap-spam",
+  "t": "fill",
+  "q": "With TP = 138, FP = 7 and FN = 12, what is the F1 score, to 3 decimals?",
+  "answer": [
+   "0.936",
+   ".936"
+  ],
+  "why": "F1 = 2TP / (2TP + FP + FN) = 276 / (276 + 7 + 12) = 276 / 295 = 0.936. Precision is 0.952 and recall 0.92, and F1 sits between them."
+ },
+ {
+  "l": "mlcap-spam",
+  "q": "Spam is 13.4% of the messages. Why does the code use `train_test_split(..., stratify=y, random_state=42)`?",
+  "options": [
+   "Stratify keeps the spam share equal in train and test, and the seed makes the split repeatable",
+   "It removes duplicate messages",
+   "It balances the classes to 50/50",
+   "It speeds up training"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Deduplication is a separate step.",
+   "2": "Stratification keeps the original ratio. It does not rebalance.",
+   "3": "Speed is not the point."
+  },
+  "why": "Both parts keep about 13.4% spam, so test metrics mean something, and the fixed seed means your numbers match the lesson. A random split could otherwise put too few spam rows into the test set."
+ },
+ {
+  "l": "mlcap-embed",
+  "q": "You pass 3 sentences, padded to 9 tokens, through MiniLM (384 dims). What is the shape of `last_hidden_state`?",
+  "options": [
+   "[3, 9, 384]",
+   "[3, 9]",
+   "[3, 384]",
+   "[9, 384]"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That lacks the 384 numbers per token.",
+   "2": "That is the shape after pooling (one vector per sentence), not before.",
+   "3": "That would be a single sentence, not a batch."
+  },
+  "why": "Per-token vectors are batch x tokens x dims. Masked mean pooling averages over the token axis, ignoring padding, to get one 384-number vector per sentence."
+ },
+ {
+  "l": "mlcap-embed",
+  "q": "After `F.normalize(emb, dim=1)`, what does the dot product `emb @ emb.T` give you?",
+  "options": [
+   "The Euclidean distance",
+   "The cosine similarity between every pair of sentences",
+   "The number of shared words",
+   "The attention weights"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Distances come from subtraction and norms, not from a dot product.",
+   "2": "Embeddings capture meaning, not word overlap.",
+   "3": "Attention weights come from queries and keys inside the model."
+  },
+  "why": "For unit-length vectors the dot product equals cos(angle). That is why vector databases normalise embeddings and then use a fast inner product."
+ },
+ {
+  "l": "mlcap-embed",
+  "q": "Why does `all-MiniLM-L6-v2` use masked **mean** pooling rather than just the `[CLS]` vector?",
+  "options": [
+   "Because `[CLS]` does not exist in BERT",
+   "It was trained that way, and averaging the real tokens gives a stable sentence summary",
+   "Because mean pooling is always faster",
+   "Because it ignores the sentence order"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`[CLS]` exists, and some models do use it.",
+   "2": "The speed difference is negligible.",
+   "3": "Order still influences each token's hidden state through attention and positions."
+  },
+  "why": "Use the pooling a model was trained with. Switching to `[CLS]` only, or averaging over padding tokens too, changes the vectors and silently hurts search quality (the lab shows an unrelated pair looking similar)."
+ },
+ {
+  "l": "mlcap-lora",
+  "q": "`!python train.py` prints `Trainable parameters = 18,464,768 of 1,562,179,072 (1.18% trained)`. Why so few?",
+  "options": [
+   "Unsloth skips most layers by default",
+   "LoRA freezes the base weights and trains only small adapter matrices",
+   "The training run was cut short",
+   "The model has only 18 million weights"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "All linear layers get adapters here. They are just low-rank.",
+   "2": "Training ran two epochs. The count is about which weights can change, not how long.",
+   "3": "The model has 1.56 billion weights, as the line itself says."
+  },
+  "why": "Each adapted layer adds r x (d_in + d_out) numbers. That is roughly 1% of the model, so it fits a free T4 and produces a small file. The base can even be loaded in 4-bit (QLoRA)."
+ },
+ {
+  "l": "mlcap-lora",
+  "q": "After training, `ls ticket-lora` shows several files. Which one holds the trained LoRA weights?",
+  "options": [
+   "`tokenizer.json`",
+   "`adapter_model.safetensors`",
+   "`merges.txt`",
+   "`chat_template.jinja`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That is the tokenizer's vocabulary and rules.",
+   "2": "That is part of the tokenizer's byte-pair merges.",
+   "3": "That is the prompt format."
+  },
+  "why": "`model.save_pretrained(\"ticket-lora\")` writes the adapter only (`adapter_model.safetensors` plus `adapter_config.json`), which is why it is tiny compared with the base model. Download it before the Colab session ends.",
+  "try": "!ls ticket-lora"
+ },
+ {
+  "l": "mlcap-lora",
+  "q": "Your 500 training rows are all drafted by an LLM and you did not read them. What is the main risk?",
+  "options": [
+   "The model learns the drafts' mistakes and your API will receive wrong or inconsistent JSON",
+   "LoRA only accepts hand-written data",
+   "The adapter file becomes too large",
+   "Training will crash"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "LoRA accepts any data. The quality of the examples is what matters.",
+   "2": "File size depends on rank and target modules.",
+   "3": "Training does not validate your labels."
+  },
+  "why": "Fine-tuning copies the pattern in the data, including errors. Draft with an LLM if you like, but review the rows, keep a held-out set (`eval.jsonl`) and measure valid JSON rate afterwards."
+ },
+ {
+  "l": "mlcap-serve",
+  "t": "fill",
+  "q": "The merged Qwen2.5-1.5B has about 1.54 billion weights in fp16 (2 bytes each). About how many GB is the merged folder?",
+  "answer": [
+   "3.1",
+   "3.09",
+   "3"
+  ],
+  "why": "1.54e9 x 2 bytes = 3.09 GB, matching the \"Saved merged/ (model.safetensors, 3.09 GB)\" line. Quantizing to about 5 bits per weight brings the GGUF to roughly 0.9 to 1 GB.",
+  "try": "uv run python merge.py"
+ },
+ {
+  "l": "mlcap-serve",
+  "q": "`uv run python eval.py` fails with `HTTP Error 404: Not Found (model \"ticketbot\" not found)`. What is missing?",
+  "options": [
+   "The eval file is too short",
+   "The GPU is out of memory",
+   "The model was never registered in Ollama: run `ollama create ticketbot -f Modelfile`",
+   "The adapter is corrupt"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The data size has no effect on the model lookup.",
+   "1": "An out-of-memory error looks different, and Ollama never found the model at all.",
+   "3": "A corrupt adapter would show up as a load error, not a 404 for the model name."
+  },
+  "why": "Ollama serves models by name. `ollama create ticketbot -f Modelfile` registers the GGUF with the right TEMPLATE and SYSTEM (which must match training exactly), and then `POST localhost:11434/api/chat` can use it.",
+  "try": "uv run python eval.py"
+ },
+ {
+  "l": "mlcap-serve",
+  "q": "Why must the `TEMPLATE` and `SYSTEM` in the Modelfile match the ones used in training?",
+  "options": [
+   "The model learned the format with that exact prompt, and a different one makes output worse",
+   "It changes the file size",
+   "Ollama refuses to start otherwise",
+   "They only matter for the base model"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Prompt templates do not affect file size.",
+   "2": "Ollama starts fine, and quality suffers quietly.",
+   "3": "Fine-tuned models are the ones sensitive to the format they were trained on."
+  },
+  "why": "A fine-tune binds behaviour to a prompt shape. With a different chat template the input looks unfamiliar and you often get chatter or broken JSON. Measure valid JSON over the 50 held-out tickets to check."
+ }
+]

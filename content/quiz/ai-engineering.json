@@ -1,0 +1,1026 @@
+[
+ {
+  "l": "first-call",
+  "q": "You send the first request with no key and get `401 Unauthorized` with `authentication_error: missing API key`. What is the right fix?",
+  "options": [
+   "Put the key in `NEXT_PUBLIC_LLM_KEY` so the browser can send it",
+   "Retry with exponential backoff",
+   "Switch to a bigger model",
+   "Put the key in a server-side env var (`export LLM_API_KEY=...`) and send it from your backend"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Every visitor can read `NEXT_PUBLIC_` values in the JS bundle and spend your money.",
+   "1": "Backoff is for `429` and `5xx`. A missing key will fail the same way every time.",
+   "2": "The model has nothing to do with authentication."
+  },
+  "why": "`401` means \"who are you?\": the request carried no valid credentials. Keep the key in an env var on your server, and let the browser call your own route. Use retries only for temporary errors like `429` and `5xx`.",
+  "try": "http POST api.llm.dev/v1/messages prompt=\"Say hi\" max_tokens=50"
+ },
+ {
+  "l": "first-call",
+  "q": "A response has `\"stop_reason\": \"max_tokens\"`. What does it tell you?",
+  "options": [
+   "The model finished its answer normally",
+   "The answer was cut off at your `max_tokens` limit",
+   "The context window is full of other users' prompts",
+   "You ran out of money"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A normal finish reports `end_turn` (or `stop`, depending on the provider).",
+   "2": "Context windows are per request. Other users do not share yours.",
+   "3": "Billing problems show up as 4xx errors, not as a stop reason."
+  },
+  "why": "Always check why the model stopped. `max_tokens` means it hit your cap mid-answer: raise the cap, ask for a shorter answer, or continue. Parsing a cut-off answer as if it were complete is a classic source of broken JSON."
+ },
+ {
+  "l": "first-call",
+  "t": "fill",
+  "q": "After a `429`, you wait `2 ** attempt * 1000` ms plus jitter. For attempt 3, how many milliseconds is the base wait (before jitter)?",
+  "answer": [
+   "8000",
+   "8,000"
+  ],
+  "why": "2 to the power of 3 is 8, so 8,000 ms. Each retry waits twice as long as the one before, and jitter (a small random amount) stops many clients from retrying at the same instant. A tight retry loop only makes a rate limit worse."
+ },
+ {
+  "l": "tokens",
+  "t": "fill",
+  "q": "A model charges $3 per million input tokens and $15 per million output tokens. One call sends 10,000 input tokens and gets 500 output tokens. What does it cost, in dollars?",
+  "answer": [
+   "0.0375",
+   "$0.0375",
+   ".0375"
+  ],
+  "why": "Input: 10,000 x $3 / 1,000,000 = $0.03. Output: 500 x $15 / 1,000,000 = $0.0075. Total $0.0375 per call, so 10,000 calls a day cost about $375."
+ },
+ {
+  "l": "tokens",
+  "q": "Why is `text.slice(0, 32000)` a poor way to fit a document into the context window?",
+  "options": [
+   "Characters are not tokens: the cut can split JSON in half, and some languages and code use many more tokens per character",
+   "It removes the system prompt",
+   "The provider ignores anything past 32,000 characters",
+   "JavaScript cannot slice long strings"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It cuts only the string you slice. The system prompt is a separate message.",
+   "2": "The limit is on tokens, not characters. Past it you get a `400`, not silent truncation.",
+   "3": "Slicing works. The problem is that it does not measure what the model limits."
+  },
+  "why": "The window is measured in tokens, and the ratio of characters to tokens varies by language and content. Count tokens with the right tokenizer on the server before sending, and drop the oldest history first when you are over."
+ },
+ {
+  "l": "tokens",
+  "q": "The window is 8,000 tokens. A request has a 500-token system prompt, 2,500 tokens of history, 4,000 tokens of documents, and `max_tokens: 1500`. What happens?",
+  "options": [
+   "It works, and the answer is shortened to fit",
+   "It works: only input counts toward the window",
+   "It is rejected: 500 + 2,500 + 4,000 + 1,500 = 8,500, which is over the window",
+   "It works but costs double"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Most providers reject (`400`) rather than silently shortening.",
+   "1": "The budget rule is system + history + docs + `max_tokens` is at most the window, because the answer needs room too.",
+   "3": "Cost is per token. The problem here is the limit, not the price."
+  },
+  "why": "Reserve room for the answer. Lower `max_tokens` to 1,000 (total 8,000), or trim 500 tokens of history or documents, and the same request goes through."
+ },
+ {
+  "l": "sampling",
+  "q": "You run your invoice extractor at `temperature: 0`. Can you now skip validating the JSON?",
+  "options": [
+   "Yes, but only with `top_p` below 1",
+   "Yes: temperature 0 guarantees valid JSON",
+   "No: temperature 0 is very stable, not a guarantee, so keep validating",
+   "No, because temperature 0 makes the model slower"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`top_p` also affects sampling, not validity.",
+   "1": "Temperature controls randomness in picking tokens, not whether the output is valid or even identical between runs.",
+   "3": "Speed is not affected by temperature."
+  },
+  "why": "Low temperature reduces variation, but providers do not promise byte-identical output, and the model can still produce a wrong shape. Use structured outputs and a schema check in your code for anything your code parses."
+ },
+ {
+  "l": "sampling",
+  "t": "fill",
+  "q": "Two tokens have logits 2 and 1. At temperature 0.5, the softmax divides each logit by 0.5 first. What probability does the first token get? (two decimals)",
+  "answer": [
+   "0.88",
+   "0.881",
+   "88%",
+   ".88"
+  ],
+  "why": "Divided by 0.5 the logits become 4 and 2. e^4 = 54.60 and e^2 = 7.39, so p = 54.60 / (54.60 + 7.39) = 0.88. At temperature 1 it would be 0.73. Lower temperature sharpens the distribution toward the top token."
+ },
+ {
+  "l": "sampling",
+  "q": "Four tokens have probabilities 0.50, 0.30, 0.15 and 0.05. With `top_p: 0.9`, which tokens can be sampled?",
+  "options": [
+   "The first three (0.50 + 0.30 + 0.15 = 0.95 reaches 0.9)",
+   "All four",
+   "Only the first",
+   "Only the first two (0.80)"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The 0.05 token is not needed to reach 0.9, so it is cut off.",
+   "2": "Top-p keeps the smallest set whose probabilities add up to at least p. One token is only 0.50.",
+   "3": "0.80 has not reached 0.9 yet, so the next token is added too."
+  },
+  "why": "Nucleus sampling keeps the smallest group of most likely tokens whose total probability is at least `top_p`, then samples among them (after renormalising). It cuts the long tail of unlikely tokens without fixing a number of tokens, unlike top-k."
+ },
+ {
+  "l": "streaming",
+  "q": "In a Server-Sent Events stream, what marks the end of one event?",
+  "options": [
+   "A blank line (two newlines in a row)",
+   "The server closing the connection",
+   "The word `END`",
+   "A closing brace in the JSON"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The stream carries many events on one connection. Closing it ends everything, not one event.",
+   "2": "There is no such keyword. (A `[DONE]` marker is only an app-level convention for the whole stream.)",
+   "3": "The data after `data:` need not be JSON at all."
+  },
+  "why": "Each event is lines like `data: {...}` followed by an empty line. That is why a stream reader keeps the leftover after the last `\\n\\n`: a chunk can end mid-event, and the rest arrives next."
+ },
+ {
+  "l": "streaming",
+  "q": "Streaming a 20-second answer does not make the whole answer finish sooner. What does it improve?",
+  "options": [
+   "The accuracy of the model",
+   "Time to first token (TTFT): the user sees words right away",
+   "Total generation time",
+   "The price per token"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Streaming only changes delivery.",
+   "2": "The model writes at the same speed. You just stop hiding it.",
+   "3": "You pay for the same tokens either way."
+  },
+  "why": "What users feel is the wait before something appears. Streaming drops that to under a second, and it also keeps the connection active so proxies do not time out at 30 to 60 seconds."
+ },
+ {
+  "l": "streaming",
+  "q": "Your chat sends a long JSON body with POST and must stream the answer. Which browser API fits?",
+  "options": [
+   "`fetch` with `res.body.getReader()`",
+   "`XMLHttpRequest` with a GET",
+   "A `<form>` submit",
+   "`new EventSource(url)`"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A GET has no body, and XHR is not a good fit for streaming bodies.",
+   "2": "A form submit reloads the page.",
+   "3": "`EventSource` can only make GET requests, so it cannot send a POST body."
+  },
+  "why": "`EventSource` is simple and reconnects automatically, but is GET-only. For POST, read the response body as a stream with `fetch` and split events on the blank line yourself."
+ },
+ {
+  "l": "structured",
+  "q": "The model returns valid JSON that matches your schema `{ \"total\": number }`, but the value is `-5` for an invoice. Which layer should catch it?",
+  "options": [
+   "The JSON parser",
+   "The model: constrained decoding blocks wrong values",
+   "Nothing: -5 is a number, so it is fine",
+   "Your own validation, such as `min(0)` or a cross-check, since the type is right"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "A parser only checks syntax.",
+   "1": "Constrained decoding enforces the shape (types, required fields), not that values make sense.",
+   "2": "It is syntactically fine and still wrong for your business. That is why you validate."
+  },
+  "why": "Structured outputs guarantee shape. Your Zod or Pydantic layer adds rules (`ge=0`, enums, totals that must equal the sum of line items), and failing those means reject or ask again, never write to the database."
+ },
+ {
+  "l": "structured",
+  "t": "fill",
+  "q": "Complete the Pydantic v2 method that parses and validates a JSON string, raising `ValidationError` on a bad one.",
+  "answer": [
+   "model_validate_json"
+  ],
+  "pre": "Invoice.",
+  "post": "(text)",
+  "why": "`Invoice.model_validate_json(text)` parses and validates in one step. The Zod equivalent is `Invoice.safeParse(json)`, which returns `{ success, data | error }` and never throws."
+ },
+ {
+  "l": "structured",
+  "q": "What is the main difference between Zod's `parse` and `safeParse`?",
+  "options": [
+   "`safeParse` fixes bad values",
+   "`parse` only works on strings",
+   "`safeParse` returns `{ success: false, error }` instead of throwing",
+   "`safeParse` is faster"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Neither one repairs data. They only check it.",
+   "1": "`parse` takes any value.",
+   "3": "Speed is about the same. The difference is error handling."
+  },
+  "why": "With `safeParse` a bad reply becomes an ordinary value you can branch on (log, retry, show a fallback), so it cannot turn into an unhandled 500 in your route."
+ },
+ {
+  "l": "embeddings",
+  "t": "fill",
+  "q": "Vectors u = (1, 0) and v = (1, 1). What is their cosine similarity? (two decimals)",
+  "answer": [
+   "0.71",
+   "0.707",
+   ".71",
+   ".707"
+  ],
+  "why": "cos = dot(u, v) / (|u| x |v|) = 1 / (1 x sqrt(2)) = 0.707. The angle between them is 45 degrees. Identical directions give 1, perpendicular give 0, opposite give -1."
+ },
+ {
+  "l": "embeddings",
+  "t": "fill",
+  "q": "pgvector's `<=>` returns cosine **distance**, which is 1 minus the similarity. A chunk has cosine similarity 0.97 with the query. What distance does `<=>` return?",
+  "answer": [
+   "0.03",
+   ".03"
+  ],
+  "why": "Distance = 1 - 0.97 = 0.03. Smaller is closer, which is why `ORDER BY embedding <=> $1 LIMIT 5` returns the five nearest chunks."
+ },
+ {
+  "l": "embeddings",
+  "q": "A user searches \"SKU-4471 warranty\" and vector search ranks a different SKU first. Why?",
+  "options": [
+   "Embeddings capture meaning and blur exact identifiers, so add keyword search (BM25 or full text)",
+   "The vectors have too many dimensions",
+   "Cosine similarity cannot compare numbers",
+   "The embedding model is broken"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "More dimensions do not fix this.",
+   "2": "It can compare any vectors. The problem is what the vectors capture.",
+   "3": "It behaves as designed: embeddings are good at \"similar meaning\", not at exact strings."
+  },
+  "why": "Product codes, error ids and names are exact-match problems. Hybrid search runs vector and keyword search and merges the two ranked lists (RRF), so both \"money back\" and \"SKU-4471\" work."
+ },
+ {
+  "l": "chunking",
+  "q": "Why add overlap between neighbouring chunks?",
+  "options": [
+   "To make the embeddings larger",
+   "So every chunk costs less to embed",
+   "To avoid storing metadata",
+   "So a fact sitting on a cut still lands whole inside at least one chunk"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The embedding size is fixed by the model.",
+   "1": "Overlap adds repeated text, so it costs slightly more, not less.",
+   "2": "Metadata is a separate matter, and you still need it."
+  },
+  "why": "If \"Refunds take 5-7 business days\" is cut in the middle, neither half answers the question. A small overlap (about 10 percent) keeps boundary facts whole. Splitting on headings first and then using overlapping windows inside long sections is a good default."
+ },
+ {
+  "l": "chunking",
+  "q": "A chunk's page changes and you must replace just that page's chunks. What did you need to store beside the text and vector?",
+  "options": [
+   "Metadata such as the source (file or URL)",
+   "The whole page in every row",
+   "The user's name",
+   "Nothing: the vector identifies the page"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That would work but wastes space. A source column is enough.",
+   "2": "Users are not relevant to which page a chunk came from.",
+   "3": "A vector says what a chunk is about, not where it came from."
+  },
+  "why": "Store `source`, `title`, `section` and similar fields with every chunk. They let you cite sources, filter by product and delete or replace one document's chunks (`DELETE ... WHERE source = ...`) without touching the rest."
+ },
+ {
+  "l": "chunking",
+  "q": "You index whole 5,000-token pages as single chunks. What is the likely effect on retrieval?",
+  "options": [
+   "Each chunk's embedding is a blur of many topics, and the prompt wastes tokens on irrelevant text",
+   "The embedding model refuses the input",
+   "Retrieval gets more precise",
+   "Nothing: size does not matter"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Most embedding models accept long inputs up to a limit, so the real problem is quality.",
+   "2": "Big chunks make search less precise, not more.",
+   "3": "Size matters in both directions: too small splits facts, too large blurs them."
+  },
+  "why": "Aim for self-contained chunks of a few hundred tokens: big enough to hold a fact with its context, small enough that the embedding is about one thing and the retrieved text fits the prompt budget."
+ },
+ {
+  "l": "pgvector",
+  "q": "You build the index with `vector_cosine_ops` but query with `ORDER BY embedding <-> $1`. What happens?",
+  "options": [
+   "The index is rebuilt automatically",
+   "It uses the index and returns the same results",
+   "The query fails with a syntax error",
+   "Postgres cannot use the index (it is for `<=>`) and falls back to a Seq Scan"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Postgres never changes your index on its own.",
+   "1": "`<->` is L2 distance, a different operator from the cosine one the index supports.",
+   "2": "The query is valid SQL. It is just slow."
+  },
+  "why": "An index only serves the operator class it was built for: `vector_cosine_ops` for `<=>`, `vector_l2_ops` for `<->`, `vector_ip_ops` for `<#>`. Pick one distance and use it in the index and in every query, then confirm an Index Scan with `EXPLAIN ANALYZE`."
+ },
+ {
+  "l": "pgvector",
+  "t": "fill",
+  "q": "Complete the index type that is the usual choice for production vector search: `CREATE INDEX ON chunks USING ____ (embedding vector_cosine_ops);`",
+  "answer": [
+   "hnsw"
+  ],
+  "pre": "CREATE INDEX ON chunks USING ",
+  "post": " (embedding vector_cosine_ops);",
+  "why": "HNSW builds a graph of neighbours and gives fast, high-recall approximate search, and unlike IVFFlat it can be created on an empty table. `SET hnsw.ef_search = 100;` trades a little speed for recall."
+ },
+ {
+  "l": "pgvector",
+  "q": "The table has `embedding vector(1536)`. You insert a 768-number vector. What does Postgres do?",
+  "options": [
+   "It converts it to 1536 dimensions",
+   "It rejects it with \"expected 1536 dimensions, not 768\"",
+   "It stores it and search works on the first 768 numbers",
+   "It pads the vector with zeros"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "There is no automatic conversion between models.",
+   "2": "The column type fixes the dimension, so a different size is an error.",
+   "3": "pgvector never pads or invents values."
+  },
+  "why": "The dimension is part of the column type and must equal your embedding model's output size. Switching models usually means a new column or table and re-embedding everything, with the model name stored beside the vectors."
+ },
+ {
+  "l": "rag",
+  "t": "fill",
+  "q": "In reciprocal rank fusion with k = 60, a chunk is ranked 1st by vector search and 3rd by keyword search. What is its RRF score, to four decimals?",
+  "answer": [
+   "0.0323",
+   ".0323",
+   {
+    "re": "^0?\\.0322\\d*$"
+   },
+   {
+    "re": "^0?\\.0323\\d*$"
+   }
+  ],
+  "why": "RRF adds 1/(60 + rank) for every list: 1/61 + 1/63 = 0.01639 + 0.01587 = 0.0323. A chunk that both searches like beats one that only a single search ranks first, which is the point of merging."
+ },
+ {
+  "l": "rag",
+  "q": "Retrieval finds nothing relevant for a question. What should your system prompt make the model do?",
+  "options": [
+   "Say it does not know, instead of answering from memory",
+   "Repeat the question",
+   "Answer from its training data anyway",
+   "Ask the user to rephrase forever"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It does not answer anything.",
+   "2": "That is how a retrieval miss becomes a confident hallucination.",
+   "3": "A loop with no exit frustrates users. One honest \"I don't know\" (maybe with a suggestion) is enough."
+  },
+  "why": "Grounding rule: \"Answer only from the context, cite the numbered sources, otherwise say you don't know.\" Then a miss is an honest answer, and evals can check for it."
+ },
+ {
+  "l": "rag",
+  "q": "What does a reranker add to hybrid retrieval?",
+  "options": [
+   "It replaces the keyword search",
+   "It stores the chunks",
+   "It re-scores the top candidates against the query with a stronger model, so the best few go into the prompt",
+   "It creates the embeddings"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "It works on the merged results of vector and keyword search; it replaces neither.",
+   "1": "Storage is the database's job.",
+   "3": "Embeddings come from an embedding model, before search."
+  },
+  "why": "A two-stage design: cheap search brings back about 20 candidates, then a reranker (query and chunk read together) picks the best 3 to 5. It costs a little latency and often fixes the \"right chunk is 4th\" problem."
+ },
+ {
+  "l": "tools",
+  "q": "The model asks for `get_order(order_id=\"9001\")`, but the logged-in user does not own order 9001. What should your code do?",
+  "options": [
+   "Check permissions for this user, and return an error string the model can read",
+   "Ask the model whether the user owns it",
+   "Run it: the model decided it is needed",
+   "Crash the request with a 500"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The model cannot know. Ownership is a fact in your database.",
+   "2": "The model is not an authority. Anything it sends can be steered by a user's prompt.",
+   "3": "A crash teaches the model nothing and ruins the chat."
+  },
+  "why": "Treat tool arguments like untrusted request bodies: validate with a schema, authorise for **this** user, then run. Return \"Error: no order 9001 for this account\" as the tool result so the model can respond sensibly."
+ },
+ {
+  "l": "tools",
+  "q": "Why does the tool result message carry a `tool_call_id`?",
+  "options": [
+   "To link the result to the specific call the model made",
+   "To choose the next tool",
+   "To count tokens",
+   "To authenticate the user"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The model chooses tools. The id only matches a result to its request.",
+   "2": "Token counts come from the usage field.",
+   "3": "Authentication is handled elsewhere."
+  },
+  "why": "The model can ask for several calls in one turn. Each result is sent back as a message with `role: \"tool\"` and the matching `tool_call_id`, so the model knows which answer belongs to which request."
+ },
+ {
+  "l": "agent-loop",
+  "q": "Your loop is capped at 5 iterations, and the model is still calling tools on the 5th. What should the loop do?",
+  "options": [
+   "Raise the cap automatically",
+   "Delete the conversation",
+   "Run again until it finishes",
+   "Stop and return a clear failure or hand-off message"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "An automatic increase defeats the cap, which exists to bound cost and damage.",
+   "1": "The user still needs an answer.",
+   "2": "That is the infinite loop the cap prevents."
+  },
+  "why": "A hard cap on iterations is a guardrail like a timeout. When it triggers, log it, and tell the user what happened or hand off to a person. Also give tools errors the model can act on, so it rarely needs to hit the cap."
+ },
+ {
+  "l": "agent-loop",
+  "q": "A tool call to the email API fails. Which tool result is best for the model?",
+  "options": [
+   "\"Error: email API returned 503. Do not retry; tell the user we could not send it.\"",
+   "An empty string",
+   "\"Something went wrong\"",
+   "\"Error\""
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "An empty result looks like success.",
+   "2": "It says nothing about what failed or what to do.",
+   "3": "The model cannot fix what it cannot read, so it will probably retry in a loop."
+  },
+  "why": "Say what failed and what to do next. And for side effects like email, send an idempotency key with the request, so if the call actually went through and only the reply timed out, a retry does not send a second email."
+ },
+ {
+  "l": "agent-loop",
+  "q": "The model's reply to your agent loop contains no tool calls. What does that mean?",
+  "options": [
+   "It failed",
+   "You must call it again with the same messages",
+   "It needs a bigger context window",
+   "It has finished: return its text as the answer"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "A reply without tool calls is a normal final answer.",
+   "1": "Calling again with identical messages would just produce the same reply and waste money.",
+   "2": "Nothing about the window is implied."
+  },
+  "why": "The ReAct loop is: call the model; if it asked for tools, run them and append the results; call again; if it did not, you are done. That one rule is the loop's exit condition, with the iteration cap as the safety net."
+ },
+ {
+  "l": "mcp-obs",
+  "q": "Users say \"Where is order 4417?\" is slow. In trace `tr_7f2a` (4,910 ms in total) which span is the bottleneck?",
+  "code": "SPAN                   MS     TOKENS  COST\nllm.plan               820    2,300   $0.007\npostgres.query         3400   0       $0.000\nllm.answer             690    3,800   $0.011\ntotal                  4910   6,100   $0.018",
+  "options": [
+   "`postgres.query`: 3,400 ms",
+   "`llm.plan`: 820 ms",
+   "`llm.answer`: 690 ms",
+   "None: the total hides it"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Only 820 ms, a small part of the total.",
+   "2": "Only 690 ms.",
+   "3": "The point of a trace is that spans show where the time goes."
+  },
+  "why": "The tool call to Postgres takes about 70 percent of the request. Fix the query (an index, a smaller result), not the prompt. That is why every model and tool call should be a span with duration, tokens and cost attributes.",
+  "try": "trace show tr_7f2a"
+ },
+ {
+  "l": "mcp-obs",
+  "q": "In the lab's `mcp list`, `postgres` uses the `stdio` transport and `github` uses `HTTP`. What does stdio mean?",
+  "options": [
+   "The server can only run SQL",
+   "The server only streams audio",
+   "The server is on the internet and needs OAuth",
+   "The server runs as a local child process and talks over stdin and stdout"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The transport says nothing about what the server does.",
+   "1": "The name refers to standard input and output.",
+   "2": "That describes remote HTTP servers."
+  },
+  "why": "stdio launches a local process (no network, no ports), and Streamable HTTP reaches a remote server. Either way the messages are JSON-RPC: `tools/list` to discover tools and `tools/call` to run one. Only connect servers you trust, with least-privilege credentials.",
+  "try": "mcp list"
+ },
+ {
+  "l": "evals",
+  "q": "What is a \"golden set\" in evals?",
+  "options": [
+   "A curated list of questions with expected facts or behaviour, run on every change",
+   "A dashboard for token costs",
+   "The fastest model available",
+   "The set of production logs"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Dashboards display data. The golden set is the test data.",
+   "2": "The model under test is a separate thing.",
+   "3": "Logs are uncurated and have no expected answers."
+  },
+  "why": "Like unit tests for AI: 20 to 200 real questions, each with what a good answer must contain (or must refuse). A script scores them and exits non-zero below the bar, and CI runs it on every pull request."
+ },
+ {
+  "l": "evals",
+  "q": "Your eval script scores faithfulness 0.87 with a gate of 0.90 (`--min-faithfulness 0.90`). What should the process do?",
+  "options": [
+   "Exit with a non-zero code, so CI fails the pull request",
+   "Lower the gate to 0.85",
+   "Exit 0 and print a warning",
+   "Retry until it reaches 0.90"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Moving the goalposts defeats the gate. Change it only on purpose, with a reason.",
+   "2": "A warning nobody reads is the \"vibe check\" again.",
+   "3": "Retrying until it passes hides regressions with luck."
+  },
+  "why": "The gate is the whole point: below the threshold the script exits 1, the CI check goes red, and the prompt change does not merge until the regression is fixed."
+ },
+ {
+  "l": "cost-cache",
+  "t": "fill",
+  "q": "Each request sends 8,000 static tokens plus 300 new ones, and there are 10,000 requests a day. Input costs $3 per million tokens with no caching. What is the daily input cost, in dollars?",
+  "answer": [
+   "249",
+   "$249",
+   "249.00"
+  ],
+  "why": "8,300 tokens x 10,000 requests = 83 million tokens a day. At $3 per million that is $249. With prompt caching the 8,000 static tokens are billed at a much lower cached rate (a fraction of the normal price at most providers), so the same traffic is far cheaper, as long as the static part comes first."
+ },
+ {
+  "l": "cost-cache",
+  "t": "multi",
+  "q": "Which actions reduce the cost of a busy AI feature? (choose all that apply)",
+  "options": [
+   "Route easy tasks to a smaller model",
+   "Cap `max_tokens`, since output tokens cost more",
+   "Put the current time at the top of the prompt",
+   "Put static text first so the prefix can be cached"
+  ],
+  "answer": [
+   0,
+   1,
+   3
+  ],
+  "whyNot": {
+   "2": "A changing first line makes every request's prefix unique, so the cache never hits."
+  },
+  "why": "Output tokens cost several times input tokens. Caching works on identical prefixes, so keep system prompt, docs and tool schemas first, and user-specific or time-specific text last. Cache whole answers separately when questions repeat."
+ },
+ {
+  "l": "cost-cache",
+  "q": "You cache whole answers in Redis, keyed by a hash of the normalised question. When is that unsafe?",
+  "options": [
+   "When the question is short",
+   "When the answer depends on the user, their permissions or fast-changing data",
+   "When the answer is long",
+   "Never: caching answers is always safe"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Length of the question does not matter.",
+   "2": "Length of the answer does not matter.",
+   "3": "A cached answer for one user could leak to another, or be stale."
+  },
+  "why": "Answer caching is great for public, stable questions (\"What are your hours?\"). Include the user or tenant in the key (or skip the cache) when answers depend on who asks, and give entries a time limit when the data changes."
+ },
+ {
+  "l": "choose-approach",
+  "q": "Which job is fine-tuning really good at?",
+  "options": [
+   "Replacing evals",
+   "A narrow, stable task or style at high volume, such as a fixed output format",
+   "Teaching the model your product docs",
+   "Keeping up with prices that change every week"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Evals are how you prove any approach works, including fine-tuning.",
+   "2": "Fine-tuning does not reliably store facts, and every doc edit would mean retraining. Use RAG.",
+   "3": "Weekly changes need retrieval (a database), not retraining."
+  },
+  "why": "Start with a strict prompt plus RAG plus structured output. Consider fine-tuning when you have a narrow, repeated task, lots of examples and an eval showing the cheaper or smaller model still passes."
+ },
+ {
+  "l": "choose-approach",
+  "q": "You have a server with 16 GB of memory. Which open-weight model is a realistic fit?",
+  "options": [
+   "A 70B model at 4-bit (about 40 GB or more)",
+   "A 7B model at 4-bit quantization (about 5 to 8 GB)",
+   "None: open-weight models need a cloud",
+   "Any model: memory does not matter"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "It needs 40 GB or more, so it will not fit.",
+   "2": "Tools like Ollama run quantized models locally.",
+   "3": "Model size and precision decide memory directly."
+  },
+  "why": "Rough rule: parameters x bytes per parameter. At 4 bits that is about half a byte per parameter plus overhead, so 7B is around 5 to 8 GB and 70B 40 GB or more. Quantization trades a little quality for a lot of memory."
+ },
+ {
+  "l": "choose-approach",
+  "q": "A hospital must keep patient notes inside its own network. What is the right approach?",
+  "options": [
+   "An open-weight model running on its own servers (for example with Ollama), plus RAG over the notes",
+   "Avoid AI altogether, always",
+   "Fine-tune a public model through the provider's hosted service",
+   "Send the notes to a public API with a strong prompt"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Privacy needs are a reason to run locally, not a reason to avoid it.",
+   "2": "Hosted fine-tuning also sends the data out.",
+   "3": "The data would leave the network, whatever the prompt says."
+  },
+  "why": "When data must stay inside, self-hosting an open-weight model is the usual answer. Check licences, measure quality with evals on your own data, and plan GPU or memory capacity."
+ },
+ {
+  "l": "cap-scaffold",
+  "q": "The page needs the API address, and the API needs a model key. Where does each go?",
+  "options": [
+   "The address in `.env`; the key in the URL",
+   "Both in the React component",
+   "The address in `NEXT_PUBLIC_API_URL`; the key in a server-only `.env` variable",
+   "Both in `NEXT_PUBLIC_` variables"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Never put a key in a URL: it ends up in logs and history.",
+   "1": "Source code gets committed and bundled, so secrets in it leak.",
+   "3": "`NEXT_PUBLIC_` values ship to every visitor in the JS bundle, so the key would leak."
+  },
+  "why": "A URL is not a secret, so a public variable is fine. A key is, so it stays on the server (API settings read from env vars and a git-ignored `.env`) and the browser only talks to your own API."
+ },
+ {
+  "l": "cap-scaffold",
+  "q": "The settings file says \"Real env vars win, then api/.env, then the repo-root .env\". `LLM_MODEL` is set in all three places. Which value does the API use?",
+  "options": [
+   "The real environment variable",
+   "The one in the repo-root .env",
+   "The one in api/.env",
+   "The first one it can parse"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is the last resort.",
+   "2": "That is the second choice, used only if the real variable is not set.",
+   "3": "It is not about parsing: the order of precedence is fixed."
+  },
+  "why": "Environment variables beat files, which is what you want in production, where the platform injects secrets. Files are for local development and are ignored by git from day one."
+ },
+ {
+  "l": "cap-scaffold",
+  "q": "The browser page at `http://localhost:3000` calls the API at `http://localhost:8000` and the call is blocked. The API has `allow_origins=[\"http://localhost:3000\"]`. What must be true?",
+  "options": [
+   "CORS is handled by the browser alone",
+   "Any `localhost` port is accepted",
+   "The origin must match exactly: scheme, host and port",
+   "CORS only checks the host name"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The server has to send the right headers. The browser enforces them.",
+   "1": "Origins include the port, so localhost:3001 would be blocked.",
+   "3": "The scheme and port are part of the origin too."
+  },
+  "why": "CORS protects users: the browser asks the API (via headers) whether this origin may read the response. The list has to contain the exact origin, such as `http://localhost:3000` in development and your real HTTPS origin in production."
+ },
+ {
+  "l": "cap-chat",
+  "q": "`curl /chat` fails and the server log shows a 401 from the provider. `cat ../.env` shows `LLM_API_KEY=` with nothing after it. What is the fix?",
+  "options": [
+   "Add `-N` to curl",
+   "Set `LLM_API_KEY` in `.env` and restart uvicorn, because settings are read at start-up",
+   "Increase `max_retries`",
+   "Change `timeout` to 60"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "`-N` only turns off curl's buffering.",
+   "2": "Retries cannot fix a missing key. A 401 is not retried.",
+   "3": "A longer timeout does not supply a key."
+  },
+  "why": "The key was empty, so the provider said \"You didn't provide an API key\". Fill it in and restart the server so the settings are re-read. Never fix it by putting the key in code.",
+  "try": "cat ../.env"
+ },
+ {
+  "l": "cap-chat",
+  "q": "The stream reader does `buf += value; events = buf.split(\"\\n\\n\"); buf = events.pop()`. Why keep the last piece in `buf`?",
+  "options": [
+   "It is a duplicate of the previous event",
+   "It may be half of an event that has not fully arrived yet",
+   "It is always the `[DONE]` marker",
+   "It holds the HTTP headers"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Nothing is duplicated.",
+   "2": "`[DONE]` is a complete event and is handled in the loop.",
+   "3": "Headers are not part of the body stream."
+  },
+  "why": "Network chunks do not respect event boundaries. Everything before the last blank line is complete; the remainder waits for more bytes, then the next read completes it."
+ },
+ {
+  "l": "cap-chat",
+  "q": "The OpenAI-compatible client is built with `timeout=30.0`. What does that protect you from?",
+  "options": [
+   "A stuck provider call hanging forever instead of failing",
+   "A slow user connection",
+   "Long answers being cut off",
+   "Using too many tokens"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The timeout is on the call from your server to the provider.",
+   "2": "A long answer streams over many seconds. The timeout is about waiting for the provider.",
+   "3": "Token use is limited by `max_tokens`, not by a timeout."
+  },
+  "why": "Without a timeout a hung connection ties up your worker and the user waits forever. With `timeout` and `max_retries` set once on the client, transient `429`, `5xx` and dropped connections are retried with backoff before the stream starts."
+ },
+ {
+  "l": "cap-schema",
+  "q": "On the server, `Answer(text=\"Hi\")` is serialised with `model_dump()`. What do `citations` and `followups` contain?",
+  "options": [
+   "A validation error, because they are required",
+   "The previous answer's values",
+   "`None`",
+   "Empty lists: both fields default to `[]`"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "Fields with a default value are not required.",
+   "1": "Each model instance is independent.",
+   "2": "They are lists with a default, not optional-or-None."
+  },
+  "why": "Defaults keep the event shape stable: the browser always receives lists, so `followups.map(...)` never crashes on a missing field. The Zod mirror uses `.default([])` for the same reason."
+ },
+ {
+  "l": "cap-schema",
+  "q": "`suggest_followups` catches `OpenAIError` and `ValidationError` and returns `[]`. Why not let the error propagate?",
+  "options": [
+   "To hide bugs from logs",
+   "The schema call can never fail",
+   "Follow-ups are a nice-to-have, and must never break the answer the user already got",
+   "Because exceptions are slow in Python"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Errors should still be logged. The point is to keep the response useful.",
+   "1": "It can fail (rate limits, bad JSON), which is why it is caught.",
+   "3": "Speed is not the reason."
+  },
+  "why": "Separate the essential from the optional. The streamed text is the product; the follow-up chips are decoration. A failure in the second call degrades gracefully to \"no chips\"."
+ },
+ {
+  "l": "cap-schema",
+  "q": "An `answer` event arrives in the browser with a field of the wrong type. What does `Answer.safeParse(ev.answer)` do?",
+  "options": [
+   "Throws and breaks the page",
+   "Returns `success: false` with the issues, so the page logs a warning and skips the extras without crashing",
+   "Fixes the field silently",
+   "Hides the whole conversation"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Throwing is what `parse` does. `safeParse` never throws.",
+   "2": "Neither Zod method repairs data.",
+   "3": "The streamed text is already on screen."
+  },
+  "why": "The text arrives in delta events, and the typed `answer` adds follow-ups and citations. If it does not match the schema, the user keeps their answer and only loses the extras, and you see the issue in the console."
+ },
+ {
+  "l": "cap-ingest",
+  "q": "`docker compose up -d db` prints `Volume \"docsbot_pgdata\" Created`. What is that volume for?",
+  "options": [
+   "It keeps the database files, so your indexed chunks survive container restarts",
+   "It encrypts the embeddings",
+   "It caches the model's answers",
+   "It stores the Python packages"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A volume is just storage; it does not encrypt.",
+   "2": "The volume holds Postgres data, not answers.",
+   "3": "Packages are managed by `uv` in the project."
+  },
+  "why": "A named Docker volume outlives the container. Without it, removing the container would delete everything you spent embedding. Wait for `(healthy)` in `docker compose ps` before running migrations or ingest.",
+  "try": "docker compose up -d db"
+ },
+ {
+  "l": "cap-ingest",
+  "q": "In `split()`, `SIZE = 500` and `OVERLAP = 50`, and a section is 1,000 tokens long. How many windows does it produce?",
+  "options": [
+   "1",
+   "2",
+   "4",
+   "3"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "A single window holds only 500 tokens.",
+   "1": "Two windows would cover only tokens 0 to 950. The step is 450, so a third window starts at 900.",
+   "2": "The windows start at 0, 450 and 900, and the last one reaches the end, so the loop stops."
+  },
+  "why": "The step is `SIZE - OVERLAP` = 450. Windows start at 0, 450 and 900, covering 0 to 500, 450 to 950 and 900 to 1,000. After the window that reaches the end of the section, the loop breaks."
+ },
+ {
+  "l": "cap-ingest",
+  "q": "Why does `ingest.py` delete a file's old rows and insert the new ones inside one transaction?",
+  "options": [
+   "So re-runs never duplicate rows, and a crash half-way never leaves a file half-indexed",
+   "Because pgvector requires it",
+   "To skip embeddings",
+   "To make the inserts faster"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "pgvector has no such rule.",
+   "2": "The embeddings are computed before the transaction.",
+   "3": "Transactions are about correctness, not speed here."
+  },
+  "why": "Replace-in-a-transaction makes ingest idempotent: running it twice leaves 23 chunks, not 46, and a failure rolls back to the previous good state. That is what makes \"re-index whenever docs change\" safe."
+ },
+ {
+  "l": "cap-rag",
+  "q": "In the retrieval SQL, the `vec` and `kw` lists are joined with `FULL JOIN`. Why not an inner join?",
+  "options": [
+   "To remove duplicates",
+   "So a chunk found by only one of the two searches still appears in the results",
+   "To make the query run twice as fast",
+   "Because `kw` is always empty"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The merge uses `id`; duplicates are not the issue.",
+   "2": "Joins do not make it faster here. The reason is correctness.",
+   "3": "It is empty only when no words match. Other times it supplies exact-match hits."
+  },
+  "why": "An inner join would keep only chunks both searches found, and lose the exact \"E1043\" keyword hit that vectors miss (or the paraphrase that keywords miss). `coalesce(1.0 / (60 + r), 0)` gives the missing side a zero."
+ },
+ {
+  "l": "cap-rag",
+  "t": "fill",
+  "q": "A chunk appears only in the keyword list, at rank 1. What is its RRF score with k = 60? (four decimals)",
+  "answer": [
+   "0.0164",
+   ".0164",
+   {
+    "re": "^0?\\.0163\\d*$"
+   },
+   {
+    "re": "^0?\\.0164\\d*$"
+   }
+  ],
+  "why": "The vector side contributes `coalesce(1/(60 + r), 0) = 0`, and the keyword side gives 1/61 = 0.0164. A chunk found by both lists scores roughly double that, so it ranks higher."
+ },
+ {
+  "l": "cap-rag",
+  "q": "In `build_messages`, the system prompt comes first and the sources come after. Why is the static rule text placed first?",
+  "options": [
+   "To hide the rules from the user",
+   "So the prompt prefix is identical across requests and can be cached later",
+   "It makes retrieval faster",
+   "Because models only read the first message"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The user does not see system messages either way.",
+   "2": "Retrieval happens before the prompt is built.",
+   "3": "Models read everything. The ordering matters for caching."
+  },
+  "why": "Prompt caching works on an identical prefix. Static instructions first, then the (changing) sources and the question, gives the most cache hits across users."
+ },
+ {
+  "l": "cap-agent",
+  "q": "Who creates the `idempotency_key` for `open_ticket`, and why?",
+  "options": [
+   "The database, on insert",
+   "The server (a UUID), because the model must not choose it and could repeat or guess one",
+   "The user, in a form",
+   "The model, since it knows the user's intent"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The database enforces uniqueness, but it cannot decide what one logical request is.",
+   "2": "Users never see this value.",
+   "3": "The tool schema the model sees has only `subject` and `email`. A model-made key could collide or be reused."
+  },
+  "why": "One key per confirmed action: the server generates it when it builds the `confirm` event, and the UNIQUE index with `ON CONFLICT DO NOTHING` ensures a double-click or retry returns the same ticket."
+ },
+ {
+  "l": "cap-agent",
+  "q": "The model makes a valid `open_ticket` call. What does `run_agent` do?",
+  "options": [
+   "Writes the ticket to a log",
+   "Asks the model again",
+   "Opens the ticket immediately",
+   "Returns a `confirm` event and runs nothing yet: only `/chat/confirm` executes the tool"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The log line is a side detail.",
+   "1": "It stops the loop and waits for the user.",
+   "2": "The point of the guard is a \"yes\" from the user before anything runs."
+  },
+  "why": "Validation first, human confirmation second, execution third. A tool with side effects should not run on the model's say-so alone, and the user can see exactly the subject and email the ticket will use."
+ },
+ {
+  "l": "cap-agent",
+  "q": "The model keeps sending bad `open_ticket` arguments, and the loop reaches `MAX_STEPS = 4`. What does the user get?",
+  "options": [
+   "A 500 error page",
+   "A plain message: \"Sorry, I couldn't finish that. Please try again.\"",
+   "An infinite spinner",
+   "A ticket with empty fields"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The loop returns a normal text result, not an exception.",
+   "2": "The step limit exists to stop that loop.",
+   "3": "Validation rejects bad arguments, so nothing is created."
+  },
+  "why": "Each bad call gets a readable error as the tool result (\"Fix the arguments or ask the user\"), which usually lets the model correct itself or ask for the email. The cap guarantees that a confused model cannot loop forever."
+ },
+ {
+  "l": "cap-ship",
+  "q": "After `git switch friendly-tone` the lab shows the last commit: \"prompt: friendlier tone, fill gaps from general knowledge\", and the eval gate fails. What is the most likely cause?",
+  "options": [
+   "The database is empty",
+   "The golden set is too small",
+   "The Docker image is too big",
+   "The prompt now lets the model answer from general knowledge, so answers stop being faithful to the sources"
+  ],
+  "answer": 3,
+  "whyNot": {
+   "0": "The database is unchanged between branches.",
+   "1": "The same golden set passed on main, so it is not the problem.",
+   "2": "Image size does not change answers."
+  },
+  "why": "A \"friendlier\" prompt that fills gaps from general knowledge breaks the grounding rule, and the faithfulness score drops below the 0.90 gate. This is the silent regression the eval suite exists to catch before merge.",
+  "try": "git switch friendly-tone"
+ },
+ {
+  "l": "cap-ship",
+  "t": "fill",
+  "q": "Which GitHub Actions trigger runs the evals before a change can merge? `on: ____`",
+  "answer": [
+   "pull_request"
+  ],
+  "pre": "on: ",
+  "why": "`on: pull_request` runs the workflow for every PR, and the eval script exits 1 below 0.90, so the check fails and blocks the merge when branch protection requires it."
+ },
+ {
+  "l": "cap-ship",
+  "q": "`evals/run.py` sends questions to the running API over HTTP, as the UI does, instead of importing the app's functions. Why?",
+  "options": [
+   "It avoids needing a judge model",
+   "It tests the same contract users get, including the stream and the final `answer` event",
+   "HTTP is faster than function calls",
+   "Python cannot import the app"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The judge model still grades faithfulness.",
+   "2": "It is slower, but more realistic.",
+   "3": "It could import it. The choice is deliberate."
+  },
+  "why": "End-to-end evals catch problems in the whole path: retrieval, prompt, streaming and the typed answer. The judge then scores faithfulness against only the sources the answer actually cited."
+ }
+]
