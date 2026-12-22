@@ -106,6 +106,15 @@
 .tl-quiz .btn { flex: none; }
 @media (max-width: 640px) { .tl-quiz { flex-direction: column; align-items: stretch; } }
 
+/* ── learning paths: a row of path links above the quiz banner ── */
+.tl-paths { margin-top: 36px; margin-bottom: 28px; }
+.tl-paths ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.tl-paths li a { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: center; height: 100%; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; color: inherit; text-decoration: none; }
+.tl-paths li a:hover, .tl-paths li a:focus-visible { border-color: var(--ink); }
+.tl-paths li span { grid-row: span 2; font-size: 1.4rem; }
+.tl-paths li small { color: var(--ink-3); font-size: .8rem; line-height: 1.35; }
+.tl-paths > p { margin: 12px 0 0; font-size: .92rem; }
+
 /* ── jump back in: one ruled row per section you have visited, most recent first ── */
 .tl .tl-back { padding-top: 36px; }
 .tl-back h2 { font: 600 .85rem var(--display); color: var(--ink-3); margin: 0 0 8px; letter-spacing: 0; }

@@ -86,6 +86,8 @@ Also update:
 - the course and category counts in `scripts/academy.test.mjs`;
 - the course count in `README.md`;
 - `e2e-edge.mjs`: add the new terminal and code lessons to the input-phase `extra` list.
+- **Click-to-explain:** every line a lab prints must be explainable (`src/terminal/explain/tools/<tool>.js`, shape in `../core.js`). Re-capture with `node scripts/explain/capture-studio.mjs` (and the other `capture-*.mjs` if you touched those simulators), then `EXPLAIN_ONLY=<slug> node --test scripts/explain.test.mjs` must pass. Explanations describe the real tool, never the simulator.
+- `content/academy/paths.json`: put the course on at least one learning path, in the place it belongs (`scripts/search-paths.test.mjs` fails if a course is on no path). Search indexes the new course, its glossary and its command dictionary automatically.
 
 ### The Quiz arena's knowledge base: `content/quiz/<slug>.json`
 Every course's quiz cards go into the Quiz arena (`/academy/quiz`) automatically (`scripts/lib/quizbank.mjs`). Top it up so every lesson has **at least 4 questions**:

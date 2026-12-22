@@ -7,23 +7,58 @@ import { escapeTool } from './tools';
 type Tab = 'output' | 'problems' | 'allocs';
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 
+type Line = { text: string; cls: string };
+type Explained = { i: number; title?: string; body?: string };
+// The lines on screen, as the terminal's explainer sees them (src/terminal/explain, tool `go`).
+function linesOf(b: Bench): Line[] {
+  const cur = b.cur, p = b.player, r = b.result;
+  if (!cur || !p?.trace) return [{ text: 'ready — press Run', cls: 'meta' }];
+  const out = String(cur.s.stdout ?? cur.s.output ?? ''), finished = cur.i === p.len - 1, stderr = r?.stderr?.trimEnd();
+  const split = (t: string, cls: string) => t.replace(/\n$/, '').split('\n').map((text) => ({ text, cls }));
+  const lines = out ? split(out, 'out') : [];
+  if (!finished) return lines;
+  if (stderr && (r?.exitStatus || r?.code)) {
+    lines.push(...split(stderr, 'err'));
+    if (!/exit status \d+$/.test(stderr)) lines.push({ text: 'exit status ' + (r?.exitStatus || 1), cls: 'meta' });
+  } else lines.push({ text: 'program exited', cls: 'meta' });
+  return lines;
+}
+
 function Output({ b }: { b: Bench }) {
   useStep(b);
   const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; });
-  const cur = b.cur, p = b.player, r = b.result;
-  let body;
-  if (!cur || !p?.trace) body = <><span className="prompt">$</span> <span className="meta">ready — press Run</span></>;
-  else {
-    const out = cur.s.stdout ?? cur.s.output ?? '', finished = cur.i === p.len - 1, stderr = r?.stderr?.trimEnd();
-    body = <>
-      <span className="prompt">$</span> <span className="meta">go run main.go</span>{'\n'}{out}
-      {!finished ? <span className="caret" /> : stderr && (r?.exitStatus || r?.code)
-        ? <><span className="err">{stderr}</span>{/exit status \d+$/.test(stderr) ? null : <>{'\n'}<span className="meta">exit status {r?.exitStatus || 1}</span></>}</>
-        : <span className="meta">program exited</span>}
-    </>;
-  }
-  return <pre className="console-body scroll" id="console-body" role="tabpanel" aria-live="polite" ref={ref}>{body}</pre>;
+  const [x, setX] = useState<Explained | null>(null);
+  const lines = linesOf(b), running = !!b.cur && !!b.player?.trace && b.cur.i !== b.player.len - 1;
+  useEffect(() => { if (ref.current && !x) ref.current.scrollTop = ref.current.scrollHeight; });
+  const key = lines.map((l) => l.text).join('\n');
+  useEffect(() => setX(null), [key]); // a new run or step: the old explanation no longer fits
+  const open = async (i: number) => {
+    if (x?.i === i) { setX(null); return; }
+    const lib = await import('../../../terminal/explain/index.js');
+    const r = lib.explain({ cmd: 'go run main.go', prompt: '$', out: lines, i, col: 0 });
+    setX({ i, title: r?.title ? lib.md(r.title) : 'What this line means', body: r?.body ? lib.md(r.body) : 'This line has no explanation yet.' });
+  };
+  const click = (e: React.MouseEvent) => {
+    if (String(getSelection() || '') || (e.target as HTMLElement).closest('.go-x')) return; // selecting text to copy it, or reading the panel
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
+    if (el) open(Number(el.dataset.i)); else setX(null);
+  };
+  const key2 = (e: React.KeyboardEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(Number(el.dataset.i)); }
+    if (e.key === 'Escape') setX(null);
+  };
+  const panel = x && <div className="go-x" role="dialog" aria-label="What this line means" ref={(n) => { const pre = ref.current, ln = n?.previousElementSibling; if (pre && ln) pre.scrollTop += ln.getBoundingClientRect().top - pre.getBoundingClientRect().top - 6; }}>
+    <div className="go-x-h"><b dangerouslySetInnerHTML={{ __html: x.title || '' }} /><button type="button" className="go-x-close" aria-label="Close the explanation" onClick={() => setX(null)}>×</button></div>
+    <p dangerouslySetInnerHTML={{ __html: x.body || '' }} />
+  </div>;
+  return <pre className="console-body scroll" id="console-body" role="tabpanel" aria-live="polite" aria-description="Click a line to explain it" ref={ref} onClick={click} onKeyDown={key2}>
+    <span className="prompt">$</span> <span className="meta">{b.player?.trace ? 'go run main.go' : ''}</span>{b.player?.trace ? '\n' : null}
+    {lines.map((l, i) => <span key={i}>
+      <span data-i={i} tabIndex={0} title="Click to explain this line" className={'ln ' + l.cls + (x?.i === i ? ' ln-x' : '')}>{l.text}</span>{x?.i === i ? panel : i < lines.length - 1 ? '\n' : ''}
+    </span>)}
+    {running ? <span className="caret" /> : null}
+  </pre>;
 }
 
 export function Console({ b }: { b: Bench }) {

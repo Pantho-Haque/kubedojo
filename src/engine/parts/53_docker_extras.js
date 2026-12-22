@@ -17,11 +17,14 @@ PG.parseRunFlags = rest => {
     else { o.image = a; o.cmd = rest.slice(i + 1); break; } }
   return o;
 };
+// docker inspect .State, with every field the real daemon reports (OOMKilled is true only when the kernel killed it for memory)
+PG.dockerState = c => { const run = c.status === 'running'; return { Status: run ? 'running' : 'exited', Running: run, Paused: false, Restarting: false, OOMKilled: !!c.oomKilled, Dead: false, Pid: run ? 1000 + parseInt(c.id.slice(0, 4), 16) % 60000 : 0, ExitCode: run ? 0 : c.exitCode || 0, Error: '', StartedAt: PG.iso(c.startedAt), FinishedAt: run ? '0001-01-01T00:00:00Z' : PG.iso(c.finishedAt === undefined ? c.startedAt : c.finishedAt) }; };
+PG.portMap = c => { const m = {}; for (const p of c.ports) (m[p.container + '/' + (p.proto || 'tcp')] = m[p.container + '/' + (p.proto || 'tcp')] || []).push({ HostIp: p.hostIp, HostPort: String(p.host) }); return m; };
 const dockerBase = PG.commands.docker;
 PG.commands.docker = async (ctx, args) => {
   const sim = ctx.sim; const sub = args[0]; const rest = args.slice(1); sim.volumes = sim.volumes || {}; sim.dockerAuth = sim.dockerAuth || {};
   const find = n => sim.container((n || '').replace(/^\//, ''));
-  const hostPorts = o => o.ports.map(s => { const parts = s.split(':'); let hostIp = '0.0.0.0', host, cont; if (parts.length === 3) [hostIp, host, cont] = parts; else if (parts.length === 2) [host, cont] = parts; else { cont = parts[0]; host = cont; } return { hostIp, host: Number(host), container: Number(String(cont).split('/')[0]) }; });
+  const hostPorts = o => o.ports.flatMap(sp => PG.parsePorts(sim, sp));
   if (sub === 'compose' || sub === 'compose-v1') return PG.commands['docker-compose'](ctx, rest);
   if (sub === 'run') {
     const o = PG.parseRunFlags(rest); if (!o.image) { ctx.eprintln('"docker run" requires at least 1 argument'); return 125; }
@@ -54,7 +57,7 @@ PG.commands.docker = async (ctx, args) => {
   if (sub === 'inspect') {
     const o = PG.opts(rest); const fi = rest.indexOf('--format') >= 0 ? rest.indexOf('--format') : rest.indexOf('-f'); const fmt = fi >= 0 ? rest[fi + 1] : null; const names = o.rest.filter(x => x !== fmt); const out = [];
     for (const n of names) { const c = find(n); const key = sim.images[n] ? n : n + ':latest'; let obj;
-      if (c) { const pod = PG.containerAsPod(sim, c); obj = { Id: c.id + PG.hex(52), Created: PG.iso(c.created), Name: '/' + c.name, State: { Status: c.status === 'running' ? 'running' : 'exited', Running: c.status === 'running', ExitCode: c.exitCode || 0, StartedAt: PG.iso(c.startedAt) }, Image: 'sha256:' + (sim.images[c.image] || sim.images[c.image + ':latest'] || { id: PG.hex(12) }).id + PG.hex(52), Config: { Image: c.image, Env: [...(c.env || []), 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'], Cmd: c.cmd || null, Hostname: c.id }, HostConfig: { RestartPolicy: { Name: c.restart || 'no' }, PortBindings: Object.fromEntries(c.ports.map(p => [p.container + '/tcp', [{ HostIp: p.hostIp, HostPort: String(p.host) }]])), Binds: (c.mounts || []).map(m => (m.bind || m.vol) + ':' + m.path) }, NetworkSettings: { IPAddress: pod.status.podIP, Ports: Object.fromEntries(c.ports.map(p => [p.container + '/tcp', [{ HostIp: p.hostIp, HostPort: String(p.host) }]])), Networks: Object.fromEntries(c.networks.map(nn => [nn, { IPAddress: pod.status.podIP, Gateway: '172.17.0.1' }])) } }; }
+      if (c) { const pod = PG.containerAsPod(sim, c); obj = { Id: c.id + PG.hex(52), Created: PG.iso(c.created), Name: '/' + c.name, State: PG.dockerState(c), Image: 'sha256:' + (sim.images[c.image] || sim.images[c.image + ':latest'] || { id: PG.hex(12) }).id + PG.hex(52), Config: { Image: c.image, Env: [...(c.env || []), 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'], Cmd: c.cmd || null, Hostname: c.id }, HostConfig: { RestartPolicy: { Name: c.restart || 'no' }, PortBindings: PG.portMap(c), Binds: (c.mounts || []).map(m => (m.bind || m.vol) + ':' + m.path) }, NetworkSettings: { IPAddress: pod.status.podIP, Ports: PG.portMap(c), Networks: Object.fromEntries(c.networks.map(nn => [nn, { IPAddress: pod.status.podIP, Gateway: '172.17.0.1' }])) } }; }
       else if (sim.images[key] || sim.images[n]) { const im = sim.images[n] || sim.images[key]; const m = im.meta || {}; obj = { Id: 'sha256:' + im.id + PG.hex(52), RepoTags: [n.includes(':') ? n : n + ':latest'], Size: im.size * 1e6, Config: { Env: Object.entries(m.env || {}).map(([k, v]) => `${k}=${v}`), Cmd: m.cmd || null, Entrypoint: m.entrypoint || null, WorkingDir: m.workdir || '', ExposedPorts: m.port ? { [m.port + '/tcp']: {} } : null, Labels: m.labels || null } }; }
       else { ctx.eprintln(`Error: No such object: ${n}`); return 1; }
       out.push(obj); }
@@ -86,18 +89,69 @@ PG.commands.docker = async (ctx, args) => {
     ctx.println(list.map(c => c.id).join('\n')); return 0; }
   return dockerBase(ctx, args);
 };
+/* ---- docker compose: .env, ${VAR} interpolation, `config` normalisation ---- */
+PG.dotenv = text => { const env = {}; for (const raw of String(text || '').split('\n')) { const m = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=\s*(.*?)\s*$/.exec(raw); if (!m) continue; let v = m[2]; const q = v[0];
+  if (q === "'" && v.lastIndexOf("'") > 0) v = v.slice(1, v.lastIndexOf("'")); else if (q === '"' && v.lastIndexOf('"') > 0) v = v.slice(1, v.lastIndexOf('"')).replace(/\\n/g, '\n').replace(/\\(["\\$])/g, '$1'); else v = v.replace(/\s+#.*$/, '');
+  env[m[1]] = v; } return env; };
+PG.localIso = d => { const z = n => String(n).padStart(2, '0'), o = -d.getTimezoneOffset(), a = Math.abs(o); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${o >= 0 ? '+' : '-'}${z(Math.floor(a / 60))}:${z(a % 60)}`; };
+// compose-spec interpolation: $VAR ${VAR} ${VAR:-d} ${VAR-d} ${VAR:?msg} ${VAR?msg} ${VAR:+alt} ${VAR+alt}; "$$" stays "$$" (config prints it escaped)
+PG.composeInterp = (str, env, path, warn) => {
+  let o = ''; const s = String(str);
+  for (let i = 0; i < s.length;) {
+    if (s[i] !== '$') { o += s[i++]; continue; }
+    if (s[i + 1] === '$') { o += '$$'; i += 2; continue; }
+    let m = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(s.slice(i)); if (m) { i += m[0].length; if (env[m[1]] === undefined) warn(m[1]); o += env[m[1]] === undefined ? '' : env[m[1]]; continue; }
+    if (s[i + 1] !== '{') { o += s[i++]; continue; }
+    let depth = 1, j = i + 2; while (j < s.length && depth) { if (s[j] === '{' && s[j - 1] === '$') depth++; else if (s[j] === '}') depth--; j++; }
+    if (depth) { o += s.slice(i); break; } // unterminated: leave it
+    const body = s.slice(i + 2, j - 1); i = j; m = /^([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([\s\S]*))?$/.exec(body); if (!m) { o += '${' + body + '}'; continue; }
+    const [, name, op, arg] = m; const v = env[name]; const set = v !== undefined, nonEmpty = set && v !== '';
+    if (!op) { if (!set) warn(name); o += set ? v : ''; }
+    else if (op === ':-') o += nonEmpty ? v : PG.composeInterp(arg, env, path, warn); else if (op === '-') o += set ? v : PG.composeInterp(arg, env, path, warn);
+    else if (op === ':?' || op === '?') { if (op === ':?' ? !nonEmpty : !set) throw new Error(`error while interpolating ${path}: required variable ${name} is missing a value${arg ? ': ' + PG.composeInterp(arg, env, path, warn) : ''}`); o += v; }
+    else o += (op === ':+' ? nonEmpty : set) ? PG.composeInterp(arg, env, path, warn) : '';
+  }
+  return o;
+};
+PG.composeInterpAll = (x, env, path, warn) => Array.isArray(x) ? x.map(v => PG.composeInterpAll(v, env, path + '.[]', warn)) : PG.isObj(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, PG.composeInterpAll(v, env, path + '.' + k, warn)])) : typeof x === 'string' ? PG.composeInterp(x, env, path, warn) : x;
+PG.composeUnescape = x => Array.isArray(x) ? x.map(PG.composeUnescape) : PG.isObj(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, PG.composeUnescape(v)])) : typeof x === 'string' ? x.replace(/\$\$/g, '$') : x;
+// what `docker compose config` prints: the project name, sorted keys, and every short form written out in full
+PG.composeNormalize = (y, proj, dir, sim) => {
+  const abs = p => p.startsWith('/') ? p : (dir.replace(/\/$/, '') + '/' + p.replace(/^\.\//, '')).replace(/\/\.$/, '');
+  const words = t => (String(t).match(/"[^"]*"|'[^']*'|\S+/g) || []).map(w => w.replace(/^(["'])(.*)\1$/, '$2'));
+  const sortK = x => PG.isObj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sortK(x[k])])) : x;
+  const svcs = {}; const usedNets = new Set();
+  for (const n of Object.keys(y.services).sort()) {
+    const s = { ...y.services[n] };
+    if (Array.isArray(s.environment)) s.environment = Object.fromEntries(s.environment.map(e => { const i = String(e).indexOf('='); return i < 0 ? [String(e), null] : [String(e).slice(0, i), String(e).slice(i + 1)]; })); else if (PG.isObj(s.environment)) s.environment = Object.fromEntries(Object.entries(s.environment).map(([k, v]) => [k, v === null || v === undefined ? null : String(v)]));
+    if (s.ports) s.ports = s.ports.flatMap(sp => { if (PG.isObj(sp)) return [{ mode: sp.mode || 'ingress', ...(sp.host_ip ? { host_ip: sp.host_ip } : {}), target: Number(sp.target), ...(sp.published ? { published: String(sp.published) } : {}), protocol: sp.protocol || 'tcp' }]; const m = /^(?:(\[[^\]]*\]|\d+\.\d+\.\d+\.\d+):)?(?:(\d+(?:-\d+)?):)?(\d+(?:-\d+)?)(?:\/(\w+))?$/.exec(String(sp)); if (!m) return [sp]; const rng = r => { const [a, b] = r.split('-').map(Number); return Array.from({ length: (b === undefined ? a : b) - a + 1 }, (_, i) => a + i); }; const cs = rng(m[3]), hs = m[2] ? rng(m[2]) : null; return cs.map((c, i) => ({ mode: 'ingress', ...(m[1] ? { host_ip: m[1].replace(/^\[|\]$/g, '') } : {}), target: c, ...(hs ? { published: String(hs[hs.length === 1 ? 0 : i]) } : {}), protocol: m[4] || 'tcp' })); });
+    if (Array.isArray(s.depends_on)) s.depends_on = Object.fromEntries(s.depends_on.map(d => [d, { condition: 'service_started', required: true }])); else if (PG.isObj(s.depends_on)) s.depends_on = Object.fromEntries(Object.entries(s.depends_on).map(([d, v]) => [d, { condition: 'service_started', required: true, ...(v || {}) }]));
+    for (const k of ['command', 'entrypoint']) if (typeof s[k] === 'string') s[k] = words(s[k]);
+    if (typeof s.build === 'string') s.build = { context: abs(s.build), dockerfile: 'Dockerfile' }; else if (PG.isObj(s.build)) s.build = { ...s.build, context: abs(s.build.context || '.'), dockerfile: s.build.dockerfile || 'Dockerfile' };
+    if (Array.isArray(s.networks)) s.networks = Object.fromEntries(s.networks.map(x => [x, null])); if (!s.networks) s.networks = { default: null }; for (const k of Object.keys(s.networks)) usedNets.add(k);
+    if (s.volumes) s.volumes = s.volumes.map(v => { if (PG.isObj(v)) return v; const [src, tgt, mode] = String(v).split(':'); if (!tgt) return { type: 'volume', target: src, volume: {} }; const bind = /^[./~]/.test(src); return { type: bind ? 'bind' : 'volume', source: bind ? abs(src) : src, target: tgt, ...(mode === 'ro' ? { read_only: true } : {}), [bind ? 'bind' : 'volume']: {} }; });
+    svcs[n] = Object.fromEntries(Object.keys(s).sort().map(k => [k, ['ports', 'volumes'].includes(k) ? s[k] : sortK(s[k])]));
+  }
+  const top = (decl, extra) => Object.fromEntries([...new Set([...Object.keys(decl || {}), ...extra])].sort().map(k => { const d = (decl || {})[k] || {}; return [k, d.external ? { name: d.name || k, external: true } : { ...d, name: d.name || `${proj}_${k}` }]; }));
+  const out = { name: proj, services: svcs }; const nets = top(y.networks, usedNets.has('default') ? ['default'] : []); if (Object.keys(nets).length) out.networks = nets;
+  const vols = top(y.volumes, []); if (Object.keys(vols).length) out.volumes = vols; return out;
+};
 /* ---- docker compose ---- */
 PG.commands['docker-compose'] = async (ctx, args) => {
   const sim = ctx.sim; sim.volumes = sim.volumes || {}; const rest = [...args]; let file = null, project = null; const sub = []; for (let i = 0; i < rest.length; i++) { if (rest[i] === '-f') file = rest[++i]; else if (rest[i] === '-p') project = rest[++i]; else sub.push(rest[i]); }
   const cmd = sub[0]; const flags = sub.filter(a => a.startsWith('-')); const names = sub.slice(1).filter(a => !a.startsWith('-'));
   const cands = file ? [file] : ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml']; const f = cands.find(x => ctx.fs.read(ctx.resolve(x)) !== undefined);
   if (!f) { ctx.eprintln('no configuration file provided: not found\n(create compose.yaml in this folder, or pass -f FILE)'); return 1; }
-  let y; try { y = PG.yaml.parse(ctx.fs.read(ctx.resolve(f))); } catch (e) { y = null; } if (!y || !y.services) { ctx.eprintln(`validating ${f}: services must be a mapping`); return 1; }
+  const fpath = ctx.resolve(f); const dir = fpath.replace(/\/[^/]*$/, '') || '/'; let y; try { y = PG.yaml.parse(ctx.fs.read(fpath)); } catch (e) { y = null; } if (!y || !PG.isObj(y.services)) { ctx.eprintln(`validating ${fpath}: services must be a mapping`); return 1; }
+  const bad = Object.keys(y.services).find(n => !PG.isObj(y.services[n])); if (bad) { ctx.eprintln(`validating ${fpath}: services.${bad} must be a mapping`); return 1; }
+  const envFile = PG.dotenv(ctx.fs.read(dir.replace(/\/$/, '') + '/.env')); const cenv = { ...envFile, ...ctx.env };
+  try { y = PG.composeInterpAll(y, cenv, '', v => ctx.eprintln(`time="${PG.localIso(new Date())}" level=warning msg="The \\"${v}\\" variable is not set. Defaulting to a blank string."`)); } catch (e) { ctx.eprintln(e.message.replace('interpolating .', 'interpolating ')); return 1; }
+  const yRaw = y; if (cmd !== 'config') y = PG.composeUnescape(y);
   const proj = (project || ctx.cwd.split('/').pop() || 'project').toLowerCase().replace(/[^a-z0-9_-]/g, ''); const net = proj + '_default'; const svcNames = Object.keys(y.services);
   const order = []; const visit = n => { if (order.includes(n)) return; const d = y.services[n].depends_on; for (const dep of (Array.isArray(d) ? d : d ? Object.keys(d) : [])) visit(dep); order.push(n); }; svcNames.forEach(visit);
   const cname = (s, i = 1) => (y.services[s].container_name || `${proj}-${s}-${i}`); const mine = () => sim.containers.filter(c => c.composeProject === proj);
   const envOf = s => { const e = y.services[s].environment; if (!e) return []; return Array.isArray(e) ? e.map(String) : Object.entries(e).map(([k, v]) => `${k}=${v}`); };
-  if (cmd === 'config') { ctx.out(PG.yaml.dump(y)); return 0; }
+  if (cmd === 'config') { if (flags.includes('-q') || flags.includes('--quiet')) return 0; ctx.out(PG.yaml.dump(PG.composeNormalize(yRaw, proj, dir, sim), { indentLists: true })); return 0; }
   if (cmd === 'ps') { ctx.println(PG.table(mine().map(c => [c.name, c.image, c.composeService, PG.upText(sim, c), PG.portsText(c)]), ['NAME', 'IMAGE', 'SERVICE', 'STATUS', 'PORTS'])); return 0; }
   if (cmd === 'up') {
     sim.ensureNetwork(net); ctx.println(` ✔ Network ${net}   Created`);
@@ -105,7 +159,7 @@ PG.commands['docker-compose'] = async (ctx, args) => {
       let image = sv.image; if (sv.build) { const dir = typeof sv.build === 'string' ? sv.build : (sv.build.context || '.'); image = sv.image || `${proj}-${s}`; await ctx.sh.runScript(`docker build -t ${image} ${dir}`, { write() { } }); ctx.println(` ✔ Image ${image}   Built`); }
       if (!image) { ctx.eprintln(`service "${s}" has neither an image nor a build context specified`); return 1; }
       const p = PG.parseImage(image); const key = p.host ? image : p.repo + ':' + p.tag; if (!sim.images[key] && !sim.images[image]) { if (!PG.dockerAvailable(image)) { ctx.eprintln(` ✘ Image ${image}   Error: pull access denied for ${p.repo}, repository does not exist or may require 'docker login'`); return 1; } sim.images[key] = { id: PG.hex(12), size: (PG.CATALOG[p.repo] || {}).size || 50 }; ctx.println(` ✔ Image ${image}   Pulled`); }
-      const ports = (sv.ports || []).map(x => { const parts = String(x).split(':'); const cont = Number(String(parts[parts.length - 1]).split('/')[0]); const host = parts.length >= 2 ? Number(parts[parts.length - 2]) : cont; return { hostIp: '0.0.0.0', host, container: cont }; });
+      const ports = (sv.ports || []).flatMap(x => PG.parsePorts(sim, x));
       const clash = ports.find(pt => sim.containers.some(c => c.status === 'running' && c.ports.some(q => q.host === pt.host))); if (clash) { ctx.eprintln(` ✘ Container ${nm}   Error: Bind for 0.0.0.0:${clash.host} failed: port is already allocated`); return 1; }
       const mounts = []; for (const v of sv.volumes || []) { const [src, path] = String(v).split(':'); if (!path) continue; if (/^[./~]/.test(src)) { const abs = ctx.resolve(src); sim.volumes['bind:' + abs] = sim.volumes['bind:' + abs] || { __bind: abs }; mounts.push({ vol: 'bind:' + abs, path, bind: abs }); } else { const vn = `${proj}_${src}`; sim.volumes[vn] = sim.volumes[vn] || {}; mounts.push({ vol: vn, path }); } }
       const cmdv = sv.command ? (Array.isArray(sv.command) ? sv.command : String(sv.command).split(/\s+/)) : []; const isReg = p.repo === 'registry';

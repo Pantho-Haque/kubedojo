@@ -152,6 +152,48 @@ Config:    config view|current-context|get-contexts|use-context|set-context|set-
 Other:     cluster-info version api-resources
 
 Flags:  -n NAMESPACE  -A  -o wide|yaml|json|name|jsonpath=…  -l SELECTOR  --context CTX  --as USER  -f FILE|-  -w`;
+/* ---- --dry-run=none|client|server: run the verb for real, report it, then put the cluster back exactly as it was ---- */
+PG.KC_DRY_VERBS = new Set(['create', 'apply', 'run', 'expose', 'delete', 'scale', 'label', 'annotate', 'set', 'patch', 'autoscale', 'taint']);
+PG.dryRunMode = (ctx, P) => { // null = really run, 'client' | 'server' = dry run, false = bad value (error printed)
+  const v = P.f['dry-run'];
+  if (v === undefined) { if (!P.has('dry-run')) return null; const d = new Date(), z = n => String(n).padStart(2, '0'); ctx.eprintln(`W${z(d.getMonth() + 1)}${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}.${String(d.getMilliseconds() * 1000).padStart(6, '0')} ${String(1000 + Math.floor(Math.random() * 9000)).padStart(7)} helpers.go:719] --dry-run is deprecated and can be replaced with --dry-run=client.`); return 'client'; }
+  const m = [].concat(v).pop(); if (m === 'none') return null; if (m === 'client' || m === 'server') return m;
+  ctx.eprintln(`error: Invalid dry-run value (${m}). Must be "none", "server", or "client".`); return false;
+};
+PG.clSnap = cl => { // every object list is restored in place (object identity survives: pods are referenced from elsewhere)
+  const cp = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o)); const lists = {};
+  for (const [k, a] of [['nodes', cl.nodes], ...Object.entries(cl.res)]) lists[k] = { a, items: a.slice(), clones: a.map(cp), strs: a.map(x => JSON.stringify(x)) };
+  const rest = {}; for (const k of Object.keys(cl)) if (!['sim', 'nodes', 'res'].includes(k)) rest[k] = { v: cl[k], c: cp(cl[k]) };
+  const fill = (t, src) => { if (Array.isArray(t)) { t.length = 0; t.push(...src); } else { for (const k of Object.keys(t)) delete t[k]; Object.assign(t, src); } };
+  return { lists, restore() { for (const l of Object.values(lists)) { l.items.forEach((x, i) => fill(x, l.clones[i])); l.a.length = 0; l.a.push(...l.items); } for (const [k, r] of Object.entries(rest)) { if (r.v && typeof r.v === 'object') { fill(r.v, r.c); cl[k] = r.v; } else cl[k] = r.v; } } };
+};
+PG.dryObj = (plural, o, keepNs) => { // what the client prints for -o yaml/json: no server-side fields, alphabetical keys, empty status
+  const c = PG.clean(o); const m = c.metadata; for (const k of ['uid', 'creationTimestamp', 'resourceVersion', 'generation', 'managedFields', 'ownerReferences']) delete m[k]; if (!keepNs) delete m.namespace;
+  if (plural === 'deployments') { c.spec.strategy = c.spec.strategy || {}; delete c.spec.template.metadata.creationTimestamp; }
+  const pod = plural === 'pods' ? c.spec : plural === 'deployments' ? c.spec.template.spec : null; if (pod) { for (const k of ['nodeName', 'serviceAccountName', 'serviceAccount', 'schedulerName', 'priority', 'enableServiceLinks', 'preemptionPolicy', 'terminationGracePeriodSeconds', 'tolerations']) delete pod[k]; for (const ct of pod.containers) { ct.resources = ct.resources || {}; delete ct.imagePullPolicy; } if (plural === 'pods') { pod.dnsPolicy = pod.dnsPolicy || 'ClusterFirst'; pod.restartPolicy = pod.restartPolicy || 'Always'; } }
+  if ('status' in c) c.status = plural === 'services' ? { loadBalancer: {} } : {};
+  const sort = x => Array.isArray(x) ? x.map(sort) : PG.isObj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sort(x[k])])) : x; return sort(c);
+};
+PG.kcDryRun = async (ctx, K, P, fn, mode) => {
+  const cl = K.cl; const snap = PG.clSnap(cl); const suffix = mode === 'server' ? ' (server dry run)' : ' (dry run)'; const fmt = P.f.o; const objOut = /^(yaml|json|name|jsonpath=)/.test(fmt || '');
+  let text = ''; const c = Object.create(ctx); c.out = s => { text += s; }; c.println = s => { text += s + '\n'; };
+  let rc; const touched = []; const gone = [];
+  try {
+    rc = await fn(c, K, P);
+    for (const [plural, l] of Object.entries(snap.lists)) { if (plural === 'nodes') continue; l.a.forEach(x => { const i = l.items.indexOf(x); if (i < 0 || JSON.stringify(x) !== l.strs[i]) touched.push({ plural, x: PG.dryObj(plural, x, !!P.f.f || !!P.pos[2] && !['create', 'run', 'expose'].includes(P.pos[0])) }); }); l.items.forEach(x => { if (!l.a.includes(x)) gone.push({ plural, x }); }); }
+  } finally { snap.restore(); }
+  for (const t of touched) if (t.plural === 'services') { for (const k of ['clusterIP', 'clusterIPs', 'sessionAffinity', 'ipFamilies', 'ipFamilyPolicy', 'internalTrafficPolicy']) delete t.x.spec[k]; if (!P.f.type && !P.f.f) delete t.x.spec.type; }
+  if (rc === 0 && objOut) {
+    const list = /^name$/.test(fmt) ? [...touched, ...gone.map(g => ({ plural: g.plural, x: { metadata: g.x.metadata } }))] : touched; const one = list.length === 1;
+    if (fmt === 'name') ctx.println(list.map(t => PG.fqName(t.plural, t.x.metadata.name)).join('\n'));
+    else if (/^jsonpath=/.test(fmt)) ctx.out(PG.jsonPath(fmt.replace(/^jsonpath=/, '').replace(/^['"]|['"]$/g, ''), one ? list[0].x : { items: list.map(t => t.x) }));
+    else { const doc = one ? list[0].x : { apiVersion: 'v1', items: list.map(t => t.x), kind: 'List', metadata: {} }; if (fmt === 'yaml') ctx.out(PG.yaml.dump(doc)); else ctx.println(JSON.stringify(doc, null, 2)); }
+    return rc;
+  }
+  const done = /^(\S+\/\S+|\S+ "[^"]*") (created|configured|unchanged|deleted|labeled|annotated|scaled|patched|exposed|tainted|untainted|autoscaled|(env|image|resource requirements|selector|subjects|serviceaccount) updated)$/;
+  ctx.out(text.split('\n').map(l => done.test(l) ? l + suffix : l).join('\n'));
+  return rc;
+};
 PG.commands.kubectl = async (ctx, args) => {
   let P = PG.kcParse(args); if (P.pos[0] === 'logs') P = PG.kcParse(args, [], ['f', 'follow', 'p', 'previous']); const verb = P.pos[0]; // logs -f/-p are --follow/--previous, not --filename/--patch
   if (!verb || verb === 'help' || P.has('help') && !verb) { ctx.println(PG.KC_HELP); return 0; }
@@ -159,8 +201,10 @@ PG.commands.kubectl = async (ctx, args) => {
   if (verb === 'config') return KV.config(ctx, null, P);
   if (verb === 'version' && P.has('client')) return KV.version(ctx, null, P);
   const fn = KV[verb]; if (!fn) { ctx.eprintln(`error: unknown command "${verb}" for "kubectl" (the playground simulates: get describe create apply delete run expose scale autoscale set label taint rollout logs exec port-forward top drain auth config …)`); return 1; }
+  const dry = PG.KC_DRY_VERBS.has(verb) ? PG.dryRunMode(ctx, P) : null; if (dry === false) return 1;
   const K = PG.kcConnect(ctx, P); if (!K) return 1;
   K.ctxP = P; const ctx2 = Object.create(ctx); ctx2.K = K;
+  if (dry) return PG.kcDryRun(ctx, K, P, fn, dry);
   const rc = await fn(ctx, K, P);
   if (!['get', 'describe', 'logs', 'top', 'auth', 'version', 'cluster-info', 'api-resources', 'events'].includes(verb) && K.cl.apiUp()) K.cl.tick(0);
   return rc;

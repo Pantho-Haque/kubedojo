@@ -375,7 +375,7 @@
    "3": "Project skills in `.claude/skills` work. The layout is the problem."
   },
   "why": "A skill is a folder: `.claude/skills/<name>/SKILL.md`, with front matter and instructions, plus any helper files. The folder name becomes the slash command. (Older `.claude/commands/*.md` files still work as commands.)",
-  "try": "/deploy staging"
+  "try": "!ls .claude/skills"
  },
  {
   "l": "cc-skills",

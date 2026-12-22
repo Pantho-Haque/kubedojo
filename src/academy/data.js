@@ -3,6 +3,7 @@ import index from './generated/index.json';
 
 export const categories = index.categories; // shelf order: Kubernetes & DevOps, Go, AI & ML
 export const courses = index.courses; // sorted by category, then course order
+export const paths = index.paths || []; // learning paths: ordered courses across categories (content/academy/paths.json)
 export const inCategory = id => courses.filter(c => c.category === id);
 export const categoryOf = c => categories.find(x => x.id === c.category);
 export const courseBySlug = slug => courses.find(c => c.slug === slug) || null;

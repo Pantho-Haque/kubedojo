@@ -9,6 +9,7 @@ import CSS from './studio.css?inline';
 import TERM_CSS from '../../terminal/terminal.css?inline'; // Academy: the site's one terminal, styled inside the shadow root too
 import { Terminal } from '../../terminal/terminal.js';
 import { fitZoom } from '../fit.js';
+import { ctrlStart } from './ctrl.js';
 
 let sheet = null; // one parsed stylesheet, shared by every studio shadow root
 const made = {};
@@ -514,8 +515,7 @@ function lev(a, b) { const m = [...Array(b.length + 1).keys()]; for (let i = 1; 
 const clone = o => { try { return structuredClone(o); } catch (e) { return JSON.parse(JSON.stringify(o)); } };
 function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal newly passes
   const kind = c.kind || 'controls';
-  const ctrlDefaults = () => Object.fromEntries((c.controls || []).filter(k => k.type !== 'button').map(k => [k.id, k.value != null ? k.value : k.type === 'toggle' ? false : k.type === 'select' ? k.options[0] : k.min]));
-  const init = () => { const s = c.init ? c.init() : {}; if (kind === 'controls') s.v = { ...s.v, ...ctrlDefaults() }; if (kind === 'code') Object.assign(s, { code: c.starter || '', out: [], err: null, api: {} }); return s; };
+  const init = () => { const s = c.init ? c.init() : {}; if (kind === 'controls') s.v = ctrlStart(c.controls, s.v); if (kind === 'code') Object.assign(s, { code: c.starter || '', out: [], err: null, api: {} }); return s; };
   let s = init(); const hist = [], done = new Set(); let hintI = 0, q = [], nq = [];
   const io = { send: (a, b, label, tone) => q.push([a, b, label, tone]), note: (id, text) => nq.push([id, text]) };
   const [W, H] = c.size || [800, 380];
@@ -660,7 +660,7 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
   const wide = stage && W / H >= 1.4; // Academy: a wide diagram stacks above its tools in the playground pane, so it gets the pane's full width
   host.append(h('div', { class: 'play k-' + kind + (stage || kind !== 'controls' ? '' : ' solo') + (wide ? ' wide' : '') }, main, side));
   refresh(0);
-  return { destroy() { stage && stage.destroy(); }, showMe, get state() { return s; }, done, put(t) { if (term) { term.put(t); term.focus(); } } }; // put: the Quiz arena types a suggested command
+  return { destroy() { stage && stage.destroy(); }, showMe, check: checkGoals, get state() { return s; }, done, put(t) { if (term) { term.put(t); term.focus(); } } }; // put: the Quiz arena types a suggested command
 }
 
 /* ---------- Quiz: mcq | multi | order | fill | explain ---------- */
@@ -999,6 +999,7 @@ function viewLesson(l, ci) {
     };
   }
   const un = pn && ci === pi ? turnCard(host, card, l, ci, bar, next, pn) : CARD[card.t](host, card, l, ci, bar, next);
+  if (pn) pn.p.check(); // goals already met when the playground opened were found before onAll was wired (and before turnCard set the bar): report them now
   const lmain = h('div', { class: 'lmain' },
     h('div', { class: 'lhead' }, h('a', { class: 'btn sm ghost lexit', href: '#/', 'aria-label': 'Leave lesson, back to ' + (C.short || C.title), title: 'Back to the course' }, icon('prev'), h('span', { class: 'hide-s', text: 'Course' })),
       h('div', { class: 'lht' }, h('div', { class: 'crumb-m', text: 'Module ' + (l.mi + 1) + ' · ' + l.mod.title + ' · Lesson ' + (l.i + 1) + ' of ' + L.length }), h('h1', { text: l.title })),

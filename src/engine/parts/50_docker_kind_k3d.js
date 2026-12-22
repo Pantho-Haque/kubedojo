@@ -1,6 +1,14 @@
 /* ================================================================= docker ==== */
 PG.upText = (sim, c) => { const age = Math.max(0, Math.floor(sim.clock - c.startedAt)); const t = age < 60 ? age + ' seconds' : age < 3600 ? Math.floor(age / 60) + ' minutes' : Math.floor(age / 3600) + ' hours'; return c.status === 'running' ? 'Up ' + (age < 2 ? 'Less than a second' : t) : `Exited (${c.exitCode || 0}) ${t} ago`; };
-PG.portsText = c => c.ports.map(p => `${p.hostIp}:${p.host}->${p.container}/${p.proto || 'tcp'}`).join(', ');
+PG.portsText = c => { if (c.status !== 'running') return ''; const t = (p, ip) => `${ip}:${p.host}->${p.container}/${p.proto || 'tcp'}`; return [...c.ports.map(p => t(p, p.hostIp)), ...c.ports.filter(p => p.hostIp === '0.0.0.0').map(p => t(p, '[::]'))].join(', '); }; // 0.0.0.0 bindings are also listed on IPv6, after the IPv4 ones
+// "[ip:][host[-end]:]container[-end][/proto]" (docker run -p, compose short syntax) or a compose long-syntax mapping -> [{hostIp, host, container, proto}]
+PG.parsePorts = (sim, spec) => {
+  const eph = () => (sim.ephPort = (sim.ephPort || 32767) + 1);
+  if (PG.isObj(spec)) { const t = Number(spec.target); return [{ hostIp: spec.host_ip || '0.0.0.0', host: spec.published ? Number(spec.published) : eph(), container: t, proto: spec.protocol || 'tcp' }]; }
+  const m = /^(?:(\[[^\]]*\]|\d+\.\d+\.\d+\.\d+):)?(?:(\d+(?:-\d+)?):)?(\d+(?:-\d+)?)(?:\/(\w+))?$/.exec(String(spec).trim()); if (!m) return [];
+  const rng = r => { const [a, b] = r.split('-').map(Number); return Array.from({ length: (b === undefined ? a : b) - a + 1 }, (_, i) => a + i); };
+  const cs = rng(m[3]), hs = m[2] ? rng(m[2]) : null; return cs.map((c, i) => ({ hostIp: (m[1] || '0.0.0.0').replace(/^\[|\]$/g, ''), host: hs ? hs[hs.length === 1 ? 0 : i] : eph(), container: c, proto: m[4] || 'tcp' }));
+};
 PG.goFormat = (fmt, rows, fieldNames) => {
   const isTable = /^table\s/.test(fmt); let f = fmt.replace(/^table\s+/, '');
   const cols = [...f.matchAll(/\{\{\.(\w+)\}\}/g)].map(m => m[1]);
@@ -10,6 +18,7 @@ PG.goFormat = (fmt, rows, fieldNames) => {
   const w = []; lines.forEach(l => l.forEach((c, i) => w[i] = Math.max(w[i] || 0, c.length)));
   return lines.map(l => l.map((c, i) => i === l.length - 1 ? c : PG.pad(c, w[i] + 3)).join('')).join('\n');
 };
+const p0 = r => { const p = PG.parseImage(r); return p.host || p.hadTag || /@/.test(r) ? r : r + ':latest'; }; // the daemon names an untagged image "name:latest"
 const imgRow = (sim, key) => { const i = sim.images[key]; const lc = key.lastIndexOf(':'); const slash = key.lastIndexOf('/'); const repo = lc > slash ? key.slice(0, lc) : key; const tag = lc > slash ? key.slice(lc + 1) : 'latest'; return { Repository: repo, Tag: tag, ID: i.id, Size: (i.size >= 1000 ? (i.size / 1000).toFixed(2) + 'GB' : i.size + 'MB'), CreatedSince: i.created === undefined ? '2 weeks ago' : 'Less than a second ago' }; };
 PG.dockerAvailable = ref => { const p = PG.parseImage(ref); if (p.host && !PG.PUBLIC_HOSTS.includes(p.host)) return false; return !!PG.CATALOG[p.repo] || /^(kindest|rancher|k3d)/.test(p.repo); };
 PG.commands.docker = async (ctx, args) => {
@@ -34,7 +43,21 @@ Supported in the playground:
     ctx.println(`${p.tag}: Pulling from ${p.repo.includes('/') ? p.repo : 'library/' + p.repo}`); await ctx.delay(300); ctx.println(`Digest: sha256:${PG.hex(64)}`); ctx.println(`Status: Downloaded newer image for ${ref.includes(':') ? ref : ref + ':latest'}`);
     const info = PG.CATALOG[p.repo] || { size: 50 }; sim.images[key] = sim.images[key] || { id: PG.hex(12), size: info.size, meta: null }; return 0; }
   if (sub === 'tag') { const [src, dst] = o.rest; const sk = sim.images[src] ? src : (sim.images[PG.parseImage(src).repo + ':' + PG.parseImage(src).tag] ? PG.parseImage(src).repo + ':' + PG.parseImage(src).tag : null); if (!sk) { ctx.eprintln(`Error response from daemon: No such image: ${src}`); return 1; } sim.images[dst.includes(':') && dst.lastIndexOf(':') > dst.lastIndexOf('/') ? dst : dst + ':latest'] = sim.images[sk]; return 0; }
-  if (sub === 'rmi') { for (const r of o.rest) { const k = sim.images[r] ? r : r + ':latest'; if (!sim.images[k]) { ctx.eprintln(`Error response from daemon: No such image: ${r}`); return 1; } delete sim.images[k]; ctx.println('Untagged: ' + r); } return 0; }
+  if (sub === 'rmi') { // docker refuses to delete an image a container (even a stopped one) still uses, unless -f
+    if (!o.rest.length) { ctx.eprintln(`docker: 'docker rmi' requires at least 1 argument\n\nUsage:  docker rmi [OPTIONS] IMAGE [IMAGE...]\n\nSee 'docker rmi --help' for more information`); return 1; }
+    const force = o.flags.has('f') || o.flags.has('force'); let code = 0; const keyOf = r => { const p = PG.parseImage(r); return p.host ? r : p.repo + ':' + p.tag; };
+    const usedBy = im => sim.containers.filter(c => { const k = [keyOf(c.image), c.image].find(x => sim.images[x]); return k && sim.images[k] === im; }); const sid = c => c.id.slice(0, 12);
+    for (const r of o.rest) {
+      const byTag = sim.images[r] ? r : sim.images[keyOf(r)] ? keyOf(r) : null; const q = r.replace(/^sha256:/, ''); const byId = !byTag && /^[0-9a-f]{3,64}$/.test(q) ? Object.keys(sim.images).filter(k => sim.images[k].id.startsWith(q) || q.startsWith(sim.images[k].id)) : [];
+      const keys = byTag ? [byTag] : byId; if (!keys.length) { ctx.eprintln(`Error response from daemon: No such image: ${p0(r)}`); if (!force) code = 1; continue; }
+      const im = sim.images[keys[0]]; const all = Object.keys(sim.images).filter(k => sim.images[k] === im); const users = usedBy(im); const sh12 = im.id.slice(0, 12);
+      if (byTag && all.length > 1) { delete sim.images[byTag]; ctx.println('Untagged: ' + byTag); continue; } // another tag keeps the image alive
+      if (users.length) {
+        if (byTag) { if (!force) { ctx.eprintln(`Error response from daemon: conflict: unable to delete ${byTag} (must be forced) - container ${sid(users[0])} is using its referenced image ${sh12}`); code = 1; continue; } delete sim.images[byTag]; ctx.println('Untagged: ' + byTag); continue; }
+        const run = users.find(c => c.status === 'running'); if (run || !force) { ctx.eprintln(`Error response from daemon: conflict: unable to delete ${sh12} (${run ? 'cannot' : 'must'} be forced) - image is being used by ${run ? 'running' : 'stopped'} container ${sid(run || users[0])}`); code = 1; continue; }
+      }
+      for (const k of byTag ? [byTag] : all) { delete sim.images[k]; ctx.println('Untagged: ' + k); } ctx.println('Deleted: sha256:' + im.id + PG.hex(52));
+    } return code; }
   if (sub === 'build') {
     const tags = []; let file = null; const bargs = {}; const pos = [];
     for (let k = 0; k < rest.length; k++) { const a = rest[k]; if (a === '-t' || a === '--tag') tags.push(rest[++k]); else if (a === '-f' || a === '--file') file = rest[++k]; else if (a === '--build-arg') { const kv = rest[++k]; const e = kv.indexOf('='); bargs[kv.slice(0, e)] = kv.slice(e + 1); } else if (a === '--platform' || a === '--target' || a === '--progress') k++; else if (!a.startsWith('-')) pos.push(a); }
@@ -75,7 +98,7 @@ Supported in the playground:
   if (sub === 'logs') { const c = find(o.rest[0] || ''); if (!c) { ctx.eprintln('Error response from daemon: No such container'); return 1; } ctx.println(c.kind === 'registry' ? 'time="2026-10-14T09:00:00Z" level=info msg="listening on [::]:5000"' : '(no logs in the simulation)'); return 0; }
   if (sub === 'network') { const [s2, ...r2] = rest; if (s2 === 'ls') { ctx.println(PG.table(sim.networks.map(n => [PG.hex(12), n, n === 'host' ? 'host' : n === 'none' ? 'null' : 'bridge', 'local']), ['NETWORK ID', 'NAME', 'DRIVER', 'SCOPE'])); return 0; }
     if (s2 === 'create') { sim.ensureNetwork(r2[r2.length - 1]); ctx.println(PG.hex(64)); return 0; }
-    if (s2 === 'connect') { const [net, cn] = r2.filter(a => !a.startsWith('-')); if (!sim.networks.includes(net)) { ctx.eprintln(`Error response from daemon: network ${net} not found`); return 1; } const c = find(cn); if (!c) { ctx.eprintln(`Error response from daemon: No such container: ${cn}`); return 1; } if (c.networks.includes(net)) { ctx.eprintln(`Error response from daemon: endpoint with name ${c.name} already exists in network ${net}`); return 1; } c.networks.push(net); return 0; }
+    if (s2 === 'connect') { const pos = []; for (let i = 0; i < r2.length; i++) { if (/^--(alias|ip|ip6|link|link-local-ip|driver-opt)$/.test(r2[i])) i++; else if (!r2[i].startsWith('-')) pos.push(r2[i]); } if (pos.length !== 2) { ctx.eprintln("docker: 'docker network connect' requires 2 arguments\n\nUsage:  docker network connect [OPTIONS] NETWORK CONTAINER\n\nRun 'docker network connect --help' for more information"); return 1; } const [net, cn] = pos; const c = find(cn); if (!c) { ctx.eprintln(`Error response from daemon: No such container: ${cn}`); return 1; } if (!sim.networks.includes(net)) { ctx.eprintln(`Error response from daemon: network ${net} not found`); return 1; } if (c.networks.includes(net)) { ctx.eprintln(`Error response from daemon: endpoint with name ${c.name} already exists in network ${net}`); return 1; } c.networks.push(net); return 0; }
     ctx.eprintln('docker network: only ls, create, connect are simulated'); return 1; }
   if (sub === 'system') { if (rest[0] === 'df') { const imgs = Object.keys(sim.images); const tot = imgs.reduce((a, k) => a + sim.images[k].size, 0); ctx.println(`TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          ${imgs.length}         ${imgs.length}         ${tot}MB     0B (0%)\nContainers      ${sim.containers.length}         ${sim.containers.filter(c => c.status === 'running').length}         1.2GB     0B (0%)\nLocal Volumes   2         0         120MB     120MB (100%)`); return 0; } if (rest[0] === 'prune') { ctx.println('Total reclaimed space: 0B'); return 0; } }
   if (sub === 'exec') {

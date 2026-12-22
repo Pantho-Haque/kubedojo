@@ -1,6 +1,6 @@
 // The lesson simulators, ported from the tutorial prototype. Framework-free: each one owns a DOM element and returns
 // {stop, pause, snapshot, save, load}. save() returns plain JSON for localStorage; load() puts it back.
-import { HELM_FILES } from './files.js';
+import { helmRender } from './files.js';
 import '../product.css';
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // The Kubernetes practice games' mission checks, by lesson id (the lesson content only names them).
@@ -143,11 +143,6 @@ ${has('update')?'<button type="button" data-a="good">Release a good version</but
   return {stop(){stopped=true;clearInterval(timer)},pause(){s.paused=true;feedback()}};
 }
 
-export function helmRender(values){
-  // This teaching model fills only the four placeholders used by our starter chart.
-  const replacements={'.Release.Name':'pizza','.Values.replicaCount':String(values.replicas),'.Values.image.repository':'nginx','.Values.image.tag':values.tag};
-  return ['templates/deployment.yaml','templates/service.yaml'].map(name=>HELM_FILES[name].replace(/{{\s*(.*?)\s*}}/g,(_,key)=>replacements[key])).join('---\n');
-}
 export function HelmSim(el,mission,onWin=()=>{}){
   const initial=()=>({history:[],desired:null,ready:0,runningTag:null,pending:null,phase:0,preview:'',won:false,flags:{preview:false,overrides:false,install:false,upgrade:false,failed:false,recovered:false},message:'Choose settings, then preview. Previewing does not install anything.'});
   let s=initial(),stopped=false;
@@ -155,12 +150,12 @@ export function HelmSim(el,mission,onWin=()=>{}){
   function values(){
     const profile=find('[name=profile]').value,override=find('[name=override]').value,tag=find('[name=tag]').value;
     if(!['default','dev','prod'].includes(profile)||!['','1','2','3','4','5'].includes(override)||!['1.27','1.28','does-not-exist'].includes(tag))throw Error('Choose one of the provided settings.');
-    return {replicas:override?Number(override):profile==='prod'?3:1,tag};
+    return {replicas:override?Number(override):profile==='prod'?3:1,tag,name:find('[name=relname]').value||'pizza'};
   }
   const valueArgs=()=>{const profile=find('[name=profile]').value,override=find('[name=override]').value;return (profile==='default'?'':'-f values-'+profile+'.yaml ')+(override?'--set replicaCount='+override+' ':'')+'--set image.tag='+find('[name=tag]').value};
   const goals={values:'Select the production file (3 copies), override it with 2, and preview. Confirm that the cluster still has no Pods.',install:'Preview, install, and use Next step until Kubernetes makes the Pods ready.',release:'Install a working version, upgrade successfully, try the missing image, then roll back to a successful revision.',sandbox:'Try the full flow: preview → install → upgrade → inspect a failure → roll back → uninstall.'};
   el.innerHTML=`<div class="sim helm-sim"><p><b>Browser practice:</b> this changes only the model below. It does not run Helm or contact a cluster.</p><p class="h-goal">${goals[mission]}</p>
-<form class="h-inputs"><label>Values file<select name="profile"><option value="default">Chart defaults · 1 copy</option><option value="dev">Development file · 1 copy</option><option value="prod">Production file · 3 copies</option></select></label><label>Command-line override<select name="override"><option value="">No --set replicaCount</option>${[1,2,3,4,5].map(n=>`<option value="${n}">--set replicaCount=${n}</option>`).join('')}</select></label><label>Image tag<select name="tag"><option>1.27</option><option>1.28</option><option value="does-not-exist">does-not-exist · broken</option></select></label></form>
+<form class="h-inputs"><label>Values file<select name="profile"><option value="default">Chart defaults · 1 copy</option><option value="dev">Development file · 1 copy</option><option value="prod">Production file · 3 copies</option></select></label><label>Command-line override<select name="override"><option value="">No --set replicaCount</option>${[1,2,3,4,5].map(n=>`<option value="${n}">--set replicaCount=${n}</option>`).join('')}</select></label><label>Image tag<select name="tag"><option>1.27</option><option>1.28</option><option value="does-not-exist">does-not-exist · broken</option></select></label><input type="hidden" name="relname" value="pizza"></form>
 <p class="h-values"></p><div class="s-ctl"><button type="button" data-h="preview">Preview YAML</button><button type="button" data-h="install">Install release</button><button type="button" data-h="upgrade">Upgrade release</button><button type="button" data-h="step">Next step</button></div>
 <ol class="h-pipeline"><li>Helm renders</li><li>Kubernetes accepts resources</li><li>Controllers start Pods</li><li>Helm observes readiness</li></ol>
 <p class="h-status" role="status" aria-live="polite"></p><pre class="h-command" tabindex="0"></pre>
@@ -203,7 +198,7 @@ export function HelmSim(el,mission,onWin=()=>{}){
       const v=values();s.preview=helmRender(v);s.flags.preview=true;
       if(find('[name=profile]').value==='prod'&&find('[name=override]').value==='2')s.flags.overrides=true;
       find('.h-yaml').textContent=s.preview;find('.h-output').open=true;
-      find('.h-command').textContent=`helm template pizza ./pizza-chart ${valueArgs()}`;
+      find('.h-command').textContent=`helm template ${v.name} ./pizza-chart ${valueArgs()}`;
       s.message=`Preview contains replicas: ${v.replicas}. Kubernetes has not changed. Install is a separate action.`;
     }
     if(a==='install'||a==='upgrade')begin(a,values());

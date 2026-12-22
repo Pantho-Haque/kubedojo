@@ -9,6 +9,7 @@ PG.KINDS = {
   secrets: { kind: 'Secret', api: 'v1', group: '', ns: true, names: ['secret', 'secrets'] },
   serviceaccounts: { kind: 'ServiceAccount', api: 'v1', group: '', ns: true, names: ['serviceaccount', 'serviceaccounts', 'sa'] },
   persistentvolumeclaims: { kind: 'PersistentVolumeClaim', api: 'v1', group: '', ns: true, names: ['persistentvolumeclaim', 'persistentvolumeclaims', 'pvc'] },
+  persistentvolumes: { kind: 'PersistentVolume', api: 'v1', group: '', ns: false, names: ['persistentvolume', 'persistentvolumes', 'pv'] },
   resourcequotas: { kind: 'ResourceQuota', api: 'v1', group: '', ns: true, names: ['resourcequota', 'resourcequotas', 'quota'] },
   events: { kind: 'Event', api: 'v1', group: '', ns: true, names: ['event', 'events', 'ev'], virtual: true },
   deployments: { kind: 'Deployment', api: 'apps/v1', group: 'apps', ns: true, names: ['deployment', 'deployments', 'deploy'] },
@@ -228,8 +229,12 @@ PG.Cluster = class {
     for (const s of this.statics || []) if (!this.res.pods.find(p => p.metadata.name === s.name && p.metadata.namespace === s.ns)) { const pod = this.newPod(s.ns, s.name, { component: s.component, tier: 'control-plane' }, { containers: [{ name: s.component, image: s.image }], tolerations: [{ operator: 'Exists' }], nodeName: s.node, priorityClassName: 'system-node-critical' }, { kind: 'Node', name: s.node }); pod._sim.stage = 'scheduled'; pod._sim.t0 = this.clock; pod._sim.status = 'ContainerCreating'; }
     this.tickDaemonSets(); this.tickDeployments(); this.tickJobs(); this.tickHpa();
     for (const p of [...this.res.pods]) this.stepPod(p, dt);
-    // PVCs bind immediately (local-path)
-    for (const c of this.res.persistentvolumeclaims) if (!c.status || c.status.phase !== 'Bound') c.status = { phase: 'Bound' };
+    // PVCs bind immediately (local-path): dynamic provisioning creates a PV "pvc-<uid>" for each claim, and (reclaimPolicy Delete) removes it with the claim
+    for (const c of this.res.persistentvolumeclaims) if (!c.status || c.status.phase !== 'Bound') {
+      c.status = { phase: 'Bound' }; const req = ((c.spec.resources || {}).requests || {}).storage || '1Gi'; const pvn = 'pvc-' + c.metadata.uid; c.spec.volumeName = pvn;
+      this.mk('persistentvolumes', pvn, null, { spec: { capacity: { storage: req }, accessModes: c.spec.accessModes || ['ReadWriteOnce'], claimRef: { kind: 'PersistentVolumeClaim', namespace: c.metadata.namespace, name: c.metadata.name, uid: c.metadata.uid }, persistentVolumeReclaimPolicy: 'Delete', storageClassName: c.spec.storageClassName || 'standard', volumeMode: 'Filesystem' }, status: { phase: 'Bound' }, _dyn: true });
+    }
+    this.res.persistentvolumes = this.res.persistentvolumes.filter(v => !v._dyn || this.res.persistentvolumeclaims.some(c => c.metadata.uid === v.spec.claimRef.uid));
   }
   eligible(spec, n) { if (!n.ready) return false; if (spec.nodeSelector && !Object.entries(spec.nodeSelector).every(([k, v]) => n.labels[k] === v)) return false; return (n.taints || []).filter(t => t.effect !== 'PreferNoSchedule' && t.key !== 'node.kubernetes.io/unreachable').every(t => PG.tolerates(t, spec.tolerations)); }
   tickDaemonSets() {

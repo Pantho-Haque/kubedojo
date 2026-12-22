@@ -4,6 +4,7 @@
 // Framework-free: it owns `el`. host: {name, storageKey, onCommand({line, ok, out})}. Returns {setValue, focus, reset, stop}.
 import { HelmSim, PipelineSim, TerraformSim, esc } from './sims.js';
 import { CMDS } from './explorerCmds.js';
+import { helmArgs } from './files.js';
 import '../product.css';
 import { Terminal } from '../../terminal/terminal.js';
 export function Explorer(el,subject,host){
@@ -94,16 +95,12 @@ export function Explorer(el,subject,host){
       const say=(t,tone)=>print(ctx,t,tone),fail=t=>{say(t,'bad');return false};
       if(common(ctx,cmd,say,fail))return;
       const installed=s.history.length>0,last=s.history.at(-1);
-      // Like real Helm without --reuse-values: anything you do not pass falls back to the chart defaults.
-      function args(){
-        const settings={profile:(cmd.match(/(?:-f|--values)[ =]values-(dev|prod)\.yaml/)||[])[1]||'default',override:'',tag:'1.27'};
-        for(const kv of [...cmd.matchAll(/--set[ =](\S+)/g)].flatMap(m=>m[1].split(','))){
-          const [key,value]=kv.split('=');
-          if(key==='replicaCount'&&/^[1-5]$/.test(value))settings.override=value;
-          else if(key==='image.tag'&&['1.27','1.28','does-not-exist'].includes(value))settings.tag=value;
-          else return fail(`Error: this practice chart accepts replicaCount=1…5 and image.tag=1.27, 1.28 or does-not-exist (got ${kv})`)&&null;
-        }
-        return settings;
+      // Like real Helm without --reuse-values: anything you do not pass falls back to the chart defaults. helmArgs follows Helm's value merge order.
+      // Only a preview renders under the name you typed; an install or upgrade here always manages the release "pizza".
+      function args(dry){
+        const a=helmArgs(cmd);if(a.error)return fail(a.error)&&null;
+        if(!dry)a.settings.relname='pizza';
+        return a.settings;
       }
       // helm --wait, paced: Kubernetes accepts the objects, starts Pods, then Helm checks readiness.
       // Helm 4: watch = the kstatus watcher's view of each resource; rof = --rollback-on-failure (undo a failed upgrade, remove a failed install).
@@ -149,8 +146,8 @@ export function Explorer(el,subject,host){
         const method=chosen||(op==='install'?'server-side':ctx.apply||'server-side');ctx.apply=method;
         return ` Applying it with ${method} apply (${chosen?'you chose it with --server-side':op==='install'?'the Helm 4 default for a new release':'the method this release already uses'}).`;
       }
-      if(/^helm (template|install --dry-run)\b/.test(cmd)){
-        const set=args();if(!set)return false;press(ctx,'preview',set);flow(ctx,'render',true);hit(ctx,'yaml',true,.9);
+      if(/^helm template\b/.test(cmd)||/^helm install\b/.test(cmd)&&helmArgs(cmd).dry){
+        const set=args(true);if(!set)return false;press(ctx,'preview',set);flow(ctx,'render',true);hit(ctx,'yaml',true,.9);
         const lines=ctx.sim.snapshot().preview.split('\n');return say(lines.slice(0,34).join('\n')+(lines.length>34?'\n… ('+(lines.length-34)+' more lines)':''));
       }
       if(/^helm (install|upgrade)\b/.test(cmd)){
@@ -159,7 +156,7 @@ export function Explorer(el,subject,host){
         if(op==='upgrade'&&!installed)return fail('Error: UPGRADE FAILED: "pizza" has no deployed releases');
         const set=args();if(!set)return false;
         if(!press(ctx,op,set))return fail('Helm is still busy with the last operation.');
-        if(V4&&/ --force-replace\b/.test(cmd))say('helm: --force-replace deletes and re-creates changed objects instead of updating them in place.','note');
+        if(V4&&/ --force-replace\b/.test(cmd))say('helm: --force-replace forces resource updates by replacement: changed objects are replaced instead of patched.','note');
         hit(ctx,'release',true);hit(ctx,'yaml',true);say(`helm: rendered the chart and recorded revision ${ctx.sim.snapshot().history.at(-1).rev} (pending-${op}).${applyNote(op)} Waiting for Kubernetes…`,'note');note(ctx);
         wait({watch:V4&&/ --wait(=watcher)?(?=\s|$)/.test(cmd),rof:V4&&/ --rollback-on-failure\b/.test(cmd)});return;
       }

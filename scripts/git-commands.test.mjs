@@ -179,3 +179,120 @@ test('combined short flags, aliases with extra arguments, and unknown aliases', 
   assert.match($('git config --global --list').out, /^alias\.lg=log --oneline --graph --all$/m);
   assert.match($('git lgg').out, /'lgg' is not a git command/);
 });
+
+/* ---------- regressions: expected strings were checked against real git 2.56 (same identity and clock) ---------- */
+// main: one, main2. feat forked at one and has feat1.
+const forked = () => sh('git init', 'echo a > a.txt', 'git add a.txt', 'git commit -m one', 'git switch -c feat', 'echo f > f.txt', 'git add f.txt', 'git commit -m feat1', 'git switch main', 'echo m > m.txt', 'git add m.txt', 'git commit -m main2');
+
+test('git rebase <upstream> <branch> checks the branch out and replays it; --onto and bad names behave', () => {
+  let { s, $ } = forked();
+  assert.equal($('git rebase main feat').out, 'Successfully rebased and updated refs/heads/feat.');
+  assert.equal(s.g.head, 'feat', 'the branch argument is checked out');
+  assert.equal(undecorate($('git log --oneline').out).split('\n').length, 3);
+  assert.match($('git reflog -n 3').out, /rebase \(finish\): returning to refs\/heads\/feat\n.*rebase \(pick\): feat1\n.*rebase \(start\): checkout main$/);
+  assert.equal($('git rebase main feat').out, 'Current branch feat is up to date.');
+  ({ s, $ } = forked());
+  let r = $('git rebase main nope'); assert.equal(r.out, "fatal: no such branch/commit 'nope'"); assert.equal(r.code, 128);
+  r = $('git rebase nope feat'); assert.equal(r.out, "fatal: invalid upstream 'nope'"); assert.equal(r.code, 128);
+  $('git switch -c topic feat'); $('echo t > t.txt'); $('git add t.txt'); $('git commit -m topic1'); $('git switch main');
+  assert.equal($('git rebase --onto main feat topic').out, 'Successfully rebased and updated refs/heads/topic.');
+  assert.equal(undecorate($('git log --oneline').out).replace(/^\w+ /gm, ''), 'topic1\nmain2\none', 'topic lost feat1 and sits on main2');
+});
+
+test('git reflog show <branch> is that branch\'s own log, prefixed <branch>@{n}', () => {
+  const { $ } = forked();
+  assert.equal($('git reflog show main').out, 'b5d9e19 (HEAD -> main) main@{0}: commit: main2\n560afb6 main@{1}: commit (initial): one');
+  assert.match($('git reflog feat').out, /^\w{7} \(feat\) feat@\{0\}: commit: feat1\n560afb6 feat@\{1\}: branch: Created from HEAD$/);
+  assert.equal($('git reflog HEAD -n 1').out, 'b5d9e19 (HEAD -> main) HEAD@{0}: commit: main2');
+  assert.equal($('git reflog refs/heads/main -n 1').out, 'b5d9e19 (HEAD -> main) refs/heads/main@{0}: commit: main2');
+  const r = $('git reflog nope'); assert.match(r.out, /^fatal: ambiguous argument 'nope'/); assert.equal(r.code, 128);
+  assert.equal($('git rev-parse main@{1}').out, '560afb6cb2d565c51d202c621d4cfa29b4d20c3d', 'main@{n} resolves through the branch log');
+  assert.equal($('git reflog --date=iso -n 1').out, 'b5d9e19 (HEAD -> main) HEAD@{2025-12-06 05:46:40 +0000}: commit: main2');
+  $('git switch feat'); $('git rebase main');
+  assert.match($('git reflog feat -n 1').out, /feat@\{0\}: rebase \(finish\): refs\/heads\/feat onto [0-9a-f]{40}$/);
+  $('git branch -m feat feat2'); assert.match($('git reflog feat2 -n 1').out, /feat2@\{0\}: Branch: renamed refs\/heads\/feat to refs\/heads\/feat2$/);
+});
+
+test('git hash-object works outside a repository (-w needs one), with -t, --stdin and a pipe', () => {
+  const { s, $ } = sh('echo hello > h.txt'), H = 'ce013625030ba8dba906f756967f9e9ca394464a';
+  assert.equal($('git hash-object h.txt').out, H); assert.equal(s.exit, 0);
+  assert.equal($('git hash-object h.txt h.txt').out, H + '\n' + H);
+  assert.equal($('echo hello | git hash-object --stdin').out, H);
+  assert.equal($('git hash-object --stdin < h.txt').out, H);
+  assert.equal($('git hash-object -t blob h.txt').out, H);
+  let r = $('git hash-object -w h.txt'); assert.equal(r.out, 'fatal: not a git repository (or any of the parent directories): .git'); assert.equal(r.code, 128);
+  r = $('git hash-object nope.txt'); assert.match(r.out, /^fatal: could not open 'nope\.txt' for reading/); assert.equal(r.code, 128);
+  r = $('git hash-object -t foo h.txt'); assert.equal(r.out, 'fatal: invalid object type "foo"'); assert.equal(r.code, 128);
+  assert.equal($('git hash-object').out, ''); assert.equal(s.exit, 0);
+  assert.equal($('git status').code, 128, 'other commands still need a repository');
+  $('git init'); assert.equal($('git hash-object -w h.txt').out, H); assert.ok(s.g.objs[H], '-w stored the blob');
+});
+
+test('git config --local reads only the repository file; outside a repository --local is an error', () => {
+  const { s, $ } = sh();
+  assert.equal($('git config --global user.name Ada').code, 0, '--global needs no repository');
+  let r = $('git config --local --list'); assert.equal(r.out, 'fatal: --local can only be used inside a git repository'); assert.equal(r.code, 128);
+  r = $('git config user.name x'); assert.equal(r.out, 'fatal: not in a git directory'); assert.equal(r.code, 128);
+  assert.equal($('git config user.name').out, 'Ada', 'reading falls back to the global file');
+  $('git init');
+  r = $('git config --local user.name'); assert.equal(r.out, ''); assert.equal(r.code, 1, 'the global value must not leak into --local');
+  assert.doesNotMatch($('git config --local --list').out, /user\.name/);
+  assert.match($('git config --local --list').out, /^core\.repositoryformatversion=0\ncore\.filemode=true\ncore\.bare=false\ncore\.logallrefupdates=true/);
+  assert.equal($('git config --global --list').out, 'user.name=Ada');
+  $('git config user.name Bob');
+  assert.equal($('git config --local user.name').out, 'Bob'); assert.equal($('git config --global user.name').out, 'Ada'); assert.equal($('git config user.name').out, 'Bob', 'local wins');
+  assert.match($('git config --list').out, /^user\.name=Ada\n[\s\S]*\nuser\.name=Bob$/, 'merged list: global first, local last');
+  assert.equal($('git config --list --show-origin').out.split('\n').pop(), 'file:.git/config\tuser.name=Bob');
+  assert.equal($('git config --unset user.name').code, 0); assert.equal($('git config user.name').out, 'Ada', 'unsetting the local value uncovers the global one');
+  assert.equal($('git config --unset user.name').code, 5);
+  r = $('git config --global --local user.name x'); assert.equal(r.out, 'error: only one config file at a time'); assert.equal(r.code, 129);
+  r = $('git config nope'); assert.equal(r.out, 'error: key does not contain a section: nope'); assert.equal(r.code, 1);
+  assert.equal($('git config get --global user.name').out, 'Ada'); $('git config set --local a.b c'); assert.equal($('git config --local a.b').out, 'c');
+  assert.ok(!('user.name' in s.g.config), 'the global value is not mirrored into the repo config');
+});
+
+test('git stash pop with a conflict leaves markers, keeps the entry, stages the clean files and exits 1', () => {
+  const { s, $ } = sh('git init', 'echo one > f.txt', 'echo two >> f.txt', 'echo three >> f.txt', 'echo x > g.txt', 'git add .', 'git commit -m base', 'echo one > f.txt', 'echo TWO-stash >> f.txt', 'echo three >> f.txt', 'echo gg >> g.txt', 'git stash', 'echo one > f.txt', 'echo TWO-head >> f.txt', 'echo three >> f.txt', 'git commit -am head');
+  const r = $('git stash pop');
+  assert.equal(r.out, 'Auto-merging f.txt\nCONFLICT (content): Merge conflict in f.txt\nOn branch main\nChanges to be committed:\n  (use "git restore --staged <file>..." to unstage)\n\tmodified:   g.txt\n\nUnmerged paths:\n  (use "git restore --staged <file>..." to unstage)\n  (use "git add <file>..." to mark resolution)\n\tboth modified:   f.txt\n\nThe stash entry is kept in case you need it again.');
+  assert.equal(r.code, 1);
+  assert.equal($('cat f.txt').out, 'one\n<<<<<<< Updated upstream\nTWO-head\n=======\nTWO-stash\n>>>>>>> Stashed changes\nthree');
+  assert.match($('git stash list').out, /^stash@\{0\}: WIP on main: \w{7} base$/, 'the entry survives a conflicted pop');
+  assert.equal($('git stash apply').out, 'error: could not write index\nf.txt: needs merge'); assert.equal(s.exit, 128);
+  assert.match($('git commit -m x').out, /^error: Committing is not possible because you have unmerged files\.[\s\S]*\nU\tf\.txt$/);
+  $('echo resolved > f.txt'); $('git add f.txt');
+  assert.match($('git stash drop').out, /^Dropped refs\/stash@\{0\} \(\w{40}\)$/);
+  assert.equal($('git stash pop').out, 'No stash entries found.'); assert.equal($('git stash pop stash@{4}').out, 'error: stash@{4} is not a valid reference');
+  // a pop that merges cleanly into a file HEAD changed elsewhere
+  const t = sh('git init', 'echo one > f.txt', 'echo two >> f.txt', 'echo three >> f.txt', 'git add .', 'git commit -m base', 'echo ONE > f.txt', 'echo two >> f.txt', 'echo three >> f.txt', 'git stash', 'echo one > f.txt', 'echo two >> f.txt', 'echo THREE >> f.txt', 'git commit -am head');
+  const c = t.$('git stash pop'); assert.equal(c.code, 0);
+  assert.match(c.out, /^Auto-merging f\.txt\nOn branch main\nChanges not staged for commit:[\s\S]*Dropped refs\/stash@\{0\} \(\w{40}\)$/);
+  assert.equal(t.$('cat f.txt').out, 'ONE\ntwo\nTHREE');
+});
+
+test('the added options and commands behave like git: log/diff/status formats, rm safety, reset --keep, merge --squash, push --delete', () => {
+  const { s, $ } = sh('git init', 'echo a > a.txt', 'git add a.txt', 'git commit -m one', 'echo b > b.txt', 'git add b.txt', 'git commit -m two', 'echo c > a.txt');
+  assert.equal($('git log --format=%h:%s').out, 'ecb40d7:two\n560afb6:one');
+  assert.equal($('git log --oneline -- b.txt').out, 'ecb40d7 (HEAD -> main) two');
+  assert.equal($('git log --name-only --oneline').out, 'ecb40d7 (HEAD -> main) two\nb.txt\n560afb6 one\na.txt');
+  assert.equal($('git diff --name-only').out, 'a.txt');
+  assert.equal($('git status -b --porcelain').out, '## main\n M a.txt');
+  assert.equal($('git ls-files').out, 'a.txt\nb.txt');
+  assert.equal($('git ls-tree HEAD').out, '100644 blob 78981922613b2afb6025042ff6bd878ac1994e85\ta.txt\n100644 blob 61780798228d17af2d34fce4cfbdf35556832472\tb.txt');
+  assert.equal($('git merge-base HEAD HEAD~1').out, '560afb6cb2d565c51d202c621d4cfa29b4d20c3d');
+  assert.equal($('git show-ref').out, 'ecb40d7cf8989b4fdcedf96a33470b731f474d1a refs/heads/main');
+  assert.equal($('git symbolic-ref HEAD').out, 'refs/heads/main');
+  assert.equal($('git describe --always').out, 'ecb40d7');
+  assert.equal($('git shortlog -sn').out, '     2\tYou');
+  let r = $('git rm a.txt'); assert.equal(r.out, 'error: the following file has local modifications:\n    a.txt\n(use --cached to keep the file, or -f to force removal)'); assert.equal(r.code, 1);
+  assert.equal($('git rm -f a.txt').out, "rm 'a.txt'");
+  assert.equal($('git tag -a v1 -m x').out, ''); assert.equal($('git tag -n').out, 'v1              x');
+  assert.equal($('git remote add origin /srv/x').out, ''); assert.equal($('git remote get-url origin').out, '/srv/x');
+  assert.equal($('git reset --keep HEAD~1').out, ''); assert.equal(s.g.refs['refs/heads/main'].slice(0, 7), '560afb6');
+  assert.equal($('git write-tree').out.length, 40); assert.equal($('git fsck').out, '');
+  // squash merge: no commit, no merge parent, changes staged
+  const m = sh('git init', 'echo a > a.txt', 'git add a.txt', 'git commit -m one', 'git switch -c feat', 'echo f > f.txt', 'git add f.txt', 'git commit -m feat1', 'git switch main');
+  r = m.$('git merge --squash feat'); assert.match(r.out, /Squash commit -- not updating HEAD/); assert.equal(r.code, 0);
+  assert.match(m.$('git status -s').out, /^A {2}f\.txt$/m); assert.equal(m.s.g.refs['refs/heads/main'].slice(0, 7), '560afb6');
+  r = m.$('git push --delete origin x'); assert.equal(r.code, 128);
+});

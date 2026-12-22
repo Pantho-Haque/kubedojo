@@ -7,6 +7,7 @@ import { NAME, tracks as T } from '../site/catalog.js';
 import { metaFor } from '../site/meta.js';
 import { usePageMeta } from '../components/usePageMeta.js';
 import { useProgress } from '../academy/progress.js';
+import { paths } from '../academy/data.js';
 import TopBar from '../components/TopBar.jsx';
 import Logo, { TinkerMark } from '../components/Logo.jsx';
 import '../styles/hub.css';
@@ -122,7 +123,7 @@ export default function Hub() {
               <p className="tl-read"><span>{T.length} labs</span><span>{sum(t => t.courses.length)} courses</span><span>{sum(lessonsIn)} lessons</span></p>
               <h1>Learn by tinkering with things you can&apos;t break.</h1>
               <p className="tl-lead">A simulated Kubernetes cluster you can wreck, Go programs you can watch run, and AI models you can open up. Every lesson comes with an animation, a simulator and a quick check.</p>
-              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a><Link className="btn" to="/academy/quiz">Take a quiz</Link></p>
+              <p className="tl-ctas"><a className="btn btn-primary" href="#courses">Browse all courses</a><Link className="btn" to="/academy/paths">Follow a path</Link><Link className="btn" to="/academy/quiz">Take a quiz</Link></p>
               <p className="tl-note">No install, no account. Everything runs in your browser.</p>
             </div>
             <Bench />
@@ -130,6 +131,12 @@ export default function Hub() {
         </section>
 
         <JumpBack />
+
+        <section className="wrap tl-paths" aria-labelledby="tl-paths">
+          <div className="tl-head"><h2 id="tl-paths">Learning paths</h2><p>Courses from different shelves, in the order that makes each one easier.</p></div>
+          <ul>{paths.map(p => <li key={p.id}><Link to={`/academy/paths/${p.id}`}><span aria-hidden="true">{p.icon}</span><b>{p.title}</b><small>{p.courses.length} courses · {p.for}</small></Link></li>)}</ul>
+          <p><Link to="/academy/paths">All paths →</Link> · <Link to="/academy/search">Search every lesson and command →</Link></p>
+        </section>
 
         <section className="wrap tl-quiz" aria-labelledby="tl-quiz">
           <div><h2 id="tl-quiz">Quiz arena</h2><p>Twenty questions from any mix of courses, on what you finished or the full syllabus. Each question has a simulator beside it, so you can work out the answer by running commands.</p></div>

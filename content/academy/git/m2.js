@@ -41,7 +41,7 @@ const G2_merge = {
       options: ['main moves forward to login\'s tip; no new commit', 'Git makes a merge commit with two parents', 'Git rebases login onto main', 'Git refuses because the branches are identical'], answer: 0,
       why: 'If the current branch is an ancestor of the other, merging is just a fast-forward. Use `--no-ff` if you want a merge commit anyway, for example to keep a feature\'s commits grouped.',
       whyNot: { 1: 'That needs both branches to have new commits (or --no-ff).', 2: 'Merge never rewrites commits; that is rebase.', 3: 'They are not identical: login has commits main lacks.' } },
-    { t: 'cmds', list: ['git merge', 'git status', 'git diff', 'git log', 'git add', 'git commit', 'echo', 'cat'] },
+    { t: 'cmds', list: ['git merge', 'git merge-base', 'git checkout', 'git status', 'git diff', 'git log', 'git add', 'git commit', 'echo', 'cat'] },
     { t: 'play', kind: 'terminal', h: 'Try it: one fast-forward, one conflict',
       body: 'On main in `~/shop`. Branch fix-typo fixes the README title. Branch discount set DISCOUNT to 10 while main set it to 5. Merge both. The team agreed on 10.',
       size: [800, 260], prompt: '$',

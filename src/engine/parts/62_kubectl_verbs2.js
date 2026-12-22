@@ -106,7 +106,7 @@ KV.label = async (ctx, K, P) => {
   let target; if (t.plural === 'nodes') { const n = cl.nodeByName(t.name); if (!n) { ctx.eprintln(`Error from server (NotFound): nodes "${t.name}" not found`); return 1; } target = ann ? (n.annotations = n.annotations || {}) : n.labels; } else { const o = cl.find(t.plural, t.name, K.ns); if (!o) { ctx.eprintln(`Error from server (NotFound): ${t.plural} "${t.name}" not found`); return 1; } o.metadata[field] = o.metadata[field] || {}; target = o.metadata[field]; }
   for (const p of pairs) { if (p.endsWith('-') && !p.includes('=')) { delete target[p.slice(0, -1)]; continue; } const i = p.indexOf('='); if (i < 0) { ctx.eprintln(`error: invalid ${field.slice(0, -1)} format '${p}'`); return 1; } const k = p.slice(0, i), v = p.slice(i + 1); if (k in target && target[k] !== v && !P.has('overwrite')) { ctx.eprintln(`error: '${k}' already has a value (${target[k]}), and --overwrite is false`); return 1; } target[k] = v; }
   const o2 = t.plural !== 'nodes' ? cl.find(t.plural, t.name, K.ns) : null; if (o2 && !Object.keys(o2.metadata[field]).length) delete o2.metadata[field];
-  ctx.println(`${PG.KINDS[t.plural].kind.toLowerCase()}/${t.name} ${ann ? 'annotated' : 'labeled'}`); return 0;
+  ctx.println(`${PG.fqName(t.plural, t.name)} ${ann ? 'annotated' : 'labeled'}`); return 0;
 };
 KV.annotate = KV.label;
 KV.taint = async (ctx, K, P) => {

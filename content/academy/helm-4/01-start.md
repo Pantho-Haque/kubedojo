@@ -23,4 +23,4 @@ quiz:
 <div><b>3 · Move from Helm 3 · lessons 9–10</b><span>The checklist for your CI scripts and your laptop.</span><button class="map-button" data-go="h4-migrate">Plan the move</button></div>
 </div>
 <p>The terminal on the right is a Helm 4 practice cluster with one chart, <code>pizza-chart</code>. It keeps its state from lesson to lesson.</p>
-<div class="box keep"><div class="tag">Remember</div><ul><li>Same charts, same concepts. New: server-side apply, kstatus waiting, renamed flags, Wasm plugins.</li><li>Helm 3 gets security fixes only until February 10, 2027.</li></ul></div>
+<div class="box keep"><div class="tag">Remember</div><ul><li>Same charts, same concepts. New: server-side apply, kstatus waiting, renamed flags, Wasm plugins.</li><li>Helm 3 bug fixes ended with its last release on September 9, 2026; it gets security fixes only until February 10, 2027.</li></ul></div>

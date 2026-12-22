@@ -13,12 +13,14 @@ const [Lesson, loadLesson] = lazySync(() => import('./Lesson.jsx'));
 const [Simulate, loadSimulate] = lazySync(() => import('./Simulate.jsx'));
 const [StudioTools, loadStudioTools] = lazySync(() => import('./studio/StudioTools.jsx'));
 const [QuizArena, loadQuiz] = lazySync(() => import('./quiz/QuizArena.jsx'));
+const [Paths, loadPaths] = lazySync(() => import('./paths/Paths.jsx'));
+const [Search, loadSearch] = lazySync(() => import('./search/Search.jsx'));
 // Before rendering a path for real (prerender, hydration), load the chunk it needs, so nothing suspends.
 export function preloadRoute(path) {
   const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
-  return m[1] === 'progress' ? Promise.resolve() : m[1] === 'quiz' && !m[2] ? loadQuiz() : m[2] === 'simulate' ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
+  return m[1] === 'progress' ? Promise.resolve() : m[1] === 'quiz' && !m[2] ? loadQuiz() : m[1] === 'paths' ? loadPaths() : m[1] === 'search' && !m[2] ? loadSearch() : m[2] === 'simulate' ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
 }
-export const preloadAll = () => Promise.all([loadLesson(), loadSimulate(), loadStudioTools(), loadQuiz()]);
+export const preloadAll = () => Promise.all([loadLesson(), loadSimulate(), loadStudioTools(), loadQuiz(), loadPaths(), loadSearch()]);
 // the studio courses' own pages, next to their lessons (/academy/<course>/<tool>)
 export const STUDIO_TOOLS = ['glossary', 'review', 'cheatsheet', 'certificate', 'project'];
 import './academy.css'; // the simulators' own styles (product.css) load with the simulator chunks
@@ -43,6 +45,9 @@ export default function Academy() {
       <Route element={<AcademyLayout />}>
         <Route path="progress" element={<Navigate to="/profile" replace />} /> {/* moved: your progress is on the profile page */}
         <Route path="quiz" element={<QuizArena />} />
+        <Route path="paths" element={<Paths />} />
+        <Route path="paths/:path" element={<Paths />} />
+        <Route path="search" element={<Search />} />
         <Route path=":course" element={<Course />} />
         <Route path=":course/simulate" element={<Simulate />} />
         {STUDIO_TOOLS.map(t => <Route key={t} path={`:course/${t}`} element={<StudioTools tool={t} />} />)}

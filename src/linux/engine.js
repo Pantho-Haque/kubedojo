@@ -151,7 +151,7 @@ function vmHost() {
     users: { root: { uid: 0, gid: 0, groups: ['root'] }, deploy: { uid: 1000, gid: 1000, groups: ['deploy', 'adm', 'sudo', 'docker'] }, 'www-data': { uid: 33, gid: 33, groups: ['www-data'] } },
     fs: vmFs(), next: 2300,
     procs: [
-      P(1, 0, 'root', '/sbin/init splash', { rss: 13 }), P(388, 1, 'root', '/usr/lib/systemd/systemd-journald', { rss: 22 }),
+      P(1, 0, 'root', '/sbin/init splash', { rss: 13, comm: 'systemd' }), P(388, 1, 'root', '/usr/lib/systemd/systemd-journald', { rss: 22 }),
       P(702, 1, 'root', '/usr/sbin/cron -f -P', { rss: 3 }), P(715, 1, 'root', 'sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups', { rss: 8, port: 22 }),
       P(811, 1, 'root', 'nginx: master process /usr/sbin/nginx -g daemon on; master_process on;', { rss: 6, port: 80 }), P(812, 811, 'www-data', 'nginx: worker process', { rss: 9 }),
       P(905, 1, 'deploy', '/usr/bin/python3 /home/deploy/app/app.py', { rss: 182, cpu: 2.1, port: 8000, open: ['/var/log/app/debug.log', '/var/log/app/app.log'] }),
@@ -335,7 +335,7 @@ function dyn(w, h, p) {
     const u = h.users[q.u] || { uid: 0 };
     if (!m[2]) return { t: 'd', m: '555', u: q.u, g: q.u, d: 0, dyn: 1 };
     const env = q.pid === 1 && h.env ? h.env : q.env || {};
-    const c = { cmdline: q.cmd.split(' ').join('\0') + '\0', status: `Name:\t${baseOf(q.cmd.split(' ')[0]).replace(/:$/, '')}\nState:\t${q.st} (${{ R: 'running', S: 'sleeping', T: 'stopped', Z: 'zombie' }[q.st]})\nPid:\t${q.pid}\nPPid:\t${q.ppid}\nUid:\t${u.uid}\t${u.uid}\t${u.uid}\t${u.uid}\nVmRSS:\t${kb(q.rss * 1048576).trim()}\nThreads:\t${q.pid === 1 && h.kind === 'pod' ? 11 : 1}\n`, environ: Object.entries(env).map(([k, v]) => k + '=' + v).join('\0') + '\0', cgroup: h.kind === 'pod' ? '0::/\n' : '0::/system.slice/' + (Object.keys(h.svcs || {}).find(k => h.svcs[k].pid === q.pid) || 'user.slice') + '.service\n', comm: baseOf(q.cmd.split(' ')[0]) + '\n' }[m[2]];
+    const c = { cmdline: q.cmd.split(' ').join('\0') + '\0', status: `Name:\t${commOf(q)}\nState:\t${q.st} (${{ R: 'running', S: 'sleeping', T: 'stopped', Z: 'zombie' }[q.st]})\nPid:\t${q.pid}\nPPid:\t${q.ppid}\nUid:\t${u.uid}\t${u.uid}\t${u.uid}\t${u.uid}\nVmRSS:\t${kb(q.rss * 1048576).trim()}\nThreads:\t${q.pid === 1 && h.kind === 'pod' ? 11 : 1}\n`, environ: Object.entries(env).map(([k, v]) => k + '=' + v).join('\0') + '\0', cgroup: h.kind === 'pod' ? '0::/\n' : '0::/system.slice/' + (Object.keys(h.svcs || {}).find(k => h.svcs[k].pid === q.pid) || 'user.slice') + '.service\n', comm: commOf(q) + '\n' }[m[2]];
     if (c == null) return null;
     return { t: 'f', m: m[2] === 'environ' ? '400' : '444', u: q.u, g: q.u, c, d: 0, dyn: 1 };
   }
@@ -2561,14 +2561,18 @@ C.free = x => {
 };
 /* ---- processes ---- */
 const shortCmd = q => q.cmd.split(' ')[0].replace(/:$/, '');
+/* the kernel's task name (/proc/PID/comm, ps comm): the executable's basename, 15 chars at most; PID 1 can differ from its cmdline (/sbin/init is systemd) */
+const commOf = q => (q.comm || baseOf(shortCmd(q))).replace(/^-/, '').slice(0, 15);
 function procTime(q) { const s = Math.round(q.cpu * 37 + q.rss / 20); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+/* procps-ng column table: [header, width, align]. PID is 7 wide because Ubuntu's pid_max is 4194304 (7 digits) */
+const PS_COLS = { pid: ['PID', 7, 'r'], ppid: ['PPID', 7, 'r'], user: ['USER', 8, 'l'], uname: ['USER', 8, 'l'], euser: ['USER', 8, 'l'], fuid: ['UID', 8, 'l'], uid: ['UID', 5, 'r'], '%cpu': ['%CPU', 4, 'r'], pcpu: ['%CPU', 4, 'r'], '%mem': ['%MEM', 4, 'r'], pmem: ['%MEM', 4, 'r'], vsz: ['VSZ', 6, 'r'], rss: ['RSS', 5, 'r'], tty: ['TTY', 8, 'l'], stat: ['STAT', 4, 'l'], s: ['S', 1, 'l'], start: ['START', 5, 'l'], started: ['STARTED', 8, 'r'], stime: ['STIME', 5, 'l'], time: ['TIME', 6, 'r'], ftime: ['TIME', 8, 'r'], etime: ['ELAPSED', 11, 'r'], c: ['C', 2, 'r'], ni: ['NI', 3, 'r'], comm: ['COMMAND', 0, 'l'], ccmd: ['CMD', 0, 'l'], cmd: ['CMD', 0, 'l'], args: ['COMMAND', 0, 'l'], command: ['COMMAND', 0, 'l'] };
 function psCols(x, q, cols, h) {
   const m = memStats(h);
   return cols.map(c => { switch (c) {
     case 'pid': return String(q.pid); case 'ppid': return String(q.ppid); case 'user': case 'uname': case 'euser': return q.u.length > 8 ? q.u.slice(0, 7) + '+' : q.u; case 'uid': return String(uinfo(h, q.u).uid);
-    case '%cpu': case 'pcpu': case 'c': return q.cpu.toFixed(1); case '%mem': case 'pmem': return (q.rss * 1048576 / m.total * 100).toFixed(1); case 'rss': return String(q.rss * 1024); case 'vsz': return String(q.rss * 1024 * 3 + 7000);
-    case 'stat': case 's': return q.st + (q.pid === 1 || /master|sshd: \/|systemd/.test(q.cmd) ? 's' : '') + (q.cpu > 50 ? '' : ''); case 'tty': return q.tty || '?'; case 'start': case 'stime': return q.start; case 'time': return procTime(q); case 'ftime': return '00:' + procTime(q).padStart(5, '0');
-    case 'etime': return '1-03:04:11'; case 'comm': return baseOf(shortCmd(q)); case 'cmd': case 'args': case 'command': return q.cmd; case 'ni': return '0';
+    case 'c': return String(Math.round(q.cpu)); case 'fuid': return q.u.length > 8 ? q.u.slice(0, 7) + '+' : q.u; case '%cpu': case 'pcpu': return q.cpu.toFixed(1); case '%mem': case 'pmem': return (q.rss * 1048576 / m.total * 100).toFixed(1); case 'rss': return String(q.rss * 1024); case 'vsz': return String(q.rss * 1024 * 3 + 7000);
+    case 'stat': case 's': return q.st + (q.pid === 1 || /master|sshd: \/|systemd/.test(q.cmd) ? 's' : '') + (q.cpu > 50 ? '' : ''); case 'tty': return q.tty || '?'; case 'start': case 'started': case 'stime': return q.start; case 'time': return procTime(q); case 'ftime': return '00:' + procTime(q).padStart(5, '0');
+    case 'etime': return '1-03:04:11'; case 'comm': case 'ccmd': return commOf(q); case 'cmd': case 'args': case 'command': return q.cmd; case 'ni': return '0';
   } return '-'; });
 }
 C.ps = x => {
@@ -2578,27 +2582,30 @@ C.ps = x => {
     const oi = argv.indexOf('-o'); if (oi >= 0) { const cols = argv[oi + 1].split(','); x.o(cols.map(c => c.toUpperCase().padStart(c === 'pid' ? 5 : 0)).join(' ') + '\n'); for (const q of h.procs) x.o(psCols(x, q, cols, h).join(' ') + '\n'); return 0; }
     x.o('PID   USER     TIME  COMMAND\n' + h.procs.map(q => `${String(q.pid).padStart(5)} ${q.u.padEnd(8)} ${procTime(q).padStart(5)} ${q.cmd}`).join('\n') + '\n'); return 0;
   }
-  const joined = argv.join(' '), o = parseOpts(argv.filter(a => !/^[a-z]+$/.test(a) || a.startsWith('-')), 'opuC', ['sort', 'format']), bsd = argv.find(a => /^[a-z]+$/.test(a)) || '';
+  const isBsd = (a, i) => /^[a-z]+$/.test(a) && !/^-[opuCUGtgs]$/.test(argv[i - 1] || ''), o = parseOpts(argv.filter((a, i) => !isBsd(a, i)), 'opuC', ['sort', 'format']), bsd = argv.find(isBsd) || '';
   let list = h.procs.slice();
   const all = /a/.test(bsd) && /x/.test(bsd) || o.f.e || o.f.A;
   if (!all && !o.v.p && !o.v.u && !o.v.C && !/x/.test(bsd)) list = list.filter(q => q.tty && q.u === x.u);
   if (o.v.p) { const ids = o.v.p.split(',').map(Number); list = list.filter(q => ids.includes(q.pid)); }
   if (o.v.u) list = list.filter(q => q.u === o.v.u);
-  if (o.v.C) list = list.filter(q => baseOf(shortCmd(q)) === o.v.C);
+  if (o.v.C) list = list.filter(q => commOf(q) === o.v.C);
   const sort = o.L.sort; if (sort) { const desc = sort.startsWith('-'), k = sort.replace(/^[-+]/, ''); list.sort((a, b) => { const va = k.includes('mem') || k === 'rss' ? a.rss : k.includes('cpu') ? a.cpu : k === 'pid' ? a.pid : 0, vb = k.includes('mem') || k === 'rss' ? b.rss : k.includes('cpu') ? b.cpu : k === 'pid' ? b.pid : 0; return desc ? vb - va : va - vb; }); }
   const fmt = o.v.o || o.L.format;
   const forest = o.L.forest || /f/.test(bsd);
   const order = forest ? (() => { const out = []; const rec = (pid, d) => { for (const q of list.filter(p => p.ppid === pid)) { out.push([q, d]); rec(q.pid, d + 1); } }; const roots = list.filter(q => !list.some(p => p.pid === q.ppid)); for (const r of roots) { out.push([r, 0]); rec(r.pid, 1); } return out; })() : list.map(q => [q, 0]);
   const tree = (q, d) => (d ? '  '.repeat(d - 1) + ' \\_ ' : '') + q.cmd;
-  let cols, head;
-  if (fmt) { cols = fmt.split(',').map(c => c.replace(/=.*$/, '')); head = fmt.split(',').map(c => c.includes('=') ? c.split('=')[1] : c.toUpperCase().replace('ARGS', 'COMMAND').replace('COMM', 'COMMAND')); }
-  else if (/u/.test(bsd)) { cols = ['user', 'pid', '%cpu', '%mem', 'vsz', 'rss', 'tty', 'stat', 'start', 'time', 'command']; head = ['USER', 'PID', '%CPU', '%MEM', 'VSZ', 'RSS', 'TTY', 'STAT', 'START', 'TIME', 'COMMAND']; }
-  else if (o.f.f || o.f.F) { cols = ['uid', 'pid', 'ppid', 'c', 'stime', 'tty', 'ftime', 'cmd']; head = ['UID', 'PID', 'PPID', 'C', 'STIME', 'TTY', 'TIME', 'CMD']; }
-  else { cols = ['pid', 'tty', 'ftime', 'comm']; head = ['PID', 'TTY', 'TIME', 'CMD']; }
-  const rows = order.map(([q, d]) => { const r = psCols(x, q, cols, h); if (o.f.f && cols[0] === 'uid') r[0] = q.u.length > 8 ? q.u.slice(0, 7) + '+' : q.u; const last = cols.length - 1; if (/cmd|command|args/.test(cols[last]) && forest) r[last] = tree(q, d); return r; });
-  const W = head.map((hh, i) => i === head.length - 1 ? 0 : Math.max(hh.length, ...rows.map(r => r[i].length)));
-  const line = r => r.map((c, i) => i === r.length - 1 ? c : (['USER', 'UID', 'TTY', 'STAT', 'START', 'STIME'].includes(head[i]) ? c.padEnd(W[i]) : c.padStart(W[i]))).join(' ');
-  if (!o.L['no-headers']) x.o(line(head) + '\n');
+  let cols;
+  if (fmt) cols = fmt.split(',').map(c => c.replace(/=.*$/, '').toLowerCase().replace(/^time$/, 'ftime').replace(/^start$/, 'started'));
+  else if (/u/.test(bsd)) cols = ['user', 'pid', '%cpu', '%mem', 'vsz', 'rss', 'tty', 'stat', 'start', 'time', 'command'];
+  else if (o.f.f || o.f.F) cols = ['fuid', 'pid', 'ppid', 'c', 'stime', 'tty', 'ftime', 'cmd'];
+  else cols = ['pid', 'tty', 'ftime', 'ccmd'];
+  const bad = cols.find(c => !PS_COLS[c]);
+  if (bad) { x.e(`error: unknown user-defined format specifier "${bad}"\nUsage:\n ps [options]\n\n Try 'ps --help <simple|list|output|threads|misc|all>'\n  or 'ps --help <s|l|o|t|m|a>'\n for additional help text.\n\nFor more details see ps(1).\n`); return 1; }
+  const head = cols.map((c, i) => fmt && fmt.split(',')[i].includes('=') ? fmt.split(',')[i].split('=').slice(1).join('=') : PS_COLS[c][0]);
+  const rows = order.map(([q, d]) => { const r = psCols(x, q, cols, h); const last = cols.length - 1; if (/cmd|command|args/.test(cols[last]) && forest) r[last] = tree(q, d); return r; });
+  // procps pads every column but the last to a fixed width (a longer value just pushes the rest right, like the real thing)
+  const line = r => r.map((c, i) => i === r.length - 1 ? c : PS_COLS[cols[i]][2] === 'l' ? c.padEnd(PS_COLS[cols[i]][1]) : c.padStart(PS_COLS[cols[i]][1])).join(' ');
+  if (!o.L['no-headers'] && !o.f.h && head.some(Boolean)) x.o(line(head) + '\n');
   x.o(rows.map(line).map(l => l + '\n').join(''));
   x.w._viz = { kind: 'proc', pids: list.map(q => q.pid) };
   return list.length ? 0 : 1;

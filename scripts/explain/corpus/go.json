@@ -1,0 +1,2014 @@
+[
+ {
+  "course": "go",
+  "lesson": "not-run",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "ready — press Run",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "8 3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "20",
+    "cls": "out"
+   },
+   {
+    "text": "10",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "-128 3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0 1 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "8",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A06",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "99",
+    "cls": "out"
+   },
+   {
+    "text": "7",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A07",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "42",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A08",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "16 16",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A09",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "6 5",
+    "cls": "out"
+   },
+   {
+    "text": "0 104",
+    "cls": "out"
+   },
+   {
+    "text": "1 233",
+    "cls": "out"
+   },
+   {
+    "text": "3 108",
+    "cls": "out"
+   },
+   {
+    "text": "4 108",
+    "cls": "out"
+   },
+   {
+    "text": "5 111",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A10",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[99 20 30]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A11",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[9 0] [9 0 7] 3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A12",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0 true 0 false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A13",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[1 9] [8 2] [1 9]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A14",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A15",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1 11 12",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A16",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "true false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A17",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0 0 0",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A18",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "true",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A19",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "latest 2",
+    "cls": "out"
+   },
+   {
+    "text": "saved 1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A20",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "5 15",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "10",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "42",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "13 33",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "collected",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "32",
+    "cls": "out"
+   },
+   {
+    "text": "32",
+    "cls": "out"
+   },
+   {
+    "text": "32",
+    "cls": "out"
+   },
+   {
+    "text": "32",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B06",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2 64 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "7 9",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "190",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C06",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "7",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "C07",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "5",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "3 true 5 0 false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "b 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "4",
+    "cls": "out"
+   },
+   {
+    "text": "6",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D06",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D07",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "finished",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "4 4",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "16",
+    "cls": "out"
+   },
+   {
+    "text": "16",
+    "cls": "out"
+   },
+   {
+    "text": "16",
+    "cls": "out"
+   },
+   {
+    "text": "5",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "4",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "24 144 144",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "4",
+    "cls": "out"
+   },
+   {
+    "text": "4",
+    "cls": "out"
+   },
+   {
+    "text": "4",
+    "cls": "out"
+   },
+   {
+    "text": "3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "E06",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "F01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "42",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "F02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "F03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "8 8",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "F04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "F05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A10",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[9 2 3] [9 2]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A11",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[1 2] [9 2 3]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A16",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "true false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A12",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0 false 0",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A09",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2 1",
+    "cls": "out"
+   },
+   {
+    "text": "\"\\xc3\"",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A19",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "3",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A13",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[1 8] [9 2] [1 8]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "7 true 0 false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A17",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A11",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2 2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A11",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[1 2 99]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A10",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[1 99 3 4]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A10",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1 99",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A13",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "[{1} {2}]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A12",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A14",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A19",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "now: 2",
+    "cls": "out"
+   },
+   {
+    "text": "deferred: 1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A19",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "loop done",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A15",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "-128",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A03",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "3 -3 -1",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A04",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0.30000000000000004 0.3",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A09",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "6 195",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A09",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0 h",
+    "cls": "out"
+   },
+   {
+    "text": "1 é",
+    "cls": "out"
+   },
+   {
+    "text": "3 l",
+    "cls": "out"
+   },
+   {
+    "text": "4 l",
+    "cls": "out"
+   },
+   {
+    "text": "5 o",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A17",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "true false 0 0",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A11",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2 [1 2]",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "5 true 0 false",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A05",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "one",
+    "cls": "out"
+   },
+   {
+    "text": "two",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "B02",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "2",
+    "cls": "out"
+   },
+   {
+    "text": "program exited",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "A17",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "0",
+    "cls": "out"
+   },
+   {
+    "text": "panic: assignment to entry in nil map",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:8",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "D01",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "fatal error: all goroutines are asleep - deadlock!",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:7",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-index",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: runtime error: index out of range [5] with length 3",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-slice",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: slice bounds out of range",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:10",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-nilmap",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: assignment to entry in nil map",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:8",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-nilptr",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: runtime error: invalid memory address or nil pointer dereference",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:11",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-div",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: runtime error: integer divide by zero",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-deadlock",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "fatal error: all goroutines are asleep - deadlock!",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:8",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-sendClosed",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: send on closed channel",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-closeTwice",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: close of closed channel",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-closeNil",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: close of nil channel",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:8",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-wg",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: sync: negative WaitGroup counter",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-unlock",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "fatal error: sync: unlock of unlocked mutex",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-assert",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "panic: interface conversion: interface{} is string, not int",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-custom",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "start",
+    "cls": "out"
+   },
+   {
+    "text": "panic: boom",
+    "cls": "err"
+   },
+   {
+    "text": "",
+    "cls": "err"
+   },
+   {
+    "text": "goroutine 1 [running]:",
+    "cls": "err"
+   },
+   {
+    "text": "main.f()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:7",
+    "cls": "err"
+   },
+   {
+    "text": "main.main()",
+    "cls": "err"
+   },
+   {
+    "text": "\tmain.go:9",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 2",
+    "cls": "err"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-unused",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "main.go:4:2: declared and not used: x",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 1",
+    "cls": "meta"
+   }
+  ]
+ },
+ {
+  "course": "go",
+  "lesson": "broken-undefined",
+  "prompt": "$",
+  "cmd": "go run main.go",
+  "out": [
+   {
+    "text": "main.go:4:2: undefined: y",
+    "cls": "err"
+   },
+   {
+    "text": "exit status 1",
+    "cls": "meta"
+   }
+  ]
+ }
+]

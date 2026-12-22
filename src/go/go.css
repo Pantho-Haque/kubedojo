@@ -475,6 +475,17 @@
 :scope .console-body .heap-line { color: var(--c-heap); }
 :scope .console-body { margin: 0; padding: var(--s2) var(--s3); font: var(--fs-md)/1.6 var(--font-mono); white-space: pre-wrap; word-break: break-word; color: var(--c-out); }
 :scope .console-body .prompt { color: var(--accent); }
+/* click an output line to explain it (Console.tsx Output, src/terminal/explain tool `go`) */
+:scope .console-body .ln { cursor: help; border-radius: 2px; }
+:scope .console-body .ln:hover { background: rgba(255, 255, 255, .05); }
+:scope .console-body .ln:focus-visible { outline: 1px solid var(--accent); }
+:scope .console-body .ln-x { background: rgba(120, 160, 255, .16); box-shadow: inset 2px 0 0 #8fb3ff; }
+:scope .go-x { display: block; margin: 4px 0 6px; max-width: 640px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); white-space: normal; font: 400 12.5px/1.5 var(--font-ui); cursor: auto; }
+:scope .go-x-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+:scope .go-x-close { flex: none; width: 24px; height: 24px; margin: -3px -4px 0 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-faint); font: 18px/1 system-ui, sans-serif; cursor: pointer; }
+:scope .go-x-close:hover, :scope .go-x-close:focus-visible { background: var(--bg-2); color: var(--text); }
+:scope .go-x p { margin: 4px 0 0; }
+:scope .go-x code { font: 12px var(--font-mono); background: var(--bg-2); padding: 0 4px; border-radius: 3px; overflow-wrap: anywhere; }
 :scope .console-body .err { color: var(--bad); }
 :scope .console-body .meta { color: var(--text-faint); }
 :scope .console-body .future { opacity: .28; }

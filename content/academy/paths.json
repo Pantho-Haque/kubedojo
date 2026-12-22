@@ -1,0 +1,22 @@
+[
+  { "id": "platform", "title": "Platform engineer", "icon": "🛠️",
+    "blurb": "From a shell to a production cluster you can ship to, watch and defend: the order most platform teams learn it in.",
+    "for": "You run services for other developers, or want to.",
+    "courses": ["linux", "git", "docker", "kubernetes", "helm-3", "terraform", "cicd", "observability", "k8s-security"] },
+  { "id": "ai-engineer", "title": "AI engineer", "icon": "🧠",
+    "blurb": "Start with how models learn, then build with them: prompts, retrieval, tools over MCP and agents that write code.",
+    "for": "You build products on top of language models.",
+    "courses": ["ml-foundations", "ai-engineering", "rag", "mcp", "claude-code", "n8n-automation"] },
+  { "id": "go-engineer", "title": "Go engineer", "icon": "🐹",
+    "blurb": "The language, then what the runtime does under it: memory, the scheduler, concurrency, and running Go in production.",
+    "for": "You write Go services and want to know why they behave as they do.",
+    "courses": ["go-foundations", "go-memory", "go-scheduler", "go-concurrency", "go-operate", "go-capstones"] },
+  { "id": "backend-data", "title": "Backend and data", "icon": "🗄️",
+    "blurb": "The tools under every backend: version control, the shell, containers, the database engine, vector search, and the metrics that tell you it works.",
+    "for": "You build APIs and own the data behind them.",
+    "courses": ["git", "linux", "docker", "postgres", "rag", "observability"] },
+  { "id": "helm-upgrade", "title": "Helm, version 2 to 4", "icon": "⎈",
+    "blurb": "For anyone maintaining old charts: what Helm 2 did with Tiller, how Helm 3 changed it, and what Helm 4 changes again.",
+    "for": "You inherited releases from an older Helm.",
+    "courses": ["kubernetes", "helm-2", "helm-3", "helm-4"] }
+]

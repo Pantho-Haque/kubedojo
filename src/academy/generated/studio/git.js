@@ -55,6 +55,7 @@ const GLOSSARY = {
 // Simplifications: flat trees (no folders), mode 100644 only, one remote called origin, one fixed author and clock.
 const GS_DATE = 1765000000, GS_DATESTR = 'Sat Dec 6 05:46:40 2025 +0000', GS_WHO = 'You <you@example.com>';
 const GS_URL = 'github.com:acme/shop.git', GS_PATH = '/Users/you/shop';
+const GS_url = g => (g.remote && g.remote.url) || GS_URL; // the lab's one remote is called origin; git remote add can give it another address
 
 /* ---------- hashing ---------- */
 function GS_utf8(str) { const s = unescape(encodeURIComponent(str)), b = new Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
@@ -83,7 +84,7 @@ const GS_treeBytes = map => Object.keys(map).sort().reduce((acc, n) => acc.conca
 const GS_commitText = (tree, parents, msg, bare) => 'tree ' + tree + '\n' + parents.map(p => 'parent ' + p + '\n').join('') + 'author ' + GS_WHO + ' ' + GS_DATE + ' +0000\ncommitter ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + msg + (bare ? '' : '\n');
 
 /* ---------- the repository ---------- */
-function GS_new() { return { objs: {}, seq: 0, refs: {}, head: 'main', detached: null, index: {}, conflicts: {}, work: {}, reflog: [], op: null, stash: [], upstream: {}, config: {}, remote: null, known: {}, bisect: null, orig: null }; }
+function GS_new() { return { objs: {}, seq: 0, refs: {}, head: 'main', detached: null, index: {}, conflicts: {}, work: {}, reflog: [], op: null, stash: [], upstream: {}, config: {}, remote: null, known: {}, bisect: null, orig: null, blog: {} }; }
 const GS_putBlob = (g, text) => { const h = GS_blobSha(text); if (!g.objs[h]) g.objs[h] = { type: 'blob', text }; return h; };
 const GS_putTree = (g, map) => { const h = GS_hashRaw('tree', GS_treeBytes(map)); if (!g.objs[h]) g.objs[h] = { type: 'tree', map: Object.assign({}, map) }; return h; };
 function GS_putCommit(g, map, parents, msg, local = true, bare = false) {
@@ -98,7 +99,9 @@ const GS_text = (g, h) => h === undefined ? undefined : g.objs[h].text;
 const GS_short = h => h.slice(0, 7);
 const GS_subj = (g, c) => g.objs[c].msg.split('\n')[0];
 const GS_setHead = (g, sha) => { if (g.detached) g.detached = sha; else g.refs['refs/heads/' + g.head] = sha; };
-const GS_log = (g, sha, msg) => g.reflog.unshift({ sha, msg });
+// HEAD's reflog gets every move; a branch's own reflog (git reflog show <branch>) only the moves of that branch: not checkouts, and a rebase writes one summary line when it finishes.
+const GS_blog = (g, br, sha, msg) => { g.blog = g.blog || {}; (g.blog[br] = g.blog[br] || []).unshift({ sha, msg }); };
+const GS_log = (g, sha, msg, bmsg) => { g.reflog.unshift({ sha, msg }); const m = bmsg !== undefined ? bmsg : /^(checkout|rebase)/.test(msg) ? null : msg; if (m != null && !g.detached) GS_blog(g, g.head, sha, m); };
 function GS_anc(g, c) { const seen = new Set(), st = c ? [c] : []; while (st.length) { const x = st.pop(); if (seen.has(x)) continue; seen.add(x); for (const p of g.objs[x].parents) st.push(p); } return seen; }
 const GS_isAnc = (g, a, b) => !!a && GS_anc(g, b).has(a);
 function GS_base(g, a, b) { const A = GS_anc(g, a); let best = null; for (const x of GS_anc(g, b)) if (A.has(x) && (!best || g.objs[x].seq > g.objs[best].seq)) best = x; return best; }
@@ -109,7 +112,7 @@ function GS_resolve(g, rev, peel = true) {
   if (m) { const c = GS_resolve(g, m[1]); return c && g.objs[c].type === 'commit' ? g.objs[c].tree : null; }
   m = /^([^:]*):(.+)$/.exec(rev);
   if (m) { const c = GS_resolve(g, m[1] || 'HEAD'); return (c && g.objs[c].type === 'commit' && GS_tree(g, c)[m[2]]) || null; }
-  m = /^HEAD@\{(\d+)\}$/.exec(rev); if (m) return g.reflog[+m[1]] ? g.reflog[+m[1]].sha : null;
+  m = /^(.*)@\{(\d+)\}$/.exec(rev); if (m) { const nm = m[1] || (g.detached ? 'HEAD' : g.head), log = nm === 'HEAD' || nm === '@' ? g.reflog : (g.blog || {})[nm.replace(/^refs\/heads\//, '')] || []; return log[+m[2]] ? log[+m[2]].sha : null; }
   m = /^(.+?)((?:[~^]\d*)+)$/.exec(rev);
   if (m) {
     let c = GS_resolve(g, m[1]);
@@ -165,7 +168,8 @@ function GS_fileDiff(p, aText, bText, aSha, bSha) {
   for (const [s0, e0] of groups) {
     let a = 1, b = 1; for (let k = 0; k < s0; k++) { if (ops[k][0] !== '+') a++; if (ops[k][0] !== '-') b++; }
     const seg = ops.slice(s0, e0 + 1);
-    out += '@@ -' + r(a, seg.filter(o => o[0] !== '+').length) + ' +' + r(b, seg.filter(o => o[0] !== '-').length) + ' @@\n' + seg.map(o => o[0] + o[1]).join('\n') + '\n';
+    const fn = ops.slice(0, s0).filter(o => o[0] !== '+').map(o => o[1]).reverse().find(l => /^[A-Za-z_$]/.test(l)); // git names the last line above the hunk that looks like a function header
+    out += '@@ -' + r(a, seg.filter(o => o[0] !== '+').length) + ' +' + r(b, seg.filter(o => o[0] !== '-').length) + ' @@' + (fn ? ' ' + fn.slice(0, 80) : '') + '\n' + seg.map(o => o[0] + o[1]).join('\n') + '\n';
   }
   return out.replace(/\n$/, '');
 }
@@ -186,8 +190,9 @@ function GS_changes(g) {
   const H = GS_tree(g, GS_head(g)), I = g.index, W = g.work, staged = [], unstaged = [], untracked = [];
   for (const p of [...new Set([...Object.keys(H), ...Object.keys(I)])].sort()) { if (g.conflicts[p]) continue; if (!(p in I)) staged.push(['D', p]); else if (!(p in H)) staged.push(['A', p]); else if (H[p] !== I[p]) staged.push(['M', p]); }
   for (const p of Object.keys(I).sort()) { if (g.conflicts[p]) continue; if (!(p in W)) unstaged.push(['D', p]); else if (GS_blobSha(W[p]) !== I[p]) unstaged.push(['M', p]); }
-  for (const p of Object.keys(W).sort()) if (!(p in I) && !g.conflicts[p] && !GS_ignoreRule(g, p)) untracked.push(p);
-  return { staged, unstaged, untracked, conflicts: Object.keys(g.conflicts).sort() };
+  const ignored = [];
+  for (const p of Object.keys(W).sort()) if (!(p in I) && !g.conflicts[p]) (GS_ignoreRule(g, p) ? ignored : untracked).push(p);
+  return { staged, unstaged, untracked, ignored, conflicts: Object.keys(g.conflicts).sort() };
 }
 const GS_dirty = g => { const c = GS_changes(g); return [...new Set(c.staged.concat(c.unstaged).map(x => x[1]))]; };
 
@@ -210,27 +215,27 @@ function GS_blocked(g, to, verb) {
   return null;
 }
 // Three-way merge of one file, line by line when the line counts match; otherwise the whole file.
-function GS_merge3(base, ours, theirs, label) {
+function GS_merge3(base, ours, theirs, label, oursLabel = 'HEAD') {
   if (ours === theirs) return { text: ours }; if (base === ours) return { text: theirs }; if (base === theirs) return { text: ours };
   const B = GS_lines(base), O = GS_lines(ours), T = GS_lines(theirs);
   if (base !== undefined && ours !== undefined && theirs !== undefined && B.length === O.length && B.length === T.length) {
     const out = []; let conflict = false, run = null;
-    const flush = () => { if (run) { out.push('<<<<<<< HEAD', ...run.o, '=======', ...run.t, '>>>>>>> ' + label); run = null; } };
+    const flush = () => { if (run) { out.push('<<<<<<< ' + oursLabel, ...run.o, '=======', ...run.t, '>>>>>>> ' + label); run = null; } };
     for (let i = 0; i < B.length; i++) {
       if (O[i] === T[i] || T[i] === B[i]) { flush(); out.push(O[i]); } else if (O[i] === B[i]) { flush(); out.push(T[i]); }
       else { conflict = true; run = run || { o: [], t: [] }; run.o.push(O[i]); run.t.push(T[i]); }
     }
     flush(); return { text: out.join('\n') + '\n', conflict };
   }
-  return { text: '<<<<<<< HEAD\n' + O.map(x => x + '\n').join('') + '=======\n' + T.map(x => x + '\n').join('') + '>>>>>>> ' + label + '\n', conflict: true };
+  return { text: '<<<<<<< ' + oursLabel + '\n' + O.map(x => x + '\n').join('') + '=======\n' + T.map(x => x + '\n').join('') + '>>>>>>> ' + label + '\n', conflict: true };
 }
-function GS_mergeTrees(g, baseC, oursC, theirsC, label) {
+function GS_mergeTrees(g, baseC, oursC, theirsC, label, oursLabel) {
   const B = GS_tree(g, baseC), O = GS_tree(g, oursC), T = GS_tree(g, theirsC), tree = {}, conflicts = {}, msgs = [];
   for (const p of [...new Set([...Object.keys(B), ...Object.keys(O), ...Object.keys(T)])].sort()) {
     const b = B[p], o = O[p], t = T[p];
     if (o === t) { if (o) tree[p] = o; continue; } if (b === o) { if (t) tree[p] = t; continue; } if (b === t) { if (o) tree[p] = o; continue; }
     msgs.push('Auto-merging ' + p);
-    const r = GS_merge3(GS_text(g, b), GS_text(g, o), GS_text(g, t), label);
+    const r = GS_merge3(GS_text(g, b), GS_text(g, o), GS_text(g, t), label, oursLabel);
     if (r.conflict) { conflicts[p] = r.text; msgs.push('CONFLICT (content): Merge conflict in ' + p); if (o) tree[p] = o; } else tree[p] = GS_putBlob(g, r.text);
   }
   return { tree, conflicts, msgs };
@@ -275,7 +280,31 @@ function GS_graph(g, list, line) {
   }
   return out.join('\n').replace(/^\*  /gm, '*  ');
 }
-const GS_long = (g, c, decorate) => 'commit ' + c + (decorate ? GS_decor(g, c) : '') + '\n' + (g.objs[c].parents.length > 1 ? 'Merge: ' + g.objs[c].parents.map(GS_short).join(' ') + '\n' : '') + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + g.objs[c].msg.split('\n').map(l => l ? '    ' + l : '').join('\n');
+const GS_indent = msg => msg.split('\n').map(l => '    ' + l).join('\n'); // git indents every message line, blank ones too
+const GS_long = (g, c, decorate) => 'commit ' + c + (decorate ? GS_decor(g, c) : '') + '\n' + (g.objs[c].parents.length > 1 ? 'Merge: ' + g.objs[c].parents.map(GS_short).join(' ') + '\n' : '') + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + GS_indent(g.objs[c].msg);
+// One commit in a named log format (--pretty=<name>). opts: { abbrev, decorate }.
+function GS_pretty(g, c, style, o = {}) {
+  const ob = g.objs[c], id = o.abbrev ? GS_short(c) : c, dec = o.decorate ? GS_decor(g, c) : '', subj = GS_subj(g, c);
+  const hdr = 'commit ' + id + dec + '\n' + (ob.parents.length > 1 ? 'Merge: ' + ob.parents.map(GS_short).join(' ') + '\n' : '');
+  if (style === 'oneline') return id + dec + ' ' + subj;
+  if (style === 'short') return hdr + 'Author: ' + GS_WHO + '\n\n    ' + subj;
+  if (style === 'full') return hdr + 'Author: ' + GS_WHO + '\nCommit: ' + GS_WHO + '\n\n' + GS_indent(ob.msg);
+  if (style === 'fuller') return hdr + 'Author:     ' + GS_WHO + '\nAuthorDate: ' + GS_DATESTR + '\nCommit:     ' + GS_WHO + '\nCommitDate: ' + GS_DATESTR + '\n\n' + GS_indent(ob.msg);
+  if (style === 'raw') return 'commit ' + id + '\ntree ' + ob.tree + '\n' + ob.parents.map(x => 'parent ' + x + '\n').join('') + 'author ' + GS_WHO + ' ' + GS_DATE + ' +0000\ncommitter ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + GS_indent(ob.msg);
+  return hdr + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + GS_indent(ob.msg);
+}
+// --format=<string>: the placeholders git documents under "PRETTY FORMATS" that need no clock or terminal.
+const GS_PRETTY_NAMES = ['oneline', 'short', 'medium', 'full', 'fuller', 'raw'];
+function GS_expand(g, c, fmt, o = {}) {
+  const ob = g.objs[c], dec = o.decorate ? GS_decor(g, c) : '', body = ob.msg.split('\n').slice(2).join('\n'), [name, mail] = ['You', 'you@example.com'];
+  const map = { H: c, h: GS_short(c), T: ob.tree, t: GS_short(ob.tree), P: ob.parents.join(' '), p: ob.parents.map(GS_short).join(' '), an: name, ae: mail, aE: mail, cn: name, ce: mail, cE: mail,
+    ad: GS_DATESTR, cd: GS_DATESTR, aD: 'Sat, 6 Dec 2025 05:46:40 +0000', cD: 'Sat, 6 Dec 2025 05:46:40 +0000', ai: '2025-12-06 05:46:40 +0000', ci: '2025-12-06 05:46:40 +0000', aI: '2025-12-06T05:46:40Z', cI: '2025-12-06T05:46:40Z',
+    as: '2025-12-06', cs: '2025-12-06', at: String(GS_DATE), ct: String(GS_DATE), s: GS_subj(g, c), b: body ? body + '\n' : '', B: ob.msg + '\n', n: '\n', '%': '%', d: dec, D: dec.replace(/^ \(|\)$/g, ''), e: '' };
+  return fmt.replace(/%(C\([^)]*\)|C(?:red|green|blue|yellow|cyan|magenta|white|black|reset)|an|ae|aE|ad|aD|ai|aI|as|at|cn|ce|cE|cd|cD|ci|cI|cs|ct|H|h|T|t|P|p|s|b|B|n|d|D|e|%)/g, (m, k) => (/^C/.test(k) ? '' : map[k]));
+}
+// What a commit changed against its first parent: sorted [status, path] pairs, and as a patch.
+function GS_changed(g, c) { const A = GS_tree(g, g.objs[c].parents[0]), B = GS_tree(g, c); return [...new Set([...Object.keys(A), ...Object.keys(B)])].sort().filter(x => A[x] !== B[x]).map(x => [!(x in A) ? 'A' : !(x in B) ? 'D' : 'M', x, A[x], B[x]]); }
+const GS_patch = (g, c) => GS_changed(g, c).map(([, x, a, b]) => GS_fileDiff(x, GS_text(g, a), GS_text(g, b), a, b)).join('\n');
 
 /* ---------- small shell helpers ---------- */
 function GS_argv(line) {
@@ -300,12 +329,22 @@ function GS_track(g, br) {
   if (!a && b) return 'Your branch is behind \'' + u + '\' by ' + c(b) + ', and can be fast-forwarded.\n  (use "git pull" to update your local branch)';
   return 'Your branch and \'' + u + '\' have diverged,\nand have ' + a + ' and ' + b + ' different commits each, respectively.\n  (use "git pull" if you want to integrate the remote branch with yours)';
 }
-function GS_status(g, short) {
+// "## main...origin/main [ahead 1, behind 2]": the first line of git status -sb
+function GS_branchLine(g) {
+  const H = GS_head(g);
+  if (g.detached) return '## HEAD (no branch)';
+  if (!H) return '## No commits yet on ' + g.head;
+  const u = g.upstream[g.head]; if (!u) return '## ' + g.head;
+  const R = g.refs['refs/remotes/' + u]; if (!R) return '## ' + g.head + '...' + u + ' [gone]';
+  const ahead = GS_revList(g, [H], [R]).length, behind = GS_revList(g, [R], [H]).length;
+  return '## ' + g.head + '...' + u + (ahead || behind ? ' [' + [ahead ? 'ahead ' + ahead : '', behind ? 'behind ' + behind : ''].filter(Boolean).join(', ') + ']' : '');
+}
+function GS_status(g, short, o = {}) {
   const c = GS_changes(g), H = GS_head(g);
   if (short) {
     const rows = {}, put = (p, i, ch) => { rows[p] = rows[p] || [' ', ' ']; rows[p][i] = ch; };
     for (const [k, p] of c.staged) put(p, 0, k); for (const [k, p] of c.unstaged) put(p, 1, k);
-    return [...c.conflicts.map(p => 'UU ' + p), ...Object.keys(rows).sort().map(p => rows[p].join('') + ' ' + p), ...c.untracked.map(p => '?? ' + p)].join('\n');
+    return [...(o.branch ? [GS_branchLine(g)] : []), ...c.conflicts.map(p => 'UU ' + p), ...Object.keys(rows).sort().map(p => rows[p].join('') + ' ' + p), ...c.untracked.map(p => '?? ' + p), ...(o.ignored ? c.ignored.map(p => '!! ' + p) : [])].join('\n');
   }
   const blocks = [], name = { A: 'new file:   ', M: 'modified:   ', D: 'deleted:    ' };
   let head = g.detached ? 'HEAD detached at ' + GS_short(H) : 'On branch ' + g.head;
@@ -313,18 +352,21 @@ function GS_status(g, short) {
   if (g.op && g.op.kind === 'rebase') head = 'interactive rebase in progress; onto ' + GS_short(g.op.onto) + '\nYou are currently rebasing branch \'' + g.op.branch + '\' on \'' + GS_short(g.op.onto) + '\'.\n  (fix conflicts and then run "git rebase --continue")\n  (use "git rebase --skip" to skip this patch)\n  (use "git rebase --abort" to check out the original branch)';
   if (g.bisect) head += '\nYou are currently bisecting, started from branch \'' + g.bisect.from + '\'.\n  (use "git bisect reset" to get back to the original branch)';
   const tracked = !g.detached && !!GS_track(g, g.head), rebasing = !!(g.op && g.op.kind === 'rebase');
+  if (g.op && (g.op.kind === 'cherry-pick' || g.op.kind === 'revert')) { const w = g.op.kind; head += '\nYou are currently ' + (w === 'revert' ? 'reverting' : 'cherry-picking') + ' commit ' + GS_short(g.op.c) + '.\n  (' + (c.conflicts.length ? 'fix conflicts and run' : 'all conflicts fixed: run') + ' "git ' + w + ' --continue")\n  (use "git ' + w + ' --skip" to skip this patch)\n  (use "git ' + w + ' --abort" to cancel the ' + w + ' operation)'; }
   if (g.op && g.op.kind === 'merge') head += '\n' + (c.conflicts.length ? 'You have unmerged paths.\n  (fix conflicts and run "git commit")\n  (use "git merge --abort" to abort the merge)' : 'All conflicts fixed but you are still merging.\n  (use "git commit" to conclude merge)');
   if (!H) blocks.push('No commits yet');
-  if (c.staged.length) blocks.push('Changes to be committed:\n  (use "' + (H ? 'git restore --staged' : 'git rm --cached') + ' <file>..." to unstage)\n' + c.staged.map(([k, p]) => '\t' + name[k] + p).join('\n'));
-  if (c.conflicts.length) blocks.push('Unmerged paths:\n' + (g.op && g.op.kind === 'rebase' ? '  (use "git restore --staged <file>..." to unstage)\n' : '') + '  (use "git add <file>..." to mark resolution)\n' + c.conflicts.map(p => '\tboth modified:   ' + p).join('\n'));
+  const quiet = !!(g.op && (g.op.kind === 'merge' || g.op.kind === 'cherry-pick')); // while merging or cherry-picking, git leaves the "to unstage" hints out
+  if (c.staged.length) blocks.push('Changes to be committed:\n' + (quiet ? '' : '  (use "' + (H ? 'git restore --staged' : 'git rm --cached') + ' <file>..." to unstage)\n') + c.staged.map(([k, p]) => '\t' + name[k] + p).join('\n'));
+  if (c.conflicts.length) blocks.push('Unmerged paths:\n' + (quiet ? '' : '  (use "git restore --staged <file>..." to unstage)\n') + '  (use "git add <file>..." to mark resolution)\n' + c.conflicts.map(p => '\tboth modified:   ' + p).join('\n'));
   if (c.unstaged.length) blocks.push('Changes not staged for commit:\n  (use "git add' + (c.unstaged.some(x => x[0] === 'D') ? '/rm' : '') + ' <file>..." to update what will be committed)\n  (use "git restore <file>..." to discard changes in working directory)\n' + c.unstaged.map(([k, p]) => '\t' + name[k] + p).join('\n'));
   if (c.untracked.length) blocks.push('Untracked files:\n  (use "git add <file>..." to include in what will be committed)\n' + c.untracked.map(p => '\t' + p).join('\n'));
+  if (o.ignored && c.ignored.length) blocks.push('Ignored files:\n  (use "git add -f <file>..." to include in what will be committed)\n' + c.ignored.map(p => '\t' + p).join('\n'));
   if (!c.staged.length) {
     if (c.unstaged.length || c.conflicts.length) blocks.push('no changes added to commit (use "git add" and/or "git commit -a")');
     else if (c.untracked.length) blocks.push(H ? 'nothing added to commit but untracked files present (use "git add" to track)' : 'nothing added to commit but untracked files present (use "git add" to track)');
     else blocks.push(H ? 'nothing to commit, working tree clean' : 'nothing to commit (create/copy files and use "git add" to track)');
   }
-  return head + (tracked || rebasing || !H || g.bisect || (g.op && g.op.kind === 'merge') ? '\n\n' : '\n') + blocks.join('\n\n');
+  return head + (tracked || rebasing || !H || g.bisect || g.op ? '\n\n' : '\n') + blocks.join('\n\n');
 }
 // Make a commit from the index. opts: { amend, parents, reflog }.
 function GS_commitNow(s, g, msg, opts = {}) {
@@ -338,8 +380,9 @@ function GS_commitNow(s, g, msg, opts = {}) {
 }
 const GS_pathspec = p => 'fatal: pathspec \'' + p + '\' did not match any files';
 const GS_NOTREPO = 'fatal: not a git repository (or any of the parent directories): .git';
+const GS_NOREPO = ['hash-object', 'config']; // the commands that also work outside a repository
 const GS_badRev = r => 'fatal: ambiguous argument \'' + r + '\': unknown revision or path not in the working tree.\nUse \'--\' to separate paths from revisions, like this:\n\'git <command> [<revision>...] -- [<file>...]\'';
-const GS_KNOWN = ['init', 'hash-object', 'cat-file', 'add', 'rm', 'status', 'diff', 'commit', 'log', 'show', 'branch', 'switch', 'checkout', 'restore', 'reset', 'revert', 'merge', 'rebase', 'reflog', 'stash', 'cherry-pick', 'bisect', 'remote', 'fetch', 'pull', 'push', 'config', 'check-ignore', 'rev-parse', 'tag'];
+const GS_KNOWN = ['init', 'hash-object', 'cat-file', 'add', 'rm', 'status', 'diff', 'commit', 'log', 'show', 'branch', 'switch', 'checkout', 'restore', 'reset', 'revert', 'merge', 'rebase', 'reflog', 'stash', 'cherry-pick', 'bisect', 'remote', 'fetch', 'pull', 'push', 'config', 'check-ignore', 'rev-parse', 'tag', 'ls-tree', 'write-tree', 'commit-tree', 'update-ref', 'symbolic-ref', 'ls-files', 'merge-base', 'show-ref', 'describe', 'clean', 'gc', 'fsck', 'shortlog'];
 // Parse flags for a subcommand: spec maps a flag to 'bool' or 'value'. Returns { o, pos } or { err }.
 function GS_opts(args, spec) {
   const o = {}, pos = [];
@@ -366,21 +409,109 @@ function GS_git(s, line) {
   let cmd = a.shift();
   if (!cmd) return GS_fail(s, 'usage: git [-v | --version] [-h | --help] <command> [<args>]', 1);
   if (cmd === '--version' || cmd === '-v') return GS_ok(s, 'git version 2.56.0');
-  if (g && !GS_KNOWN.includes(cmd) && g.config['alias.' + cmd]) { a = GS_argv('git ' + g.config['alias.' + cmd]).slice(1).concat(a); cmd = a.shift(); }
+  const alias = !GS_KNOWN.includes(cmd) && GS_cfgGet(s, g, 'alias.' + cmd);
+  if (alias) { a = GS_argv('git ' + alias).slice(1).concat(a); cmd = a.shift(); }
   if (!GS_KNOWN.includes(cmd)) { const near = GS_KNOWN.filter(k => GS_lev(k, cmd) <= 2); return GS_fail(s, 'git: \'' + cmd + '\' is not a git command. See \'git --help\'.' + (near.length ? '\n\nThe most similar command' + (near.length > 1 ? 's are' : ' is') + '\n' + near.map(k => '\t' + k).join('\n') : ''), 1); }
   if (cmd === 'init') { if (g) return GS_ok(s, 'Reinitialized existing Git repository in ' + GS_PATH + '/.git/'); s.g = GS_new(); s.g.work = s.files || {}; return GS_ok(s, 'Initialized empty Git repository in ' + GS_PATH + '/.git/'); }
-  if (!g) return GS_fail(s, GS_NOTREPO, 128);
+  if (!g && !GS_NOREPO.includes(cmd)) return GS_fail(s, GS_NOTREPO, 128);
   const r = GS_CMDS[cmd](s, g, a);
   if (r && r.err !== undefined && s.exit === 0) s.exit = 1;
   return r;
 }
 
+// Config: two files, as in git. The global one lives with the shell (s.globalCfg), the local one in the repository (g.config).
+// A fresh repository already holds the core.* keys git init writes, and a clone also remote.origin.* and branch.*.
+const GS_CORE = [['core.repositoryformatversion', '0'], ['core.filemode', 'true'], ['core.bare', 'false'], ['core.logallrefupdates', 'true'], ['core.ignorecase', 'true'], ['core.precomposeunicode', 'true']];
+const GS_localCfg = g => [...GS_CORE, ...(g.remote ? [['remote.origin.url', GS_url(g)], ['remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*']] : []), ...Object.keys(g.upstream).sort().flatMap(b => [['branch.' + b + '.remote', 'origin'], ['branch.' + b + '.merge', 'refs/heads/' + b]]), ...Object.entries(g.config)];
+const GS_cfgGet = (s, g, key) => { const hit = (g ? GS_localCfg(g) : []).filter(e => e[0] === key).pop() || Object.entries(s.globalCfg || {}).filter(e => e[0] === key).pop(); return hit ? hit[1] : undefined; };
+// "Section.Sub.Name" is stored as "section.Sub.name": the section and the variable name ignore case, the subsection does not.
+function GS_cfgKey(k) {
+  const i = k.indexOf('.'), j = k.lastIndexOf('.');
+  if (i < 0) return { err: 'error: key does not contain a section: ' + k, code: 1 };
+  if (i === 0) return { err: 'error: key does not contain a section: ' + k, code: 2 };
+  if (j === k.length - 1) return { err: 'error: key does not contain variable name: ' + k, code: 2 };
+  const sec = k.slice(0, i), name = k.slice(j + 1), sub = i === j ? '' : k.slice(i, j);
+  if (!/^[A-Za-z0-9-]+$/.test(sec) || !/^[A-Za-z][A-Za-z0-9-]*$/.test(name)) return { err: 'error: invalid key: ' + k, code: 1 };
+  return { key: sec.toLowerCase() + sub + '.' + name.toLowerCase() };
+}
+// --pretty / --format / --oneline -> { style, fmt, abbrev, tight }. "tight": the extra text (patch, stat) follows the first line with no blank line between, as with --oneline.
+function GS_logFormat(v, isFormat, oneline) {
+  if (oneline && v === undefined) return { style: 'oneline', abbrev: true, tight: true };
+  if (v === undefined) return { style: 'medium' };
+  const m = /^(tformat|format):(.*)$/s.exec(v);
+  if (m) return { style: 'format', fmt: m[2], tight: m[1] === 'format' };
+  if (GS_PRETTY_NAMES.includes(v) || v === 'medium') return { style: v, tight: v === 'oneline' };
+  if (isFormat || /%/.test(v)) return { style: 'format', fmt: v };
+  return { err: 'fatal: invalid --pretty format: ' + v };
+}
+const GS_view = (g, c, o) => o.style === 'format' ? GS_expand(g, c, o.fmt, o) : GS_pretty(g, c, o.style, o);
+const GS_viewWith = (g, c, o, extra, tight) => GS_view(g, c, o) + (extra ? (tight || o.style === 'oneline' ? '\n' : '\n\n') + extra : '');
+// cherry-pick and revert share one engine: replay one commit's change (or its opposite) onto HEAD. A conflict leaves g.op so --continue, --skip, --abort and --quit work.
+function GS_pick(s, g, a, kind) {
+  const cp = kind === 'cherry-pick', word = kind, noRepo = 'error: no cherry-pick or revert in progress\nfatal: ' + word + ' failed';
+  const p = GS_opts(a, { '-x': 'bool', '-n': 'bool', '--no-commit': 'bool', '--abort': 'bool', '--continue': 'bool', '--skip': 'bool', '--quit': 'bool', '--no-edit': 'bool', '-m': 'value', '--mainline': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+  const op = g.op && (g.op.kind === 'cherry-pick' || g.op.kind === 'revert') ? g.op : null, H = GS_head(g);
+  if (p.o['--quit']) { if (op) g.op = null; return GS_ok(s, ''); }
+  if (p.o['--abort'] || p.o['--skip']) { if (!op) return GS_fail(s, noRepo, 128); GS_hardTo(g, H); g.op = null; return GS_ok(s, ''); }
+  if (p.o['--continue']) {
+    if (!op) return GS_fail(s, noRepo, 128);
+    if (Object.keys(g.conflicts).length) return GS_fail(s, GS_UNMERGED + '\n' + Object.keys(g.conflicts).sort().map(x => 'U\t' + x).join('\n'), 128);
+    g.op = null; return GS_ok(s, GS_commitNow(s, g, op.msg, { reflog: op.kind, dated: op.kind === 'cherry-pick' }));
+  }
+  const verb = cp ? 'Cherry-picking' : 'Reverting';
+  if (Object.keys(g.conflicts).length) return GS_fail(s, 'error: ' + verb + ' is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add/rm <file>\'\nhint: as appropriate to mark resolution and make a commit.\nfatal: ' + word + ' failed', 128);
+  if (op) return GS_fail(s, 'error: a cherry-pick or revert is already in progress\nhint: try "git ' + word + ' (--continue | --skip | --abort | --quit)"\nfatal: ' + word + ' failed', 128);
+  const c = GS_commitish(g, p.pos[0] || ''); if (!c) return GS_fail(s, 'fatal: bad revision \'' + (p.pos[0] || '') + '\'', 128);
+  const n = p.o['-m'] || p.o['--mainline'], ps = g.objs[c].parents;
+  if (ps.length > 1 && n === undefined) return GS_fail(s, 'error: commit ' + c + ' is a merge but no -m option was given.\nfatal: ' + word + ' failed', 128);
+  if (n !== undefined && (ps.length < 2 || !(+n >= 1 && +n <= ps.length))) return GS_fail(s, ps.length < 2 ? 'error: mainline was specified but commit ' + c + ' is not a merge.\nfatal: ' + word + ' failed' : 'error: commit ' + c + ' does not have parent ' + n + '\nfatal: ' + word + ' failed', 128);
+  if (GS_dirty(g).length) return GS_fail(s, 'error: your local changes would be overwritten by ' + word + '.\nhint: commit your changes or stash them to proceed.\nfatal: ' + word + ' failed', 128);
+  const par = ps[n === undefined ? 0 : +n - 1] || null, label = cp ? GS_short(c) + ' (' + GS_subj(g, c) + ')' : 'parent of ' + GS_short(c) + ' (' + GS_subj(g, c) + ')';
+  const r = cp ? GS_mergeTrees(g, par, H, c, label) : GS_mergeTrees(g, c, H, par, label);
+  const msg = cp ? g.objs[c].msg + (p.o['-x'] ? '\n\n(cherry picked from commit ' + c + ')' : '') : 'Revert "' + GS_subj(g, c) + '"\n\nThis reverts commit ' + c + (n !== undefined ? ', reversing\nchanges made to ' + par : '') + '.', nocommit = p.o['-n'] || p.o['--no-commit'];
+  if (Object.keys(r.conflicts).length) {
+    GS_checkoutIndexTo(g, H, r.tree); GS_applyConflicts(g, r.tree, r.conflicts); if (!(cp && nocommit)) g.op = { kind, c, orig: H, msg };
+    return GS_fail(s, r.msgs.join('\n') + '\nerror: could not ' + (cp ? 'apply' : 'revert') + ' ' + GS_short(c) + '... ' + GS_subj(g, c) + '\nhint: After resolving the conflicts, mark them with\nhint: "git add/rm <pathspec>", then run\nhint: "git ' + word + ' --continue".\nhint: You can instead skip this commit with "git ' + word + ' --skip".\nhint: To abort and get back to the state before "git ' + word + '",\nhint: run "git ' + word + ' --abort".\nhint: Disable this message with "git config set advice.mergeConflict false"', 1);
+  }
+  if (cp && GS_putTree(g, r.tree) === g.objs[H].tree) return GS_fail(s, 'The previous cherry-pick is now empty, possibly due to conflict resolution.\n(The change is already on this branch.)', 1);
+  g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H);
+  if (nocommit) { if (!cp) g.op = { kind, c, orig: H, msg }; return GS_ok(s, ''); }
+  return GS_ok(s, GS_commitNow(s, g, msg, { reflog: kind, dated: cp }));
+}
+const GS_UNMERGED = 'error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add/rm <file>\'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.';
+// git checkout --ours|--theirs <path>, git restore --ours|--theirs <path>: take one side of a conflicted file. The path stays unmerged until git add.
+function GS_side(s, g, paths, side, checkout) {
+  if (!paths.length) return GS_fail(s, checkout ? 'fatal: \'--ours/--theirs\' needs the paths to check out' : 'fatal: you must specify path(s) to restore', 128);
+  const op = g.op, other = !op ? null : op.kind === 'merge' ? op.theirs : op.kind === 'cherry-pick' ? op.c : op.kind === 'rebase' ? op.current : null;
+  const names = [...new Set(paths.flatMap(x => x === '.' ? Object.keys(g.conflicts) : [x]))];
+  for (const x of names) if (!(x in g.work) && !(x in g.index) && !g.conflicts[x]) return GS_fail(s, 'error: pathspec \'' + x + '\' did not match any file(s) known to git', 1);
+  let n = 0;
+  for (const x of names.filter(y => g.conflicts[y])) {
+    const blob = side === 'ours' ? GS_tree(g, GS_head(g))[x] : other && GS_tree(g, other)[x];
+    if (blob === undefined) return GS_fail(s, 'error: path \'' + x + '\' does not have ' + (side === 'ours' ? 'our' : 'their') + ' version', 1);
+    if (g.work[x] !== GS_text(g, blob)) n++; g.work[x] = GS_text(g, blob); // git counts only the files whose content changed
+  }
+  return GS_ok(s, checkout ? 'Updated ' + n + ' path' + (n === 1 ? '' : 's') + ' from the index' : '');
+}
+// The lab has one fixed clock, so every reflog entry happened at the same moment (and "now" is that moment).
+const GS_DATES = { default: GS_DATESTR, local: GS_DATESTR, iso: '2025-12-06 05:46:40 +0000', 'iso-strict': '2025-12-06T05:46:40+00:00', short: '2025-12-06', unix: String(GS_DATE), raw: GS_DATE + ' +0000', relative: '0 seconds ago' };
+// What an object points at, and which objects nothing points at (git fsck, git gc --prune=now).
+const GS_kids = o => o.type === 'commit' ? [o.tree, ...o.parents] : o.type === 'tree' ? Object.values(o.map) : o.type === 'tag' ? [o.obj] : [];
+function GS_unreachable(g, noReflogs) {
+  const roots = [...Object.values(g.refs), ...Object.values(g.index), ...g.stash.map(e => e.sha), ...(g.detached ? [g.detached] : []), ...Object.keys(g.objs).filter(h => g.objs[h].type === 'commit' && !g.known[h])];
+  if (!noReflogs) roots.push(...g.reflog.map(e => e.sha), ...Object.values(g.blog || {}).flat().map(e => e.sha));
+  const seen = new Set(), st = roots.slice();
+  while (st.length) { const h = st.pop(); if (seen.has(h) || !g.objs[h]) continue; seen.add(h); st.push(...GS_kids(g.objs[h])); }
+  return Object.keys(g.objs).filter(h => !seen.has(h)).sort();
+}
 const GS_CMDS = {
   'hash-object'(s, g, a) {
-    const p = GS_opts(a, { '-w': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const f = p.pos[0]; if (!f) return GS_fail(s, 'usage: git hash-object [-w] <file>', 129);
-    if (g.work[f] === undefined) return GS_fail(s, 'fatal: could not open \'' + f + '\' for reading: No such file or directory', 128);
-    return GS_ok(s, p.o['-w'] ? GS_putBlob(g, g.work[f]) : GS_blobSha(g.work[f]));
+    const p = GS_opts(a, { '-w': 'bool', '-t': 'value', '--stdin': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.o['-w'] && !g) return GS_fail(s, GS_NOTREPO, 128); // hashing needs no repository; writing does
+    const type = p.o['-t'] || 'blob'; if (type !== 'blob') return GS_fail(s, ['commit', 'tree', 'tag'].includes(type) ? '(This lab hashes blobs: git hash-object -t blob.)' : 'fatal: invalid object type "' + type + '"', ['commit', 'tree', 'tag'].includes(type) ? 1 : 128);
+    const files = g ? g.work : s.files, sources = (p.o['--stdin'] ? [s.stdin || ''] : []).concat(p.pos.map(f => files[f]));
+    const miss = p.pos.find(f => files[f] === undefined); if (miss !== undefined) return GS_fail(s, 'fatal: could not open \'' + miss + '\' for reading: No such file or directory', 128);
+    return GS_ok(s, sources.map(x => p.o['-w'] ? GS_putBlob(g, x) : GS_blobSha(x)).join('\n'));
   },
   'cat-file'(s, g, a) {
     const p = GS_opts(a, { '-t': 'bool', '-p': 'bool', '-s': 'bool', '-e': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
@@ -394,31 +525,49 @@ const GS_CMDS = {
     return GS_ok(s, body.replace(/\n$/, ''));
   },
   add(s, g, a) {
-    const p = GS_opts(a, { '-A': 'bool', '--all': 'bool', '-u': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '-A': 'bool', '--all': 'bool', '-u': 'bool', '--update': 'bool', '-f': 'bool', '--force': 'bool', '-v': 'bool', '--verbose': 'bool', '-n': 'bool', '--dry-run': 'bool', '-p': 'bool', '--patch': 'bool', '-i': 'bool', '--interactive': 'bool', '-N': 'bool', '--intent-to-add': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const force = p.o['-f'] || p.o['--force'], dry = p.o['-n'] || p.o['--dry-run'];
+    if (p.o['-p'] || p.o['--patch']) { const c = GS_changes(g); return c.unstaged.length ? GS_fail(s, '(Interactive: git add -p asks about each hunk, and this lab has no prompt. Stage whole files with git add <file>. See the lesson text.)', 1) : GS_ok(s, 'No changes.'); }
+    if (p.o['-i'] || p.o['--interactive']) return GS_fail(s, '(Interactive: git add -i opens a menu, and this lab has no prompt. See the lesson text.)', 1);
+    if (p.o['-N'] || p.o['--intent-to-add']) return GS_fail(s, '(This lab stages whole files: git add <file>. git add -N records only the name, so the file shows up in git diff before it is staged.)', 1);
     let paths = p.pos;
-    if (p.o['-A'] || p.o['--all'] || paths.includes('.')) paths = [...new Set([...Object.keys(g.work), ...Object.keys(g.index), ...Object.keys(g.conflicts)])].filter(x => !(GS_ignoreRule(g, x) && !(x in g.index)));
-    else if (p.o['-u']) paths = Object.keys(g.index);
-    if (!paths.length) return GS_ok(s, 'Nothing specified, nothing added.\nhint: Maybe you wanted to say \'git add .\'?');
+    if (p.o['-A'] || p.o['--all'] || paths.includes('.')) paths = [...new Set([...Object.keys(g.work), ...Object.keys(g.index), ...Object.keys(g.conflicts)])].filter(x => force || !(GS_ignoreRule(g, x) && !(x in g.index)));
+    else if (p.o['-u'] || p.o['--update']) paths = Object.keys(g.index);
+    if (!paths.length) return GS_ok(s, 'Nothing specified, nothing added.\nhint: Maybe you wanted to say \'git add .\'?\nhint: Disable this message with "git config set advice.addEmptyPathspec false"');
     for (const x of paths) if (!(x in g.work) && !(x in g.index)) return GS_fail(s, GS_pathspec(x), 128);
-    const ign = paths.filter(x => x in g.work && !(x in g.index) && GS_ignoreRule(g, x) && p.pos.includes(x));
-    if (ign.length) return GS_fail(s, 'The following paths are ignored by one of your .gitignore files:\n' + ign.join('\n') + '\nhint: Use -f if you really want to add them.', 1);
+    const ign = force ? [] : paths.filter(x => x in g.work && !(x in g.index) && GS_ignoreRule(g, x) && p.pos.includes(x));
+    if (ign.length) return GS_fail(s, 'The following paths are ignored by one of your .gitignore files:\n' + ign.join('\n') + '\nhint: Use -f if you really want to add them.\nhint: Disable this message with "git config set advice.addIgnoredFile false"', 1);
+    const said = [...paths.filter(x => x in g.index).sort(), ...paths.filter(x => !(x in g.index)).sort()].filter(x => x in g.work ? GS_blobSha(g.work[x]) !== g.index[x] : true).map(x => (x in g.work ? 'add' : 'remove') + ' \'' + x + '\'');
+    if (dry) return GS_ok(s, said.join('\n'));
     for (const x of paths) { if (x in g.work) g.index[x] = GS_putBlob(g, g.work[x]); else delete g.index[x]; delete g.conflicts[x]; }
-    return GS_ok(s, '');
+    return GS_ok(s, p.o['-v'] || p.o['--verbose'] ? said.join('\n') : '');
   },
   rm(s, g, a) {
-    const p = GS_opts(a, { '--cached': 'bool', '-r': 'bool', '-f': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    if (!p.pos.length) return GS_fail(s, 'usage: git rm [--cached] <file>...', 129);
-    for (const x of p.pos) if (!(x in g.index)) return GS_fail(s, GS_pathspec(x), 128);
-    for (const x of p.pos) { delete g.index[x]; if (!p.o['--cached']) delete g.work[x]; }
-    return GS_ok(s, p.pos.map(x => 'rm \'' + x + '\'').join('\n'));
+    const p = GS_opts(a, { '--cached': 'bool', '-r': 'bool', '-f': 'bool', '--force': 'bool', '-n': 'bool', '--dry-run': 'bool', '-q': 'bool', '--quiet': 'bool', '--ignore-unmatch': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (!p.pos.length) return GS_fail(s, 'fatal: No pathspec was given. Which files should I remove?', 128);
+    if (p.pos.includes('.') && !p.o['-r']) return GS_fail(s, 'fatal: not removing \'.\' recursively without -r', 128);
+    const names = [...new Set(p.pos.flatMap(x => x === '.' ? Object.keys(g.index) : [x]))].filter(x => x in g.index || !p.o['--ignore-unmatch']);
+    for (const x of names) if (!(x in g.index)) return GS_fail(s, GS_pathspec(x), 128);
+    names.sort();
+    const H = GS_tree(g, GS_head(g)), cached = p.o['--cached'], force = p.o['-f'] || p.o['--force'], both = [], staged = [], local = [];
+    if (!force) for (const x of names) {
+      const st = g.index[x] !== H[x], lo = x in g.work && GS_blobSha(g.work[x]) !== g.index[x];
+      if (st && lo) both.push(x); else if (!cached && st) staged.push(x); else if (!cached && lo) local.push(x);
+    }
+    const list = (xs, what, hint) => 'error: the following ' + (xs.length === 1 ? 'file has ' : 'files have ') + what + ':\n' + xs.map(x => '    ' + x).join('\n') + '\n(' + hint + ')';
+    const problems = [both.length && list(both, 'staged content different from both the\nfile and the HEAD', 'use -f to force removal'), staged.length && list(staged, 'changes staged in the index', 'use --cached to keep the file, or -f to force removal'), local.length && list(local, 'local modifications', 'use --cached to keep the file, or -f to force removal')].filter(Boolean);
+    if (problems.length) return GS_fail(s, problems.join('\n'), 1);
+    if (!p.o['-n'] && !p.o['--dry-run']) for (const x of names) { delete g.index[x]; if (!cached) delete g.work[x]; }
+    return GS_ok(s, p.o['-q'] || p.o['--quiet'] ? '' : names.map(x => 'rm \'' + x + '\'').join('\n'));
   },
   status(s, g, a) {
-    const p = GS_opts(a, { '-s': 'bool', '--short': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '-s': 'bool', '--short': 'bool', '-b': 'bool', '--branch': 'bool', '--porcelain': 'bool', '--ignored': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     s.statused = (s.statused || 0) + 1;
-    return GS_ok(s, GS_status(g, p.o['-s'] || p.o['--short']));
+    return GS_ok(s, GS_status(g, p.o['-s'] || p.o['--short'] || p.o['--porcelain'], { branch: p.o['-b'] || p.o['--branch'], ignored: p.o['--ignored'] }));
   },
   diff(s, g, a) {
-    const p = GS_opts(a, { '--staged': 'bool', '--cached': 'bool', '--stat': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--staged': 'bool', '--cached': 'bool', '--stat': 'bool', '--name-only': 'bool', '--name-status': 'bool', '--numstat': 'bool', '--shortstat': 'bool', '--check': 'bool', '-p': 'bool', '--patch': 'bool', '--word-diff': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.o['--word-diff']) return GS_fail(s, '(This lab prints line diffs only; --word-diff marks changed words as [-old-]{+new+}. See the lesson text.)', 1);
     const staged = p.o['--staged'] || p.o['--cached'];
     let A, B, text;
     const revs = p.pos.filter(x => GS_commitish(g, x)), paths = p.pos.filter(x => !GS_commitish(g, x));
@@ -427,12 +576,26 @@ const GS_CMDS = {
     else if (staged) { A = GS_tree(g, revs[0] ? GS_commitish(g, revs[0]) : GS_head(g)); B = g.index; text = h => GS_text(g, h); }
     else if (revs.length === 1) { A = GS_tree(g, GS_commitish(g, revs[0])); B = {}; for (const x of Object.keys(g.index)) if (x in g.work) B[x] = GS_blobSha(g.work[x]); text = null; }
     else { A = g.index; B = {}; for (const x of Object.keys(g.index)) if (x in g.work) B[x] = GS_blobSha(g.work[x]); text = null; }
-    if (p.o['--stat']) {
+    if (p.o['--stat'] || p.o['--name-only'] || p.o['--name-status'] || p.o['--numstat'] || p.o['--shortstat']) {
       const gg = Object.assign({}, g, { objs: Object.assign({}, g.objs) }), A2 = {}, B2 = {}, keep = x => (!paths.length || paths.includes(x)) && !g.conflicts[x];
       for (const [x, h] of Object.entries(B)) { if (!gg.objs[h]) gg.objs[h] = { type: 'blob', text: g.work[x] }; if (keep(x)) B2[x] = h; }
       for (const [x, h] of Object.entries(A)) if (keep(x) && (text !== null || x in B || !(x in g.work))) A2[x] = h;
       const st = GS_stat(gg, A2, B2); s.diffed = Object.assign(s.diffed || {}, { [staged ? 'staged' : 'work']: true });
+      const files = [...new Set([...Object.keys(A2), ...Object.keys(B2)])].sort().filter(x => A2[x] !== B2[x]);
+      if (p.o['--name-only']) return GS_ok(s, files.join('\n'));
+      if (p.o['--name-status']) return GS_ok(s, files.map(x => (!(x in A2) ? 'A' : !(x in B2) ? 'D' : 'M') + '\t' + x).join('\n'));
+      if (p.o['--numstat']) return GS_ok(s, files.map(x => { const o = GS_lcs(GS_lines(GS_text(gg, A2[x])), GS_lines(GS_text(gg, B2[x]))); return o.filter(y => y[0] === '+').length + '\t' + o.filter(y => y[0] === '-').length + '\t' + x; }).join('\n'));
+      if (p.o['--shortstat']) return GS_ok(s, st.summary);
       return GS_ok(s, st.files ? st.diffstat + '\n' + st.summary : '');
+    }
+    if (p.o['--check']) { // whitespace errors in the lines the diff adds, and conflict markers left in a file
+      const bad = [];
+      for (const x of [...new Set([...Object.keys(A), ...Object.keys(B)])].sort()) {
+        if ((paths.length && !paths.includes(x)) || A[x] === B[x] || !(x in B)) continue;
+        const was = GS_lines(GS_text(g, A[x])), now = GS_lines(text ? GS_text(g, B[x]) : g.work[x]); let ln = 0;
+        for (const op of GS_lcs(was, now)) { if (op[0] !== '-') ln++; if (op[0] !== '+') continue; if (/^(<<<<<<<|=======|>>>>>>>)( |$)/.test(op[1])) bad.push(x + ':' + ln + ': leftover conflict marker'); else if (/[ \t]+$/.test(op[1])) bad.push(x + ':' + ln + ': trailing whitespace.\n+' + op[1]); }
+      }
+      s.exit = bad.length ? 2 : 0; return bad.join('\n');
     }
     const out = [];
     for (const x of [...new Set([...Object.keys(A), ...Object.keys(B)])].sort()) {
@@ -446,95 +609,146 @@ const GS_CMDS = {
     return GS_ok(s, out.join('\n'));
   },
   commit(s, g, a) {
-    const p = GS_opts(a, { '-m': 'value', '--message': 'value', '-a': 'bool', '--all': 'bool', '--amend': 'bool', '--no-edit': 'bool', '--allow-empty': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const H = GS_head(g);
-    if (Object.keys(g.conflicts).length) return GS_fail(s, 'error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add/rm <file>\'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.', 128);
+    const p = GS_opts(a, { '-m': 'value', '--message': 'value', '-a': 'bool', '--all': 'bool', '--amend': 'bool', '--no-edit': 'bool', '--allow-empty': 'bool', '-v': 'bool', '--verbose': 'bool', '-n': 'bool', '--no-verify': 'bool', '--fixup': 'value', '-q': 'bool', '--quiet': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const H = GS_head(g), ms = []; // every -m is one more paragraph of the message
+    a.forEach((x, i) => { if (x === '--message' || /^-[a-zA-Z]*m$/.test(x)) ms.push(a[i + 1]); else if (/^--message=/.test(x)) ms.push(x.slice(10)); });
+    if (p.o['--fixup'] !== undefined) { const fc = GS_commitish(g, p.o['--fixup']); if (!fc) return GS_fail(s, 'fatal: could not lookup commit ' + p.o['--fixup'], 128); ms.length = 0; ms.push('fixup! ' + GS_subj(g, fc)); }
+    if (Object.keys(g.conflicts).length) return GS_fail(s, GS_UNMERGED + '\n' + Object.keys(g.conflicts).sort().map(x => 'U\t' + x).join('\n'), 128);
     if (p.o['--amend'] && !H) return GS_fail(s, 'fatal: You have nothing to amend.', 128);
     if (p.o['-a'] || p.o['--all']) for (const x of Object.keys(g.index)) { if (x in g.work) g.index[x] = GS_putBlob(g, g.work[x]); else delete g.index[x]; }
     if (p.pos.length) { for (const x of p.pos) if (!(x in g.work) && !(x in g.index)) return GS_fail(s, 'error: ' + GS_pathspec(x).replace('fatal: ', ''), 1); }
-    let msg = p.o['-m'] || p.o['--message'];
+    let msg = ms.length ? ms.join('\n\n') : undefined;
     if (msg === undefined && p.o['--amend'] && p.o['--no-edit']) msg = g.objs[H].msg;
-    if (msg === undefined && g.op && g.op.kind === 'merge') msg = g.op.msg;
+    if (msg === undefined && g.op && g.op.kind !== 'rebase') msg = g.op.msg;
     if (msg === undefined) return GS_fail(s, '(No editor in this lab: give the message with -m "…")\nAborting commit due to empty commit message.', 1);
     if (!msg.trim()) return GS_fail(s, 'Aborting commit due to empty commit message.', 1);
     const same = GS_putTree(g, g.index) === (H ? g.objs[H].tree : GS_putTree(g, {}));
-    if (same && !p.o['--amend'] && !p.o['--allow-empty'] && !(g.op && g.op.kind === 'merge')) { s.exit = 1; return { err: GS_status(g, false) }; }
+    if (same && !p.o['--amend'] && !p.o['--allow-empty'] && !g.op) { s.exit = 1; return { err: GS_status(g, false) }; }
     if (g.op && g.op.kind === 'merge') { const op = g.op; g.op = null; return GS_ok(s, GS_commitNow(s, g, msg, { parents: [H, op.theirs], reflog: 'commit (merge)' })); }
     if (g.op && g.op.kind === 'rebase') return GS_fail(s, '(A rebase is in progress: run git rebase --continue to commit and go on.)', 1);
-    return GS_ok(s, GS_commitNow(s, g, msg, { amend: p.o['--amend'] }));
+    if (g.op && g.op.kind !== 'merge') { const op = g.op; g.op = null; return GS_ok(s, GS_commitNow(s, g, msg, { reflog: op.kind, dated: op.kind === 'cherry-pick' })); }
+    const out = GS_commitNow(s, g, msg, { amend: p.o['--amend'] }); return GS_ok(s, p.o['-q'] || p.o['--quiet'] ? '' : out);
   },
   log(s, g, a) {
-    const p = GS_opts(a, { '--oneline': 'bool', '--graph': 'bool', '--all': 'bool', '-n': 'value', '--max-count': 'value', '--decorate': 'bool', '--stat': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const H = GS_head(g);
+    const dd = a.indexOf('--'), post = dd < 0 ? [] : a.slice(dd + 1);
+    const p = GS_opts(dd < 0 ? a : a.slice(0, dd), { '--oneline': 'bool', '--graph': 'bool', '--all': 'bool', '-n': 'value', '--max-count': 'value', '--decorate': 'bool', '--no-decorate': 'bool', '--stat': 'bool', '-p': 'bool', '--patch': 'bool', '--name-only': 'bool', '--name-status': 'bool', '--grep': 'value', '--author': 'value', '-i': 'bool', '--regexp-ignore-case': 'bool', '--pretty': 'value', '--format': 'value', '--abbrev-commit': 'bool', '--reverse': 'bool', '--first-parent': 'bool', '--merges': 'bool', '--no-merges': 'bool', '-s': 'bool', '--no-patch': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const H = GS_head(g), paths = post.slice();
     let tips = [], excl = [];
-    for (const r of p.pos) { const m = /^(.*)\.\.(.*)$/.exec(r); if (m) { const x = GS_commitish(g, m[1] || 'HEAD'), y = GS_commitish(g, m[2] || 'HEAD'); if (!x || !y) return GS_fail(s, GS_badRev(r), 128); excl.push(x); tips.push(y); } else { const c = GS_commitish(g, r); if (!c) return GS_fail(s, GS_badRev(r), 128); tips.push(c); } }
+    for (const r of p.pos) {
+      const m = /^(.*)\.\.(.*)$/.exec(r), c = !m && GS_commitish(g, r);
+      if (m) { const x = GS_commitish(g, m[1] || 'HEAD'), y = GS_commitish(g, m[2] || 'HEAD'); if (!x || !y) return GS_fail(s, GS_badRev(r), 128); excl.push(x); tips.push(y); }
+      else if (c) tips.push(c); else if (!post.length && (r in g.work || r in g.index)) paths.push(r); else return GS_fail(s, GS_badRev(r), 128);
+    }
     if (p.o['--all']) tips = tips.concat(Object.values(g.refs).map(h => GS_peel(g, h)).filter(h => g.objs[h] && g.objs[h].type === 'commit'));
-    if (!tips.length && !p.pos.length) { if (!H) return GS_fail(s, 'fatal: your current branch \'' + g.head + '\' does not have any commits yet', 128); tips = [H]; }
+    if (!tips.length && !p.pos.some(r => !paths.includes(r))) { if (!H) return GS_fail(s, 'fatal: your current branch \'' + g.head + '\' does not have any commits yet', 128); tips = [H]; }
     if (p.o['--all'] && H) tips.push(H);
-    let list = GS_revList(g, tips, excl); if (p.o['--graph']) list = GS_topo(g, list); const n = p.o['-n'] || p.o['--max-count']; if (n !== undefined) list = list.slice(0, +n);
+    let list = GS_revList(g, tips, excl);
+    if (p.o['--first-parent']) { const keep = new Set(); const X = new Set(); for (const e of excl) for (const x of GS_anc(g, e)) X.add(x); for (let c of tips) while (c && !X.has(c) && !keep.has(c)) { keep.add(c); c = g.objs[c].parents[0]; } list = list.filter(c => keep.has(c)); }
+    if (p.o['--merges']) list = list.filter(c => g.objs[c].parents.length > 1); if (p.o['--no-merges']) list = list.filter(c => g.objs[c].parents.length < 2);
+    if (paths.length) list = list.filter(c => { const A = GS_tree(g, g.objs[c].parents[0]), B = GS_tree(g, c); return paths.some(x => A[x] !== B[x]); });
+    const ic = p.o['-i'] || p.o['--regexp-ignore-case'], rx = (pat, fb) => { try { return new RegExp(pat, ic ? 'i' : ''); } catch (e) { return fb; } };
+    if (p.o['--grep'] !== undefined) { const r = rx(p.o['--grep']); list = list.filter(c => r.test(g.objs[c].msg)); }
+    if (p.o['--author'] !== undefined) { const r = rx(p.o['--author']); list = list.filter(c => r.test(GS_WHO)); }
+    if (p.o['--graph']) list = GS_topo(g, list); const n = p.o['-n'] || p.o['--max-count']; if (n !== undefined) list = list.slice(0, +n);
+    if (p.o['--reverse']) list.reverse();
     s.logged = (s.logged || 0) + 1; if (p.o['--graph']) s.graphed = true; if (p.o['--all']) s.loggedAll = true;
-    const one = c => GS_short(c) + GS_decor(g, c) + ' ' + GS_subj(g, c);
-    if (p.o['--oneline']) return GS_ok(s, p.o['--graph'] ? GS_graph(g, list, one) : list.map(one).join('\n'));
-    if (p.o['--graph']) return GS_ok(s, GS_graph(g, list, c => GS_long(g, c, true).replace(/\n/g, '\n|   ')));
-    return GS_ok(s, list.map(c => GS_long(g, c, true) + (p.o['--stat'] ? '\n\n' + GS_showStat(g, c) : '')).join('\n\n'));
+    const f = GS_logFormat(p.o['--pretty'] ?? p.o['--format'], p.o['--format'] !== undefined, !!p.o['--oneline']); if (f.err) return GS_fail(s, f.err, 128);
+    const opt = { decorate: !p.o['--no-decorate'], abbrev: f.abbrev || !!p.o['--abbrev-commit'], style: f.style, fmt: f.fmt };
+    if (p.o['--graph']) return GS_ok(s, GS_graph(g, list, c => GS_view(g, c, opt).replace(/\n/g, f.style === 'oneline' ? '\n' : '\n|   ')));
+    const extra = c => { if (p.o['-s'] || p.o['--no-patch']) return ''; if (g.objs[c].parents.length > 1 && !p.o['--stat']) return ''; if (p.o['--name-only']) return GS_changed(g, c).map(x => x[1]).join('\n'); if (p.o['--name-status']) return GS_changed(g, c).map(x => x[0] + '\t' + x[1]).join('\n'); return [p.o['--stat'] ? GS_showStat(g, c) : '', p.o['-p'] || p.o['--patch'] ? GS_patch(g, c) : ''].filter(Boolean).join('\n\n'); };
+    const sepTail = f.tight && opt.style === 'format'; // --pretty=format: puts a blank line after a commit that has a stat or patch
+    return GS_ok(s, list.map(c => { const x = extra(c); return GS_viewWith(g, c, opt, x, f.tight) + (sepTail && x ? '\n' : ''); }).join(f.tight || opt.style === 'format' ? '\n' : '\n\n').replace(/\n+$/, ''));
   },
   show(s, g, a) {
-    const p = GS_opts(a, { '--stat': 'bool', '--oneline': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--stat': 'bool', '--oneline': 'bool', '-s': 'bool', '--no-patch': 'bool', '--name-only': 'bool', '--name-status': 'bool', '--pretty': 'value', '--format': 'value', '--abbrev-commit': 'bool', '--no-decorate': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     const rev = p.pos[0] || 'HEAD', c = GS_commitish(g, rev);
     if (!c) { const h = GS_resolve(g, rev, false); if (h && g.objs[h].type === 'blob') return GS_ok(s, g.objs[h].text.replace(/\n$/, '')); return GS_fail(s, GS_badRev(rev), 128); }
-    const P = g.objs[c].parents[0], A = GS_tree(g, P), B = GS_tree(g, c);
-    const body = p.o['--stat'] ? GS_showStat(g, c) : [...new Set([...Object.keys(A), ...Object.keys(B)])].sort().filter(x => A[x] !== B[x]).map(x => GS_fileDiff(x, GS_text(g, A[x]), GS_text(g, B[x]), A[x], B[x])).join('\n');
-    return GS_ok(s, (p.o['--oneline'] ? GS_short(c) + GS_decor(g, c) + ' ' + GS_subj(g, c) : GS_long(g, c, true)) + (body ? '\n\n' + body : ''));
+    const f = GS_logFormat(p.o['--pretty'] ?? p.o['--format'], p.o['--format'] !== undefined, !!p.o['--oneline']); if (f.err) return GS_fail(s, f.err, 128);
+    const opt = { decorate: !p.o['--no-decorate'], abbrev: f.abbrev || !!p.o['--abbrev-commit'], style: f.style, fmt: f.fmt };
+    const x = p.o['-s'] || p.o['--no-patch'] ? '' : p.o['--name-only'] ? GS_changed(g, c).map(y => y[1]).join('\n') : p.o['--name-status'] ? GS_changed(g, c).map(y => y[0] + '\t' + y[1]).join('\n') : p.o['--stat'] ? GS_showStat(g, c) : GS_patch(g, c);
+    return GS_ok(s, GS_viewWith(g, c, opt, x, f.tight));
   },
   branch(s, g, a) {
-    const p = GS_opts(a, { '-d': 'bool', '-D': 'bool', '--delete': 'bool', '-v': 'bool', '-vv': 'bool', '-a': 'bool', '--all': 'bool', '-r': 'bool', '-m': 'bool', '--show-current': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const H = GS_head(g), br = Object.keys(g.refs).filter(r => r.startsWith('refs/heads/')).map(r => r.slice(11)).sort();
-    if (p.o['--show-current']) return GS_ok(s, g.detached ? '' : g.head);
-    if (p.o['-d'] || p.o['-D'] || p.o['--delete']) {
-      const n = p.pos[0]; if (!n) return GS_fail(s, 'fatal: branch name required', 128);
-      if (!g.refs['refs/heads/' + n]) return GS_fail(s, 'error: branch \'' + n + '\' not found', 1);
-      if (!g.detached && n === g.head) return GS_fail(s, 'error: cannot delete branch \'' + n + '\' used by worktree at \'' + GS_PATH + '\'', 1);
-      const tip = g.refs['refs/heads/' + n];
-      if (!p.o['-D'] && !GS_isAnc(g, tip, H)) return GS_fail(s, 'error: the branch \'' + n + '\' is not fully merged\nhint: If you are sure you want to delete it, run \'git branch -D ' + n + '\'\nhint: Disable this message with "git config set advice.forceDeleteBranch false"', 1);
-      delete g.refs['refs/heads/' + n]; delete g.upstream[n];
-      return GS_ok(s, 'Deleted branch ' + n + ' (was ' + GS_short(tip) + ').');
+    const p = GS_opts(a, { '-d': 'bool', '-D': 'bool', '--delete': 'bool', '-v': 'bool', '-vv': 'bool', '-a': 'bool', '--all': 'bool', '-r': 'bool', '--remotes': 'bool', '-m': 'bool', '-M': 'bool', '--move': 'bool', '-c': 'bool', '-C': 'bool', '--copy': 'bool', '-f': 'bool', '--force': 'bool', '-l': 'bool', '--list': 'bool', '--show-current': 'bool', '-u': 'value', '--set-upstream-to': 'value', '--unset-upstream': 'bool', '--merged': 'bool', '--no-merged': 'bool', '--contains': 'bool', '--no-contains': 'bool', '-t': 'bool', '--track': 'bool', '--no-track': 'bool', '-q': 'bool', '--quiet': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const o = p.o, H = GS_head(g), heads = () => Object.keys(g.refs).filter(r => r.startsWith('refs/heads/')).map(r => r.slice(11)).sort(), br = heads(), remote = o['-r'] || o['--remotes'];
+    if (o['--show-current']) return GS_ok(s, g.detached ? '' : g.head);
+    const track = (name, up) => { g.upstream[name] = up; return 'branch \'' + name + '\' set up to track \'' + up + '\'.'; };
+    // git branch -u <upstream> [<branch>]: point a branch at the remote-tracking branch it follows
+    if (o['-u'] !== undefined || o['--set-upstream-to'] !== undefined) {
+      const up = o['-u'] ?? o['--set-upstream-to'], name = p.pos[0] || (g.detached ? null : g.head);
+      if (!name || !g.refs['refs/heads/' + name]) return GS_fail(s, 'fatal: branch \'' + (name || 'HEAD') + '\' does not exist', 128);
+      if (!g.refs['refs/remotes/' + up]) return GS_fail(s, 'fatal: the requested upstream branch \'' + up + '\' does not exist\nhint:\nhint: If you are planning on basing your work on an upstream\nhint: branch that already exists at the remote, you may need to\nhint: run "git fetch" to retrieve it.\nhint:\nhint: If you are planning to push out a new local branch that\nhint: will track its remote counterpart, you may want to use\nhint: "git push -u" to set the upstream config as you push.\nhint: Disable this message with "git config set advice.setUpstreamFailure false"', 128);
+      return GS_ok(s, track(name, up));
     }
-    if (p.o['-m']) {
-      const [x, y] = p.pos.length === 1 ? [g.head, p.pos[0]] : p.pos; if (!x || !y || !g.refs['refs/heads/' + x]) return GS_fail(s, 'error: refname refs/heads/' + (x || '') + ' not found', 1);
-      if (g.refs['refs/heads/' + y]) return GS_fail(s, 'fatal: a branch named \'' + y + '\' already exists', 128);
-      g.refs['refs/heads/' + y] = g.refs['refs/heads/' + x]; delete g.refs['refs/heads/' + x]; if (g.head === x) g.head = y; return GS_ok(s, '');
+    if (o['--unset-upstream']) { const name = p.pos[0] || g.head; if (!g.refs['refs/heads/' + name]) return GS_fail(s, 'fatal: branch \'' + name + '\' does not exist', 128); if (!g.upstream[name]) return GS_fail(s, 'fatal: branch \'' + name + '\' has no upstream information', 128); delete g.upstream[name]; return GS_ok(s, ''); }
+    if (o['-d'] || o['-D'] || o['--delete']) {
+      if (!p.pos.length) return GS_fail(s, 'fatal: branch name required', 128);
+      const out = []; let bad = false;
+      for (const n of p.pos) {
+        if (remote) { const ref = 'refs/remotes/' + n; if (!g.refs[ref]) { out.push('error: remote-tracking branch \'' + n + '\' not found'); bad = true; continue; } out.push('Deleted remote-tracking branch ' + n + ' (was ' + GS_short(g.refs[ref]) + ').'); delete g.refs[ref]; continue; }
+        if (!g.refs['refs/heads/' + n]) { out.push('error: branch \'' + n + '\' not found'); bad = true; continue; }
+        if (!g.detached && n === g.head) { out.push('error: cannot delete branch \'' + n + '\' used by worktree at \'' + GS_PATH + '\''); bad = true; continue; }
+        const tip = g.refs['refs/heads/' + n];
+        if (!o['-D'] && !GS_isAnc(g, tip, H)) { out.push('error: the branch \'' + n + '\' is not fully merged\nhint: If you are sure you want to delete it, run \'git branch -D ' + n + '\'\nhint: Disable this message with "git config set advice.forceDeleteBranch false"'); bad = true; continue; }
+        delete g.refs['refs/heads/' + n]; delete g.upstream[n]; delete (g.blog || {})[n];
+        out.push('Deleted branch ' + n + ' (was ' + GS_short(tip) + ').');
+      }
+      return bad ? GS_fail(s, out.join('\n'), 1) : GS_ok(s, out.join('\n'));
     }
-    if (p.pos.length) {
-      const n = p.pos[0], start = p.pos[1] ? GS_commitish(g, p.pos[1]) : H;
-      if (!/^[A-Za-z0-9][\w./-]*$/.test(n) || /\.\.|\/$|\.lock$/.test(n)) return GS_fail(s, 'fatal: \'' + n + '\' is not a valid branch name', 128);
-      if (!H && !p.pos[1]) return GS_fail(s, 'fatal: not a valid object name: \'' + g.head + '\'', 128);
-      if (!start) return GS_fail(s, 'fatal: not a valid object name: \'' + p.pos[1] + '\'', 128);
-      if (g.refs['refs/heads/' + n]) return GS_fail(s, 'fatal: a branch named \'' + n + '\' already exists', 128);
-      g.refs['refs/heads/' + n] = start; return GS_ok(s, '');
+    const force = o['-f'] || o['--force'];
+    if (o['-m'] || o['-M'] || o['--move'] || o['-c'] || o['-C'] || o['--copy']) {
+      const copy = o['-c'] || o['-C'] || o['--copy'], hard = o['-M'] || o['-C'] || force, [x, y] = p.pos.length === 1 ? [g.head, p.pos[0]] : p.pos;
+      if (!x || !y || !g.refs['refs/heads/' + x]) return GS_fail(s, x && p.pos.length ? 'fatal: no branch named \'' + x + '\'' : 'fatal: branch name required', 128);
+      if (x !== y && g.refs['refs/heads/' + y] && !hard) return GS_fail(s, 'fatal: a branch named \'' + y + '\' already exists', 128);
+      if (x === y) return GS_ok(s, '');
+      g.refs['refs/heads/' + y] = g.refs['refs/heads/' + x]; g.blog = g.blog || {};
+      if (g.upstream[x]) g.upstream[y] = g.upstream[x];
+      if (copy) { g.blog[y] = (g.blog[x] || []).slice(); GS_blog(g, y, g.refs['refs/heads/' + y], 'Branch: copied refs/heads/' + x + ' to refs/heads/' + y); return GS_ok(s, ''); }
+      delete g.refs['refs/heads/' + x]; delete g.upstream[x]; g.blog[y] = g.blog[x] || []; delete g.blog[x]; GS_blog(g, y, g.refs['refs/heads/' + y], 'Branch: renamed refs/heads/' + x + ' to refs/heads/' + y);
+      if (g.head === x && !g.detached) { g.head = y; g.reflog.unshift({ sha: g.refs['refs/heads/' + y], msg: 'Branch: renamed refs/heads/' + x + ' to refs/heads/' + y }); }
+      return GS_ok(s, '');
     }
-    const w = Math.max(0, ...br.map(b => b.length)), rows = [];
-    if (g.detached) rows.push('* (HEAD detached at ' + GS_short(H) + ')');
-    for (const b of br) { const c = g.refs['refs/heads/' + b], cur = !g.detached && b === g.head; let row = (cur ? '* ' : '  ') + (p.o['-v'] || p.o['-vv'] ? b.padEnd(w) + ' ' + GS_short(c) + (p.o['-vv'] && g.upstream[b] ? ' [' + g.upstream[b] + GS_aheadTag(g, b) + ']' : '') + ' ' + GS_subj(g, c) : b); rows.push(row); }
-    if (p.o['-a'] || p.o['--all'] || p.o['-r']) { if (p.o['-r']) rows.length = 0; for (const r of Object.keys(g.refs).filter(r => r.startsWith('refs/remotes/')).sort()) rows.push('  ' + (p.o['-r'] ? '' : 'remotes/') + r.slice(13)); }
-    return GS_ok(s, rows.join('\n'));
+    const filter = o['--merged'] || o['--no-merged'] || o['--contains'] || o['--no-contains'], listing = o['-l'] || o['--list'] || filter || o['-a'] || o['--all'] || remote || o['-v'] || o['-vv'];
+    if (p.pos.length && !(o['-l'] || o['--list'] || filter)) { // create
+      const n = p.pos[0], startName = p.pos[1], start = startName ? GS_commitish(g, startName) : H;
+      if (!/^[A-Za-z0-9][\w./-]*$/.test(n) || /\.\.|\/$|\.lock$/.test(n)) return GS_fail(s, 'fatal: \'' + n + '\' is not a valid branch name' + (/[*?]/.test(n) ? '\nhint: See \'git help check-ref-format\'\nhint: Disable this message with "git config set advice.refSyntax false"' : ''), 128);
+      if (!H && !startName) return GS_fail(s, 'fatal: not a valid object name: \'' + g.head + '\'', 128);
+      if (!start) return GS_fail(s, 'fatal: not a valid object name: \'' + startName + '\'', 128);
+      if (g.refs['refs/heads/' + n]) { if (!force) return GS_fail(s, 'fatal: a branch named \'' + n + '\' already exists', 128); if (!g.detached && n === g.head) return GS_fail(s, 'fatal: cannot force update the branch \'' + n + '\' used by worktree at \'' + GS_PATH + '\'', 128); }
+      g.refs['refs/heads/' + n] = start; GS_blog(g, n, start, 'branch: Created from ' + (startName || 'HEAD'));
+      return GS_ok(s, startName && g.refs['refs/remotes/' + startName] && !o['--no-track'] && !force ? track(n, startName) : '');
+    }
+    // listing: -a / -r add the remote-tracking branches, --merged / --contains filter, a pattern narrows
+    const filt = o['--merged'] ? 'merged' : o['--no-merged'] ? 'no-merged' : o['--contains'] ? 'contains' : o['--no-contains'] ? 'no-contains' : null, pos = p.pos.slice();
+    let pivot = H;
+    if (filt && pos.length) { pivot = GS_commitish(g, pos[0]); if (!pivot) return GS_fail(s, 'fatal: malformed object name ' + pos[0], 128); pos.shift(); }
+    const pats = pos.map(x => new RegExp('^' + x.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'));
+    let rows = [];
+    if (!remote) for (const b of br) rows.push({ name: b, tip: g.refs['refs/heads/' + b], cur: !g.detached && b === g.head, local: true });
+    if (o['-a'] || o['--all'] || remote) for (const r of Object.keys(g.refs).filter(r => r.startsWith('refs/remotes/')).sort()) rows.push({ name: (remote ? '' : 'remotes/') + r.slice(13), tip: g.refs[r] });
+    if (filt) rows = rows.filter(r => (filt === 'merged' ? GS_isAnc(g, r.tip, pivot) : filt === 'no-merged' ? !GS_isAnc(g, r.tip, pivot) : filt === 'contains' ? GS_isAnc(g, pivot, r.tip) : !GS_isAnc(g, pivot, r.tip)));
+    if (pats.length) rows = rows.filter(r => pats.some(x => x.test(r.name)));
+    if (g.detached && !remote && !filt && !pats.length) rows.unshift({ name: '(HEAD detached at ' + GS_short(H) + ')', tip: H, cur: true });
+    const verbose = o['-v'] || o['-vv'], w = Math.max(0, ...rows.map(r => r.name.length));
+    return GS_ok(s, rows.map(r => (r.cur ? '* ' : '  ') + (verbose ? r.name.padEnd(w) + ' ' + GS_short(r.tip) + (r.local && g.upstream[r.name] ? (o['-vv'] ? ' [' + g.upstream[r.name] + GS_aheadTag(g, r.name) + ']' : GS_aheadTag(g, r.name) === ': gone' ? ' [gone]' : '') : '') + ' ' + GS_subj(g, r.tip) : r.name)).join('\n'));
   },
   switch(s, g, a) {
     const p = GS_opts(a, { '-c': 'value', '-C': 'value', '--create': 'value', '--detach': 'bool', '-d': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     const H = GS_head(g), nw = p.o['-c'] || p.o['--create'] || p.o['-C'];
-    if (g.op) return GS_fail(s, 'fatal: cannot switch branch while ' + (g.op.kind === 'merge' ? 'merging' : 'rebasing') + '\nConsider "git ' + g.op.kind + ' --quit" or "git worktree add".', 128);
+    if (g.op) return GS_fail(s, 'fatal: cannot switch branch while ' + { merge: 'merging', rebase: 'rebasing', 'cherry-pick': 'cherry-picking', revert: 'reverting' }[g.op.kind] + '\nConsider "git ' + g.op.kind + ' --quit" or "git worktree add".', 128);
     if (nw) {
       const start = p.pos[0] ? GS_commitish(g, p.pos[0]) : H;
       if (g.refs['refs/heads/' + nw] && !p.o['-C']) return GS_fail(s, 'fatal: a branch named \'' + nw + '\' already exists', 128);
       if (p.pos[0] && !start) return GS_fail(s, 'fatal: invalid reference: ' + p.pos[0], 128);
       const bl = start && start !== H ? GS_blocked(g, start, 'checkout') : null; if (bl) return GS_fail(s, bl, 1);
       if (start && start !== H) GS_checkout(g, H, start);
-      if (start) g.refs['refs/heads/' + nw] = start;
+      if (start) { g.refs['refs/heads/' + nw] = start; GS_blog(g, nw, start, 'branch: Created from ' + (p.pos[0] || 'HEAD')); }
       const from = g.detached ? GS_short(H) : g.head; g.detached = null; g.head = nw;
       if (start) GS_log(g, start, 'checkout: moving from ' + from + ' to ' + nw);
       let up = ''; if (p.pos[0] && /^origin\//.test(p.pos[0])) { g.upstream[nw] = p.pos[0]; up = 'branch \'' + nw + '\' set up to track \'' + p.pos[0] + '\'.\n'; }
       return GS_ok(s, up + 'Switched to a new branch \'' + nw + '\'');
     }
-    let name = p.pos[0]; if (!name) return GS_fail(s, 'fatal: missing branch or commit argument', 128);
+    let name = p.pos[0] || (p.o['--detach'] || p.o['-d'] ? 'HEAD' : undefined); if (!name) return GS_fail(s, 'fatal: missing branch or commit argument', 128);
     if (name === '-') { const prev = g.reflog.find(e => /^checkout: moving from /.test(e.msg)); if (!prev) return GS_fail(s, 'fatal: invalid reference: @{-1}', 128); name = /moving from (\S+) to/.exec(prev.msg)[1]; }
     if (p.o['--detach'] || p.o['-d']) {
       const c = GS_commitish(g, name); if (!c) return GS_fail(s, 'fatal: invalid reference: ' + name, 128);
@@ -544,7 +758,7 @@ const GS_CMDS = {
       return GS_ok(s, lost + prev + 'HEAD is now at ' + GS_short(c) + ' ' + GS_subj(g, c));
     }
     let target = g.refs['refs/heads/' + name], up = '';
-    if (!target && g.refs['refs/remotes/origin/' + name]) { target = g.refs['refs/remotes/origin/' + name]; g.refs['refs/heads/' + name] = target; g.upstream[name] = 'origin/' + name; up = 'branch \'' + name + '\' set up to track \'origin/' + name + '\'.\n'; GS_checkout(g, H, target); const from = g.detached ? GS_short(H) : g.head; g.detached = null; g.head = name; GS_log(g, target, 'checkout: moving from ' + from + ' to ' + name); return GS_ok(s, up + 'Switched to a new branch \'' + name + '\''); }
+    if (!target && g.refs['refs/remotes/origin/' + name]) { target = g.refs['refs/remotes/origin/' + name]; g.refs['refs/heads/' + name] = target; g.upstream[name] = 'origin/' + name; GS_blog(g, name, target, 'branch: Created from refs/remotes/origin/' + name); up = 'branch \'' + name + '\' set up to track \'origin/' + name + '\'.\n'; GS_checkout(g, H, target); const from = g.detached ? GS_short(H) : g.head; g.detached = null; g.head = name; GS_log(g, target, 'checkout: moving from ' + from + ' to ' + name); return GS_ok(s, up + 'Switched to a new branch \'' + name + '\''); }
     if (!target) return GS_fail(s, GS_commitish(g, name) ? 'fatal: a branch is expected, got commit \'' + name + '\'\nhint: If you want to detach HEAD at the commit, try again with the --detach option.' : 'fatal: invalid reference: ' + name, 128);
     if (!g.detached && name === g.head) return GS_ok(s, 'Already on \'' + name + '\'' + (GS_track(g, name) ? '\n' + GS_track(g, name).split('\n')[0] : ''));
     const bl = GS_blocked(g, target, 'checkout'); if (bl) return GS_fail(s, bl, 1);
@@ -554,6 +768,7 @@ const GS_CMDS = {
     return GS_ok(s, lost + prev + 'Switched to branch \'' + name + '\'' + (GS_track(g, name) ? '\n' + GS_track(g, name) : ''));
   },
   checkout(s, g, a) {
+    if (a.includes('--ours') || a.includes('--theirs')) return GS_side(s, g, a.filter(x => !/^--(ours|theirs)$/.test(x) && x !== '--'), a.includes('--ours') ? 'ours' : 'theirs', true);
     if (a[0] === '--' || (a.length === 1 && a[0] in g.index && !g.refs['refs/heads/' + a[0]])) {
       const ps = a.filter(x => x !== '--'), n = ps.filter(x => x in g.index && g.work[x] !== GS_text(g, g.index[x])).length, r = GS_CMDS.restore(s, g, ps);
       return r && r.err ? r : GS_ok(s, 'Updated ' + n + ' path' + (n === 1 ? '' : 's') + ' from the index');
@@ -567,8 +782,10 @@ const GS_CMDS = {
     return GS_CMDS.switch(s, g, a);
   },
   restore(s, g, a) {
-    const p = GS_opts(a, { '--staged': 'bool', '-S': 'bool', '--worktree': 'bool', '-W': 'bool', '--source': 'value', '-s': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--staged': 'bool', '-S': 'bool', '--worktree': 'bool', '-W': 'bool', '--source': 'value', '-s': 'value', '--ours': 'bool', '--theirs': 'bool', '-p': 'bool', '--patch': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.o['-p'] || p.o['--patch']) return GS_fail(s, '(Interactive: git restore -p asks about each hunk, and this lab has no prompt. See the lesson text.)', 1);
     if (!p.pos.length) return GS_fail(s, 'fatal: you must specify path(s) to restore', 128);
+    if (p.o['--ours'] || p.o['--theirs']) return GS_side(s, g, p.pos, p.o['--ours'] ? 'ours' : 'theirs', false);
     const staged = p.o['--staged'] || p.o['-S'], work = p.o['--worktree'] || p.o['-W'] || !staged, src = p.o['--source'] || p.o['-s'];
     const S = src ? GS_commitish(g, src) : null; if (src && !S) return GS_fail(s, 'fatal: could not resolve ' + src, 128);
     const H = GS_tree(g, GS_head(g));
@@ -580,7 +797,7 @@ const GS_CMDS = {
     return GS_ok(s, '');
   },
   reset(s, g, a) {
-    const p = GS_opts(a, { '--soft': 'bool', '--mixed': 'bool', '--hard': 'bool', '-q': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--soft': 'bool', '--mixed': 'bool', '--hard': 'bool', '--keep': 'bool', '-q': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     const H = GS_head(g); if (!H) return GS_fail(s, GS_badRev(p.pos[0] || 'HEAD'), 128);
     const first = p.pos[0], c = first ? GS_commitish(g, first) : H;
     if (first && !c) {
@@ -588,6 +805,17 @@ const GS_CMDS = {
       return GS_fail(s, GS_badRev(first), 128);
     }
     if (g.op) { if (!p.o['--hard']) return GS_fail(s, '(Finish or abort the ' + g.op.kind + ' first: git ' + g.op.kind + ' --abort)', 1); g.op = null; }
+    if (p.o['--keep'] && !p.o['--hard'] && !p.o['--soft']) { // like --hard, but never throws local changes away: it stops at the first file it would have to overwrite
+      const A = GS_tree(g, H), T = GS_tree(g, c);
+      for (const x of Object.keys(g.index).concat(Object.keys(T)).filter((y, i, l) => l.indexOf(y) === i).sort()) {
+        if (A[x] === T[x]) continue;
+        const stagedHere = g.index[x] !== A[x], modified = x in g.index && g.work[x] !== GS_text(g, g.index[x]);
+        if (stagedHere || modified) return GS_fail(s, 'error: Entry \'' + x + '\' ' + (stagedHere ? 'would be overwritten by merge. Cannot merge.' : 'not uptodate. Cannot merge.') + '\nfatal: Could not reset index file to revision \'' + (first || 'HEAD') + '\'.', 128);
+      }
+      for (const x of Object.keys(A)) if (A[x] !== T[x]) { if (x in T) { g.index[x] = T[x]; g.work[x] = GS_text(g, T[x]); } else { delete g.index[x]; delete g.work[x]; } }
+      for (const x of Object.keys(T)) if (!(x in A)) { g.index[x] = T[x]; g.work[x] = GS_text(g, T[x]); }
+      g.index = Object.assign({}, T); g.orig = H; GS_setHead(g, c); GS_log(g, c, 'reset: moving to ' + (first || 'HEAD')); return GS_ok(s, ''); // staged edits in other files become unstaged
+    }
     g.orig = H; GS_setHead(g, c); GS_log(g, c, 'reset: moving to ' + (first || 'HEAD'));
     if (p.o['--soft']) return GS_ok(s, '');
     if (p.o['--hard']) { GS_hardTo(g, c); return GS_ok(s, 'HEAD is now at ' + GS_short(c) + ' ' + GS_subj(g, c)); }
@@ -595,47 +823,36 @@ const GS_CMDS = {
     const un = GS_changes(g).unstaged;
     return GS_ok(s, un.length ? 'Unstaged changes after reset:\n' + un.map(([k, x]) => k + '\t' + x).join('\n') : '');
   },
-  revert(s, g, a) {
-    const p = GS_opts(a, { '--no-edit': 'bool', '-n': 'bool', '--no-commit': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const c = GS_commitish(g, p.pos[0] || ''); if (!c) return GS_fail(s, 'fatal: bad revision \'' + (p.pos[0] || '') + '\'', 128);
-    if (g.objs[c].parents.length > 1) return GS_fail(s, 'error: commit ' + c + ' is a merge but no -m option was given.\nfatal: revert failed', 128);
-    if (GS_dirty(g).length) return GS_fail(s, 'error: your local changes would be overwritten by revert.\nhint: commit your changes or stash them to proceed.\nfatal: revert failed', 128);
-    const H = GS_head(g), r = GS_mergeTrees(g, c, H, g.objs[c].parents[0] || null, 'parent of ' + GS_short(c) + ' (' + GS_subj(g, c) + ')');
-    if (Object.keys(r.conflicts).length) { GS_applyConflicts(g, r.tree, r.conflicts); return GS_fail(s, r.msgs.join('\n') + '\nerror: could not revert ' + GS_short(c) + '... ' + GS_subj(g, c) + '\nhint: After resolving the conflicts, mark them with\nhint: "git add/rm <pathspec>", then run\nhint: "git revert --continue".\n(This lab stops here: reset with git reset --hard HEAD.)', 1); }
-    g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H);
-    return GS_ok(s, GS_commitNow(s, g, 'Revert "' + GS_subj(g, c) + '"\n\nThis reverts commit ' + c + '.', { reflog: 'revert' }));
-  },
-  'cherry-pick'(s, g, a) {
-    const p = GS_opts(a, { '-x': 'bool', '--abort': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const c = GS_commitish(g, p.pos[0] || ''); if (!c) return GS_fail(s, 'fatal: bad revision \'' + (p.pos[0] || '') + '\'', 128);
-    if (GS_dirty(g).length) return GS_fail(s, 'error: your local changes would be overwritten by cherry-pick.\nhint: commit your changes or stash them to proceed.\nfatal: cherry-pick failed', 128);
-    const H = GS_head(g), r = GS_mergeTrees(g, g.objs[c].parents[0] || null, H, c, GS_short(c) + ' (' + GS_subj(g, c) + ')');
-    if (Object.keys(r.conflicts).length) { GS_applyConflicts(g, r.tree, r.conflicts); return GS_fail(s, r.msgs.join('\n') + '\nerror: could not apply ' + GS_short(c) + '... ' + GS_subj(g, c) + '\n(This lab stops here: reset with git reset --hard HEAD.)', 1); }
-    if (GS_putTree(g, r.tree) === g.objs[H].tree) return GS_fail(s, 'The previous cherry-pick is now empty, possibly due to conflict resolution.\n(The change is already on this branch.)', 1);
-    g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H);
-    return GS_ok(s, GS_commitNow(s, g, g.objs[c].msg + (p.o['-x'] ? '\n\n(cherry picked from commit ' + c + ')' : ''), { reflog: 'cherry-pick', dated: true }));
-  },
+  revert(s, g, a) { return GS_pick(s, g, a, 'revert'); },
+  'cherry-pick'(s, g, a) { return GS_pick(s, g, a, 'cherry-pick'); },
   merge(s, g, a) {
-    const p = GS_opts(a, { '--no-ff': 'bool', '--ff-only': 'bool', '--abort': 'bool', '--continue': 'bool', '-m': 'value', '--squash': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const H = GS_head(g);
+    const p = GS_opts(a, { '--no-ff': 'bool', '--ff-only': 'bool', '--abort': 'bool', '--continue': 'bool', '-m': 'value', '--squash': 'bool', '--no-commit': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const H = GS_head(g), squash = p.o['--squash'], SQ = 'Squash commit -- not updating HEAD';
     if (p.o['--abort']) { if (!g.op || g.op.kind !== 'merge') return GS_fail(s, 'fatal: There is no merge to abort (MERGE_HEAD missing).', 128); g.op = null; GS_hardTo(g, H); return GS_ok(s, ''); }
     if (p.o['--continue']) return GS_CMDS.commit(s, g, []);
-    if (g.op) return GS_fail(s, g.op.kind === 'merge' ? 'error: Merging is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add/rm <file>\'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.' : '(A rebase is in progress: finish it first.)', 128);
+    if (g.op && g.op.kind === 'rebase') return GS_fail(s, '(A rebase is in progress: finish it first.)', 128);
+    if (Object.keys(g.conflicts).length) return GS_fail(s, 'error: Merging is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add/rm <file>\'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.', 128);
+    if (g.op) return GS_fail(s, g.op.kind === 'merge' ? 'fatal: You have not concluded your merge (MERGE_HEAD exists).\nPlease, commit your changes before you merge.' : 'fatal: You have not concluded your ' + g.op.kind + ' (' + (g.op.kind === 'revert' ? 'REVERT_HEAD' : 'CHERRY_PICK_HEAD') + ' exists).\nPlease, commit your changes before you merge.', 128);
     const name = p.pos[0]; if (!name) return GS_fail(s, 'fatal: No remote for the current branch.', 128);
     const T = GS_commitish(g, name); if (!T) return GS_fail(s, 'merge: ' + name + ' - not something we can merge', 1);
     if (GS_isAnc(g, T, H)) return GS_ok(s, 'Already up to date.');
     const base = GS_base(g, H, T), label = name;
     if (base === H && !p.o['--no-ff']) {
       const bl = GS_blocked(g, T, 'merge'); if (bl) return GS_fail(s, bl, 1);
-      const st = GS_stat(g, GS_tree(g, H), GS_tree(g, T)); GS_checkout(g, H, T); GS_setHead(g, T); GS_log(g, T, 'merge ' + name + ': Fast-forward');
-      return GS_ok(s, 'Updating ' + GS_short(H) + '..' + GS_short(T) + '\nFast-forward\n' + st.diffstat + '\n' + st.summary + (st.modes.length ? '\n' + st.modes.join('\n') : ''));
+      const st = GS_stat(g, GS_tree(g, H), GS_tree(g, T)); GS_checkout(g, H, T);
+      if (!squash) { GS_setHead(g, T); GS_log(g, T, 'merge ' + name + ': Fast-forward'); } else { for (const x of Object.keys(GS_tree(g, H))) if (!(x in GS_tree(g, T))) delete g.index[x]; }
+      return GS_ok(s, 'Updating ' + GS_short(H) + '..' + GS_short(T) + '\nFast-forward\n' + (squash ? SQ + '\n' : '') + st.diffstat + '\n' + st.summary + (st.modes.length ? '\n' + st.modes.join('\n') : ''));
     }
     if (p.o['--ff-only']) return GS_fail(s, 'fatal: Not possible to fast-forward, aborting.', 128);
     const bl = GS_blocked(g, T, 'merge'); if (bl) return GS_fail(s, bl, 1);
-    const r = GS_mergeTrees(g, base, H, T, label), msg = p.o['-m'] || 'Merge branch \'' + name.replace(/^origin\//, '') + '\'' + (name.startsWith('origin/') ? ' of ' + GS_URL.replace(/\.git$/, '') : '') + (g.head !== 'main' && !g.detached ? ' into ' + g.head : '');
+    const r = GS_mergeTrees(g, base, H, T, label), msg = p.o['-m'] || 'Merge branch \'' + name.replace(/^origin\//, '') + '\'' + (name.startsWith('origin/') ? ' of ' + GS_url(g).replace(/\.git$/, '') : '') + (g.head !== 'main' && !g.detached ? ' into ' + g.head : '');
     if (Object.keys(r.conflicts).length) {
-      GS_checkoutIndexTo(g, H, r.tree); GS_applyConflicts(g, r.tree, r.conflicts); g.op = { kind: 'merge', theirs: T, msg: msg + '\n\n# Conflicts:\n' + Object.keys(r.conflicts).sort().map(x => '#\t' + x).join('\n') };
-      return GS_fail(s, r.msgs.join('\n') + '\nAutomatic merge failed; fix conflicts and then commit the result.', 1);
+      GS_checkoutIndexTo(g, H, r.tree); GS_applyConflicts(g, r.tree, r.conflicts); if (!squash) g.op = { kind: 'merge', theirs: T, msg: msg + '\n\n# Conflicts:\n' + Object.keys(r.conflicts).sort().map(x => '#\t' + x).join('\n') };
+      return GS_fail(s, r.msgs.join('\n') + (squash ? '\n' + SQ : '') + '\nAutomatic merge failed; fix conflicts and then commit the result.', 1);
+    }
+    if (squash || p.o['--no-commit']) { // stop with the merged result staged: --squash forgets the second parent, --no-commit keeps it
+      g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H); if (!squash) g.op = { kind: 'merge', theirs: T, msg };
+      return GS_ok(s, r.msgs.concat(['Automatic merge went well; stopped before committing as requested']).concat(squash ? [SQ] : []).join('\n'));
     }
     const before = GS_tree(g, H); g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H);
     const c = GS_putCommit(g, g.index, [H, T], msg); GS_setHead(g, c); GS_log(g, c, 'merge ' + name + ': Merge made by the \'ort\' strategy.');
@@ -643,7 +860,7 @@ const GS_CMDS = {
     return GS_ok(s, r.msgs.concat(['Merge made by the \'ort\' strategy.']).join('\n') + (st.diffstat ? '\n' + st.diffstat + '\n' + st.summary : '') + (st.modes.length ? '\n' + st.modes.join('\n') : ''));
   },
   rebase(s, g, a) {
-    const p = GS_opts(a, { '--continue': 'bool', '--abort': 'bool', '--skip': 'bool', '-i': 'bool', '--interactive': 'bool', '--onto': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--continue': 'bool', '--abort': 'bool', '--skip': 'bool', '-i': 'bool', '--interactive': 'bool', '--onto': 'value', '--autosquash': 'bool', '--no-autosquash': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     if (p.o['-i'] || p.o['--interactive']) return GS_fail(s, '(Interactive rebase opens an editor with a todo list: pick, reword, edit, squash, fixup, drop. This lab has no editor; see the lesson text.)', 1);
     const op = g.op && g.op.kind === 'rebase' ? g.op : null;
     if (p.o['--abort']) { if (!op) return GS_fail(s, 'fatal: no rebase in progress', 128); GS_hardTo(g, op.orig); g.detached = null; g.head = op.branch; g.refs['refs/heads/' + op.branch] = op.orig; g.op = null; GS_log(g, op.orig, 'rebase (abort): returning to refs/heads/' + op.branch); return GS_ok(s, ''); }
@@ -656,29 +873,48 @@ const GS_CMDS = {
       const r = GS_replay(s, g, op); return r.err ? GS_fail(s, out + r.err, 1) : GS_ok(s, out + r.out);
     }
     if (op) return GS_fail(s, 'fatal: It seems that there is already a rebase-merge directory, and\nI wonder if you are in the middle of another rebase.\n(Use git rebase --continue or git rebase --abort.)', 128);
+    if (Object.keys(g.conflicts).length) return GS_fail(s, Object.keys(g.conflicts).sort().map(x => x + ': needs merge').join('\n') + '\nerror: cannot rebase: You have unstaged changes.\nerror: additionally, your index contains uncommitted changes.\nerror: Please commit or stash them.', 1);
     if (g.op) return GS_fail(s, 'error: cannot rebase: You have unmerged files.', 128);
-    if (g.detached) return GS_fail(s, '(This lab rebases branches: switch to one first.)', 1);
-    const up = p.pos[0] || (g.upstream[g.head] || null); if (!up) return GS_fail(s, 'There is no tracking information for the current branch.\nPlease specify which branch you want to rebase against.', 1);
+    const [upArg, brArg] = p.pos, labDetached = '(This lab rebases branches: switch to one first.)';
+    if (g.detached && !brArg) return GS_fail(s, labDetached, 1);
+    const up = upArg || (g.upstream[g.head] || null); if (!up) return GS_fail(s, 'There is no tracking information for the current branch.\nPlease specify which branch you want to rebase against.', 1);
     const U = GS_commitish(g, up); if (!U) return GS_fail(s, 'fatal: invalid upstream \'' + up + '\'', 128);
+    const N = p.o['--onto'] ? GS_commitish(g, p.o['--onto']) : U; if (!N) return GS_fail(s, 'fatal: Does not point to a valid commit \'' + p.o['--onto'] + '\'', 128);
+    if (brArg && !g.refs['refs/heads/' + brArg]) return GS_fail(s, GS_commitish(g, brArg) ? labDetached : 'fatal: no such branch/commit \'' + brArg + '\'', brArg && GS_commitish(g, brArg) ? 1 : 128);
     if (GS_dirty(g).length) return GS_fail(s, 'error: cannot rebase: You have unstaged changes.\nerror: Please commit or stash them.', 1);
-    const H = GS_head(g), base = GS_base(g, H, U);
-    if (GS_isAnc(g, U, H)) return GS_ok(s, 'Current branch ' + g.head + ' is up to date.');
+    // git rebase <upstream> <branch> switches to <branch> first, then rebases it
+    const br = brArg || g.head, H = g.refs['refs/heads/' + br], base = GS_base(g, H, U);
+    if (GS_isAnc(g, U, H) && N === U && !p.o['--autosquash']) { if (brArg) { const same = !g.detached && g.head === br; GS_checkout(g, GS_head(g), H); g.detached = null; g.head = br; for (let i = same ? 2 : 1; i--;) GS_log(g, H, 'rebase: checkout ' + br); } return GS_ok(s, 'Current branch ' + br + ' is up to date.'); }
     const todo = []; let x = H; while (x && x !== base) { if (g.objs[x].parents.length === 1) todo.unshift(x); x = g.objs[x].parents[0]; }
     const upPatches = new Set(GS_revList(g, [U], [base]).map(c => GS_patchId(g, c)));
-    const plan = todo.filter(c => !upPatches.has(GS_patchId(g, c)));
-    const o2 = { kind: 'rebase', onto: U, branch: g.head, orig: H, todo: plan, current: null, n: 0, total: plan.length };
-    g.orig = H; GS_checkout(g, H, U); g.detached = U; GS_log(g, U, 'rebase (start): checkout ' + up); g.op = o2;
+    let plan = todo.filter(c => !upPatches.has(GS_patchId(g, c))); const fixups = {};
+    if (p.o['--autosquash'] || (GS_cfgGet(s, g, 'rebase.autosquash') === 'true' && !p.o['--no-autosquash'])) { // "fixup! <subject>" commits move right after the commit they fix, and melt into it
+      for (const c of plan.slice()) { const m = /^fixup! (.*)$/.exec(GS_subj(g, c)); if (!m) continue; const want = m[1].replace(/^(fixup|squash)! /, ''), at = plan.findIndex(x => x !== c && !fixups[x] && (GS_subj(g, x).startsWith(want) || x.startsWith(want))); if (at < 0) continue; plan.splice(plan.indexOf(c), 1); let j = plan.findIndex(x => x !== c && !fixups[x] && (GS_subj(g, x).startsWith(want) || x.startsWith(want))) + 1; while (fixups[plan[j]]) j++; plan.splice(j, 0, c); fixups[c] = true; }
+    }
+    const o2 = { kind: 'rebase', onto: N, branch: br, orig: H, todo: plan, current: null, n: 0, total: plan.length, fixups };
+    if (brArg) { GS_checkout(g, GS_head(g), H); g.detached = null; g.head = br; }
+    g.orig = H; GS_checkout(g, H, N); g.detached = N; GS_log(g, N, 'rebase (start): checkout ' + (p.o['--onto'] || up)); g.op = o2;
     const r = GS_replay(s, g, o2); return r.err ? GS_fail(s, r.err, 1) : GS_ok(s, r.out);
   },
   reflog(s, g, a) {
-    const n = a[0] === '-n' ? +a[1] : a.length && /^-\d+$/.test(a[0]) ? +a[0].slice(1) : Infinity;
-    if (a.length && !['show', 'HEAD', '-n'].includes(a[0]) && !/^-\d+$/.test(a[0]) && !(a[0] === '-n')) return GS_fail(s, 'error: unknown subcommand: `' + a[0] + '\'', 129);
+    const args = a[0] === 'show' ? a.slice(1) : a; let n = Infinity, ref = 'HEAD', date = null;
+    if (['expire', 'delete', 'drop', 'exists'].includes(args[0])) return GS_fail(s, '(This lab has git reflog [show] [<ref>] [-n <number>]: it keeps every entry.)', 1);
+    for (let i = 0; i < args.length; i++) {
+      const x = args[i];
+      if (x === '-n' || x === '--max-count') { n = +args[++i]; if (args[i] === undefined || !(n >= 0)) return GS_fail(s, 'fatal: \'' + (args[i] ?? '') + '\': not a non-negative integer', 128); }
+      else if (/^-\d+$/.test(x)) n = +x.slice(1); else if (/^--max-count=\d+$/.test(x)) n = +x.slice(12); else if (x === '--oneline' || x === '--') continue;
+      else if (/^--date=/.test(x)) { date = x.slice(7); if (!(date in GS_DATES)) return GS_fail(s, 'fatal: unknown date format ' + date, 128); }
+      else if (/^-/.test(x)) return GS_fail(s, 'error: unknown option `' + x.replace(/^-+/, '') + '\'', 129); else ref = x;
+    }
+    const br = /^(?:refs\/heads\/)?(.+)$/.exec(ref)[1], isHead = ref === 'HEAD' || ref === '@';
+    if (!isHead && !g.refs['refs/heads/' + br] && !GS_resolve(g, ref)) return GS_fail(s, GS_badRev(ref), 128);
     s.refloged = true;
-    return GS_ok(s, g.reflog.slice(0, n).map((e, i) => GS_short(e.sha) + GS_decor(g, e.sha) + ' HEAD@{' + i + '}: ' + e.msg).join('\n'));
+    const log = isHead ? g.reflog : (g.blog || {})[br] || [], label = isHead ? 'HEAD' : ref;
+    return GS_ok(s, log.slice(0, n).map((e, i) => GS_short(e.sha) + GS_decor(g, e.sha) + ' ' + label + '@{' + (date ? GS_DATES[date] : i) + '}: ' + e.msg).join('\n'));
   },
   stash(s, g, a) {
     const sub = a[0] && !/^-/.test(a[0]) ? a[0] : 'push', rest = a[0] === sub ? a.slice(1) : a;
-    const H = GS_head(g), top = () => g.stash[0];
+    const H = GS_head(g);
     if (sub === 'push' || sub === 'save') {
       const p = GS_opts(rest, { '-m': 'value', '--message': 'value', '-u': 'bool', '--include-untracked': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
       if (!H) return GS_fail(s, 'You do not have the initial commit yet', 1);
@@ -695,16 +931,37 @@ const GS_CMDS = {
       return GS_ok(s, 'Saved working directory and index state ' + label);
     }
     if (sub === 'list') return GS_ok(s, g.stash.map((e, i) => 'stash@{' + i + '}: ' + e.label).join('\n'));
-    if (sub === 'show') { const e = top(); if (!e) return GS_fail(s, 'No stash entries found.', 128); const A = GS_tree(g, H), B = {}; for (const [x, t] of Object.entries(e.work)) if (t !== undefined) B[x] = GS_putBlob(g, t); const st = GS_stat(g, A, B); return GS_ok(s, st.diffstat + '\n' + st.summary); }
-    if (sub === 'drop' || sub === 'clear') { if (!top()) return GS_fail(s, 'No stash entries found.', 128); if (sub === 'clear') { g.stash = []; return GS_ok(s, ''); } const e = g.stash.shift(); return GS_ok(s, 'Dropped refs/stash@{0} (' + e.sha + ')'); }
+    // <stash> is "stash@{n}" or just n; no argument means the newest entry
+    const pick = arg => {
+      if (arg === undefined && !g.stash.length) return { err: GS_fail(s, 'No stash entries found.', 128) };
+      const m = arg === undefined ? ['', '0'] : /^(?:stash@\{)?(\d+)\}?$/.exec(arg);
+      if (!m || !g.stash.length) return { err: GS_fail(s, 'error: ' + arg + ' is not a valid reference', 128) };
+      if (+m[1] >= g.stash.length) return { err: GS_fail(s, 'fatal: log for \'stash\' only has ' + g.stash.length + ' entr' + (g.stash.length === 1 ? 'y' : 'ies'), 128) };
+      return { i: +m[1], e: g.stash[+m[1]] };
+    };
+    if (sub === 'show') {
+      const r = pick(rest.find(x => !/^-/.test(x))); if (r.err) return r.err;
+      const A = GS_tree(g, g.objs[r.e.sha].parents[0]), B = GS_tree(g, r.e.sha);
+      if (rest.includes('-p') || rest.includes('--patch')) return GS_ok(s, [...new Set([...Object.keys(A), ...Object.keys(B)])].sort().filter(x => A[x] !== B[x]).map(x => GS_fileDiff(x, GS_text(g, A[x]), GS_text(g, B[x]), A[x], B[x])).join('\n'));
+      const st = GS_stat(g, A, B); return GS_ok(s, st.diffstat + '\n' + st.summary);
+    }
+    if (sub === 'clear') { g.stash = []; return GS_ok(s, ''); }
+    if (sub === 'drop') { const r = pick(rest[0]); if (r.err) return r.err; g.stash.splice(r.i, 1); return GS_ok(s, 'Dropped refs/stash@{' + r.i + '} (' + r.e.sha + ')'); }
     if (sub === 'pop' || sub === 'apply') {
-      const e = top(); if (!e) return GS_fail(s, 'No stash entries found.', 128);
-      const clash = Object.keys(e.work).filter(x => g.work[x] !== undefined && GS_dirty(g).includes(x)); if (clash.length) return GS_fail(s, 'error: Your local changes to the following files would be overwritten by merge:\n' + clash.map(x => '\t' + x).join('\n') + '\nPlease commit your changes or stash them before you merge.\nAborting\nThe stash entry is kept in case you need it again.', 1);
-      for (const [x, t] of Object.entries(e.work)) { if (t === undefined) delete g.work[x]; else g.work[x] = t; }
-      for (const [x, t] of Object.entries(e.untracked)) g.work[x] = t;
-      for (const x of Object.keys(e.index)) if (!(x in g.index)) g.index[x] = e.index[x];
-      let out = GS_status(g, false);
-      if (sub === 'pop') { g.stash.shift(); out += '\nDropped refs/stash@{0} (' + e.sha + ')'; }
+      const r = pick(rest.find(x => !/^-/.test(x))); if (r.err) return r.err; const e = r.e, kept = sub === 'pop' ? '\nThe stash entry is kept in case you need it again.' : '', stat = after => GS_status(g, false) + (after && GS_changes(g).staged.length ? '\n' : '') + after; // git ends a status that has no summary line with a blank line
+      const base = g.objs[e.sha].parents[0], B0 = GS_tree(g, base), T0 = GS_tree(g, e.sha);
+      // a file the stash changes must be clean here, or git refuses before touching anything
+      if (Object.keys(g.conflicts).length) return GS_fail(s, 'error: could not write index\n' + Object.keys(g.conflicts).sort().map(x => x + ': needs merge').join('\n'), 128);
+      const HT0 = GS_tree(g, H), clash = GS_dirty(g).filter(x => (B0[x] !== T0[x] || !(x in T0)) && g.work[x] !== GS_text(g, T0[x]) && HT0[x] === B0[x]);
+      if (clash.length) return GS_fail(s, 'error: Your local changes to the following files would be overwritten by merge:\n' + clash.map(x => '\t' + x).join('\n') + '\nPlease commit your changes or stash them before you merge.\nAborting\n' + stat(kept), 128);
+      const m = GS_mergeTrees(g, base, H, e.sha, 'Stashed changes', 'Updated upstream'), conflicted = Object.keys(m.conflicts).length, HT = GS_tree(g, H);
+      for (const x of Object.keys(HT)) if (!(x in m.tree) && !m.conflicts[x]) { delete g.work[x]; if (conflicted) delete g.index[x]; }
+      for (const [x, h] of Object.entries(m.tree)) { if (m.conflicts[x]) continue; g.work[x] = GS_text(g, h); if (conflicted || !(x in HT)) g.index[x] = h; } // a clean pop leaves edits unstaged; new files and a conflicted pop stage them
+      for (const [x, tx] of Object.entries(e.untracked)) g.work[x] = tx;
+      if (conflicted) { GS_applyConflicts(g, m.tree, m.conflicts); return GS_fail(s, m.msgs.join('\n') + '\n' + stat(kept), 1); }
+      const drop = sub === 'pop' ? '\nDropped refs/stash@{' + r.i + '} (' + e.sha + ')' : '';
+      if (sub === 'pop') g.stash.splice(r.i, 1);
+      const out = (m.msgs.length ? m.msgs.join('\n') + '\n' : '') + stat(drop);
       s.popped = true;
       return GS_ok(s, out);
     }
@@ -712,18 +969,32 @@ const GS_CMDS = {
   },
   bisect(s, g, a) { return GS_bisect(s, g, a); },
   remote(s, g, a) {
-    if (!g.remote && (!a.length || a[0] === '-v')) return GS_ok(s, '');
-    if (!g.remote) return GS_fail(s, '(This lab supports git remote and git remote -v.)', 129);
-    if (a[0] === '-v') return GS_ok(s, 'origin\t' + GS_URL + ' (fetch)\norigin\t' + GS_URL + ' (push)');
-    if (!a.length) return GS_ok(s, 'origin');
-    return GS_fail(s, '(This lab supports git remote and git remote -v.)', 129);
+    const sub = a[0] && !/^-/.test(a[0]) ? a[0] : null, rest = sub ? a.slice(1) : a, only = n => n === 'origin' ? null : '(This lab has one remote, called origin.)';
+    if (!sub) { const p = GS_opts(rest, { '-v': 'bool', '--verbose': 'bool' }); if (p.err) return GS_fail(s, p.err, 129); if (!g.remote) return GS_ok(s, ''); return GS_ok(s, p.o['-v'] || p.o['--verbose'] ? 'origin\t' + GS_url(g) + ' (fetch)\norigin\t' + GS_url(g) + ' (push)' : 'origin'); }
+    if (sub === 'add') {
+      const [name, url] = GS_opts(rest, {}).pos; if (!name || !url || rest.length !== 2) return GS_fail(s, 'usage: git remote add [<options>] <name> <url>\n\n    -f, --[no-]fetch      fetch the remote branches\n    --[no-]tags           import all tags and associated objects when fetching\n                          or do not fetch any tag at all (--no-tags)\n    -t, --[no-]track <branch>\n                          branch(es) to track\n    -m, --[no-]master <branch>\n                          master branch\n    --[no-]mirror[=(push|fetch)]\n                          set up remote as a mirror to push to or fetch from\n', 129);
+      if (g.remote && name === 'origin') return GS_fail(s, 'error: remote origin already exists.', 3);
+      if (only(name)) return GS_fail(s, only(name), 1);
+      g.remote = { refs: {}, url }; return GS_ok(s, '');
+    }
+    if (sub === 'remove' || sub === 'rm') {
+      const n = rest[0]; if (!n || !g.remote || n !== 'origin') return GS_fail(s, 'error: No such remote: \'' + (n || '') + '\'', 2);
+      for (const r of Object.keys(g.refs).filter(x => x.startsWith('refs/remotes/origin/'))) delete g.refs[r];
+      for (const b of Object.keys(g.upstream)) delete g.upstream[b]; g.remote = null; return GS_ok(s, '');
+    }
+    if (sub === 'get-url' || sub === 'set-url') {
+      const [n, url] = rest; if (!g.remote || n !== 'origin') return GS_fail(s, 'error: No such remote \'' + (n || '') + '\'', 2);
+      if (sub === 'get-url') return GS_ok(s, GS_url(g)); if (!url) return GS_fail(s, 'usage: git remote set-url [--push] <name> <newurl> [<oldurl>]\n   or: git remote set-url --add <name> <newurl>\n   or: git remote set-url --delete <name> <url>\n', 129); g.remote.url = url; return GS_ok(s, '');
+    }
+    if (['rename', 'show', 'prune', 'update', 'set-head', 'set-branches'].includes(sub)) return GS_fail(s, '(This lab supports git remote [-v], add, remove, get-url and set-url.)', 1);
+    return GS_fail(s, 'error: unknown subcommand: `' + sub + '\'\nusage: git remote [-v | --verbose]\n   or: git remote add [-t <branch>] [-m <master>] [-f] [--tags | --no-tags] [--mirror=<fetch|push>] <name> <url>', 129);
   },
   fetch(s, g, a) {
-    const p = GS_opts(a, { '--prune': 'bool', '-p': 'bool', '--all': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '--prune': 'bool', '-p': 'bool', '--all': 'bool', '-t': 'bool', '--tags': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     if (!g.remote) return GS_fail(s, 'fatal: No remote repository specified.  Please, specify either a URL or a\nremote name from which new revisions should be fetched.', 128);
     if (p.pos[0] && p.pos[0] !== 'origin') return GS_fail(s, 'fatal: \'' + p.pos[0] + '\' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.', 128);
     s.fetched = (s.fetched || 0) + 1;
-    return GS_ok(s, GS_fetch(g));
+    return GS_ok(s, GS_fetch(g, p.o['--prune'] || p.o['-p']));
   },
   pull(s, g, a) {
     const p = GS_opts(a, { '--rebase': 'bool', '-r': 'bool', '--no-rebase': 'bool', '--ff-only': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
@@ -735,46 +1006,77 @@ const GS_CMDS = {
     s.pulled = (s.pulled || 0) + 1;
     if (GS_isAnc(g, R, H)) return GS_ok(s, pre + 'Already up to date.');
     if (GS_isAnc(g, H, R)) { const r = GS_CMDS.merge(s, g, [u]); return r && r.err ? r : GS_ok(s, pre + r); }
-    const mode = p.o['--rebase'] || p.o['-r'] ? 'rebase' : p.o['--no-rebase'] ? 'merge' : p.o['--ff-only'] ? 'ff' : g.config['pull.rebase'] === 'true' ? 'rebase' : g.config['pull.rebase'] === 'false' ? 'merge' : g.config['pull.ff'] === 'only' ? 'ff' : null;
+    const mode = p.o['--rebase'] || p.o['-r'] ? 'rebase' : p.o['--no-rebase'] ? 'merge' : p.o['--ff-only'] ? 'ff' : GS_cfgGet(s, g, 'pull.rebase') === 'true' ? 'rebase' : GS_cfgGet(s, g, 'pull.rebase') === 'false' ? 'merge' : GS_cfgGet(s, g, 'pull.ff') === 'only' ? 'ff' : null;
     if (mode === 'ff') return GS_fail(s, pre + 'fatal: Not possible to fast-forward, aborting.', 128);
     if (!mode) return GS_fail(s, pre + 'hint: You have divergent branches and need to specify how to reconcile them.\nhint: You can do so by running one of the following commands sometime before\nhint: your next pull:\nhint:\nhint:   git config pull.rebase false  # merge\nhint:   git config pull.rebase true   # rebase\nhint:   git config pull.ff only       # fast-forward only\nhint:\nhint: You can replace "git config" with "git config --global" to set a default\nhint: preference for all repositories. You can also pass --rebase, --no-rebase,\nhint: or --ff-only on the command line to override the configured default per\nhint: invocation.\nfatal: Need to specify how to reconcile divergent branches.', 128);
     const r = mode === 'rebase' ? GS_CMDS.rebase(s, g, [u]) : GS_CMDS.merge(s, g, [u]);
     return r && r.err !== undefined ? GS_fail(s, pre + r.err, s.exit || 1) : GS_ok(s, pre + r);
   },
   push(s, g, a) {
-    const p = GS_opts(a, { '-u': 'bool', '--set-upstream': 'bool', '-f': 'bool', '--force': 'bool', '--force-with-lease': 'bool', '--tags': 'bool', '--delete': 'bool', '-d': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const p = GS_opts(a, { '-u': 'bool', '--set-upstream': 'bool', '-f': 'bool', '--force': 'bool', '--force-with-lease': 'bool', '--force-if-includes': 'bool', '--tags': 'bool', '--delete': 'bool', '-d': 'bool', '-n': 'bool', '--dry-run': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
     if (!g.remote) return GS_fail(s, 'fatal: No configured push destination.', 128);
     const remote = p.pos[0] || 'origin';
     if (remote !== 'origin') return GS_fail(s, 'fatal: \'' + remote + '\' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.', 128);
+    const dry = p.o['-n'] || p.o['--dry-run'], to0 = 'To ' + GS_url(g) + '\n', failed = '\nerror: failed to push some refs to \'' + GS_url(g) + '\'';
+    if (p.o['--delete'] || p.o['-d'] || /^:./.test(p.pos[1] || '')) { // git push origin --delete <name>, or the old spelling git push origin :<name>
+      const names = p.o['--delete'] || p.o['-d'] ? p.pos.slice(1) : [p.pos[1].slice(1)]; if (!names.length) return GS_fail(s, 'fatal: --delete doesn\'t make sense without any refs', 128);
+      const refs = names.map(n => ['refs/heads/' + n, 'refs/tags/' + n].find(r => g.remote.refs[r])), gone = names.findIndex((n, i) => !refs[i]);
+      if (gone >= 0) return GS_fail(s, 'error: unable to delete \'' + names[gone] + '\': remote ref does not exist' + failed, 1);
+      if (!dry) refs.forEach(r => { delete g.remote.refs[r]; delete g.refs['refs/remotes/origin/' + r.slice(11)]; });
+      return GS_ok(s, to0 + names.map(n => ' - [deleted]         ' + n).join('\n'));
+    }
+    const tagRef = p.pos[1] && g.refs['refs/tags/' + p.pos[1].replace(/^refs\/tags\//, '')] && !g.refs['refs/heads/' + p.pos[1]] ? 'refs/tags/' + p.pos[1].replace(/^refs\/tags\//, '') : null;
+    if (p.o['--tags'] || tagRef) {
+      const names = tagRef ? [tagRef] : Object.keys(g.refs).filter(r => r.startsWith('refs/tags/')).sort(), fresh = names.filter(r => g.remote.refs[r] !== g.refs[r]), clash = fresh.filter(r => g.remote.refs[r]);
+      if (!fresh.length) return GS_ok(s, 'Everything up-to-date');
+      if (clash.length) return GS_fail(s, to0 + clash.map(r => ' ! ' + '[rejected]'.padEnd(18) + r.slice(10) + ' -> ' + r.slice(10) + ' (already exists)').join('\n') + failed + '\nhint: Updates were rejected because the tag already exists in the remote.', 1);
+      if (!dry) fresh.forEach(r => { g.remote.refs[r] = g.refs[r]; });
+      return GS_ok(s, to0 + fresh.map(r => ' * ' + '[new tag]'.padEnd(18) + r.slice(10) + ' -> ' + r.slice(10)).join('\n'));
+    }
     if (g.detached && !p.pos[1]) return GS_fail(s, 'fatal: You are not currently on a branch.\nTo push the history leading to the current (detached HEAD)\nstate now, use\n\n    git push origin HEAD:<name-of-remote-branch>\n', 128);
-    const br = p.pos[1] || g.head, L = g.refs['refs/heads/' + br];
-    if (!L) return GS_fail(s, 'error: src refspec ' + br + ' does not match any\nerror: failed to push some refs to \'' + GS_URL + '\'', 1);
-    const setUp = p.o['-u'] || p.o['--set-upstream'];
+    const br = p.pos[1] === 'HEAD' && !g.detached ? g.head : p.pos[1] || g.head, L = g.refs['refs/heads/' + br];
+    if (!L) return GS_fail(s, 'error: src refspec ' + br + ' does not match any\nerror: failed to push some refs to \'' + GS_url(g) + '\'', 1);
+    const setUp = p.o['-u'] || p.o['--set-upstream'], src = p.pos[1] === 'HEAD' ? 'HEAD' : br;
     if (!p.pos[1] && !g.upstream[br] && !setUp) return GS_fail(s, 'fatal: The current branch ' + br + ' has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin ' + br + '\n\nTo have this happen automatically for branches without a tracking\nupstream, see \'push.autoSetupRemote\' in \'git help config\'.\n', 128);
     s.pushTries = (s.pushTries || 0) + 1;
-    const R = g.remote.refs['refs/heads/' + br], track = g.refs['refs/remotes/origin/' + br], to = 'To ' + GS_URL + '\n';
-    const done = line => { g.remote.refs['refs/heads/' + br] = L; g.refs['refs/remotes/origin/' + br] = L; let up = ''; if (setUp) { g.upstream[br] = 'origin/' + br; up = '\nbranch \'' + br + '\' set up to track \'origin/' + br + '\'.'; } s.pushed = (s.pushed || 0) + 1; return GS_ok(s, to + line + up); };
+    const R = g.remote.refs['refs/heads/' + br], track = g.refs['refs/remotes/origin/' + br], to = 'To ' + GS_url(g) + '\n';
+    const done = line => { if (dry) return GS_ok(s, to + line); g.remote.refs['refs/heads/' + br] = L; g.refs['refs/remotes/origin/' + br] = L; let up = ''; if (setUp) { g.upstream[br] = 'origin/' + br; up = '\nbranch \'' + br + '\' set up to track \'origin/' + br + '\'.'; } s.pushed = (s.pushed || 0) + 1; return GS_ok(s, to + line + up); };
     const pad = (x, y) => x.padEnd(18) + y;
-    if (!R) return done(' * ' + pad('[new branch]', br + ' -> ' + br));
+    if (!R) return done(' * ' + pad('[new branch]', src + ' -> ' + br));
     if (R === L) { if (setUp) g.upstream[br] = 'origin/' + br; return GS_ok(s, 'Everything up-to-date'); }
-    if (GS_isAnc(g, R, L)) return done('   ' + pad(GS_short(R) + '..' + GS_short(L), br + ' -> ' + br));
+    if (GS_isAnc(g, R, L)) return done('   ' + pad(GS_short(R) + '..' + GS_short(L), src + ' -> ' + br));
     const force = p.o['-f'] || p.o['--force'], lease = p.o['--force-with-lease'];
-    if (lease && track !== R) { s.stale = true; return GS_fail(s, to + ' ! ' + pad('[rejected]', br + ' -> ' + br + ' (stale info)') + '\nerror: failed to push some refs to \'' + GS_URL + '\'', 1); }
-    if (force || lease) { s.forced = true; if (!GS_isAnc(g, R, L)) s.overwrote = (s.overwrote || []).concat(GS_revList(g, [R], [L]).map(c => GS_subj(g, c))); return done(' + ' + pad(GS_short(R) + '...' + GS_short(L), br + ' -> ' + br + ' (forced update)')); }
+    if (lease && track !== R) { s.stale = true; return GS_fail(s, to + ' ! ' + pad('[rejected]', src + ' -> ' + br + ' (stale info)') + '\nerror: failed to push some refs to \'' + GS_url(g) + '\'', 1); }
+    if (force || lease) { s.forced = true; if (!GS_isAnc(g, R, L)) s.overwrote = (s.overwrote || []).concat(GS_revList(g, [R], [L]).map(c => GS_subj(g, c))); return done(' + ' + pad(GS_short(R) + '...' + GS_short(L), src + ' -> ' + br + ' (forced update)')); }
     s.rejected = true;
-    if (!g.known[R]) return GS_fail(s, to + ' ! ' + pad('[rejected]', br + ' -> ' + br + ' (fetch first)') + '\nerror: failed to push some refs to \'' + GS_URL + '\'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally. This is usually caused by another repository pushing to\nhint: the same ref. If you want to integrate the remote changes, use\nhint: \'git pull\' before pushing again.\nhint: See the \'Note about fast-forwards\' in \'git push --help\' for details.', 1);
-    return GS_fail(s, to + ' ! ' + pad('[rejected]', br + ' -> ' + br + ' (non-fast-forward)') + '\nerror: failed to push some refs to \'' + GS_URL + '\'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integrate the remote changes,\nhint: use \'git pull\' before pushing again.\nhint: See the \'Note about fast-forwards\' in \'git push --help\' for details.', 1);
+    if (!g.known[R]) return GS_fail(s, to + ' ! ' + pad('[rejected]', src + ' -> ' + br + ' (fetch first)') + '\nerror: failed to push some refs to \'' + GS_url(g) + '\'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally. This is usually caused by another repository pushing to\nhint: the same ref. If you want to integrate the remote changes, use\nhint: \'git pull\' before pushing again.\nhint: See the \'Note about fast-forwards\' in \'git push --help\' for details.', 1);
+    return GS_fail(s, to + ' ! ' + pad('[rejected]', src + ' -> ' + br + ' (non-fast-forward)') + '\nerror: failed to push some refs to \'' + GS_url(g) + '\'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integrate the remote changes,\nhint: use \'git pull\' before pushing again.\nhint: See the \'Note about fast-forwards\' in \'git push --help\' for details.', 1);
   },
   config(s, g, a) {
-    const p = GS_opts(a, { '--global': 'bool', '--local': 'bool', '--list': 'bool', '-l': 'bool', '--unset': 'bool', '--get': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    const C = p.o['--global'] ? (s.globalCfg = s.globalCfg || {}) : g.config;
-    if (p.o['--list'] || p.o['-l']) return GS_ok(s, Object.entries(C).map(([k, v]) => k + '=' + v).join('\n'));
-    const [k, v] = p.pos; if (!k) return GS_fail(s, 'usage: git config [<options>]', 129);
-    if (!/^[a-zA-Z][\w-]*(\.[\w.-]+)?\.[a-zA-Z][\w-]*$/.test(k)) return GS_fail(s, 'error: key does not contain a section: ' + k, 1);
-    if (p.o['--unset']) { if (!(k in C)) return GS_fail(s, '', 5); delete C[k]; if (!p.o['--global']) delete g.config[k]; return GS_ok(s, ''); }
-    if (v === undefined) { const val = k in g.config ? g.config[k] : (s.globalCfg || {})[k]; if (val === undefined) { s.exit = 1; return ''; } return GS_ok(s, val); }
-    C[k] = v; if (p.o['--global']) g.config[k] = k in g.config && !p.o['--global'] ? g.config[k] : v;
-    return GS_ok(s, '');
+    // git 2.46 added get / set / unset / list as subcommands; they map onto the flags
+    const sub = /^(get|set|unset|list)$/.test(a[0] || '') ? a[0] : null, rest = sub ? a.slice(1) : a;
+    const p = GS_opts(rest, { '--global': 'bool', '--local': 'bool', '--system': 'bool', '--list': 'bool', '-l': 'bool', '--unset': 'bool', '--unset-all': 'bool', '--get': 'bool', '--get-all': 'bool', '--get-regexp': 'bool', '--show-origin': 'bool', '--name-only': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const o = p.o, list = o['--list'] || o['-l'] || sub === 'list', unset = o['--unset'] || o['--unset-all'] || sub === 'unset', get = o['--get'] || o['--get-all'] || sub === 'get', re = o['--get-regexp'];
+    if (o['--system']) return GS_fail(s, '(This lab has no system-wide config: use --global or --local.)', 1);
+    if (o['--global'] && o['--local']) return GS_fail(s, 'error: only one config file at a time', 129);
+    if (o['--local'] && !g) return GS_fail(s, 'fatal: --local can only be used inside a git repository', 128);
+    const GL = s.globalCfg = s.globalCfg || {}, scope = o['--global'] ? 'global' : o['--local'] ? 'local' : null;
+    const entries = sc => (sc === 'global' ? Object.entries(GL).map(([k, v]) => [k, v, '/Users/you/.gitconfig']) : g ? GS_localCfg(g).map(([k, v]) => [k, v, '.git/config']) : []);
+    const visible = scope ? entries(scope) : entries('global').concat(entries('local')), show = ([k, v, f]) => (o['--show-origin'] ? 'file:' + f + '\t' : '') + (o['--name-only'] ? k : re ? k + ' ' + v : k + '=' + v);
+    const count = (n, msg) => rest.filter(x => !/^-/.test(x)).length !== n && GS_fail(s, 'error: wrong number of arguments, should be ' + msg, 129);
+    if (list) { const e = count(0, '0'); if (e) return e; return GS_ok(s, visible.map(show).join('\n')); }
+    const [rawKey, v] = p.pos;
+    if (!rawKey) return GS_fail(s, get || unset ? 'error: wrong number of arguments, should be ' + (sub ? '1' : 'from 1 to 2') : 'error: no action specified', 129);
+    if (re) { const rx = new RegExp(rawKey, 'i'); const hit = visible.filter(e => rx.test(e[0])); if (!hit.length) { s.exit = 1; return ''; } return GS_ok(s, hit.map(show).join('\n')); }
+    const k = GS_cfgKey(rawKey); if (k.err) return GS_fail(s, k.err, k.code);
+    if (unset) {
+      if (!g && scope !== 'global') return GS_fail(s, 'fatal: not in a git directory', 128);
+      const C = scope === 'global' ? GL : g.config; if (!(k.key in C)) { s.exit = 5; return ''; } delete C[k.key]; return GS_ok(s, '');
+    }
+    if (v === undefined && sub === 'set') return GS_fail(s, 'error: missing value to set to the variable \'' + rawKey + '\'', 129);
+    if (v === undefined || get) { const hit = visible.filter(e => e[0] === k.key).pop(); if (!hit) { s.exit = 1; return ''; } return GS_ok(s, (o['--show-origin'] ? 'file:' + hit[2] + '\t' : '') + hit[1]); }
+    if (!g && scope !== 'global') return GS_fail(s, 'fatal: not in a git directory', 128);
+    (scope === 'global' ? GL : g.config)[k.key] = v; return GS_ok(s, '');
   },
   'check-ignore'(s, g, a) {
     const p = GS_opts(a, { '-v': 'bool', '--verbose': 'bool', '--no-index': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
@@ -791,21 +1093,146 @@ const GS_CMDS = {
     return GS_ok(s, out.join('\n'));
   },
   tag(s, g, a) {
-    const p = GS_opts(a, { '-a': 'bool', '-m': 'value', '-d': 'bool', '-l': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
-    if (!p.pos.length) return GS_ok(s, Object.keys(g.refs).filter(r => r.startsWith('refs/tags/')).map(r => r.slice(10)).sort().join('\n'));
-    const n = p.pos[0];
-    if (p.o['-d']) { if (!g.refs['refs/tags/' + n]) return GS_fail(s, 'error: tag \'' + n + '\' not found.', 1); const h = g.refs['refs/tags/' + n]; delete g.refs['refs/tags/' + n]; return GS_ok(s, 'Deleted tag \'' + n + '\' (was ' + GS_short(h) + ')'); }
-    if (g.refs['refs/tags/' + n]) return GS_fail(s, 'fatal: tag \'' + n + '\' already exists', 128);
+    const p = GS_opts(a, { '-a': 'bool', '-m': 'value', '-d': 'bool', '--delete': 'bool', '-l': 'bool', '--list': 'bool', '-f': 'bool', '--force': 'bool', '-n': 'bool', '--contains': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+    const o = p.o, all = Object.keys(g.refs).filter(r => r.startsWith('refs/tags/')).map(r => r.slice(10)).sort();
+    const nLines = a.find(x => /^-n\d*$/.test(x)); // -n[<num>]: show the first line of each tag's message
+    if (o['-d'] || o['--delete']) {
+      if (!p.pos.length) return GS_fail(s, 'fatal: tag name required', 128);
+      const out = []; let bad = false;
+      for (const n of p.pos) { const h = g.refs['refs/tags/' + n]; if (!h) { out.push('error: tag \'' + n + '\' not found.'); bad = true; continue; } delete g.refs['refs/tags/' + n]; out.push('Deleted tag \'' + n + '\' (was ' + GS_short(h) + ')'); }
+      return bad ? GS_fail(s, out.join('\n'), 1) : GS_ok(s, out.join('\n'));
+    }
+    if (!p.pos.length || o['-l'] || o['--list'] || nLines || o['--contains']) {
+      const pats = p.pos.map(x => new RegExp('^' + x.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$')), cm = o['--contains'] && GS_commitish(g, o['--contains']);
+      if (o['--contains'] && !cm) return GS_fail(s, 'error: malformed object name ' + o['--contains'], 129);
+      const rows = all.filter(n => (!pats.length || pats.some(r => r.test(n))) && (!cm || GS_isAnc(g, cm, GS_peel(g, g.refs['refs/tags/' + n]))));
+      return GS_ok(s, rows.map(n => nLines ? n.padEnd(15) + ' ' + (g.objs[g.refs['refs/tags/' + n]].type === 'tag' ? g.objs[g.refs['refs/tags/' + n]].msg.split('\n')[0] : GS_subj(g, g.refs['refs/tags/' + n])) : n).join('\n'));
+    }
+    const n = p.pos[0], force = o['-f'] || o['--force'];
+    if (g.refs['refs/tags/' + n] && !force) return GS_fail(s, 'fatal: tag \'' + n + '\' already exists', 128);
     const c = GS_commitish(g, p.pos[1] || 'HEAD'); if (!c) return GS_fail(s, 'fatal: Failed to resolve \'' + (p.pos[1] || 'HEAD') + '\' as a valid ref.', 128);
-    if (p.o['-a'] || p.o['-m'] !== undefined) {
-      if (p.o['-m'] === undefined) return GS_fail(s, '(No editor in this lab: add -m "message")', 1);
-      const text = 'object ' + c + '\ntype commit\ntag ' + n + '\ntagger ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + p.o['-m'] + '\n', h = GS_hashRaw('tag', GS_utf8(text));
-      g.objs[h] = { type: 'tag', obj: c, name: n, msg: p.o['-m'] }; g.refs['refs/tags/' + n] = h;
+    const old = g.refs['refs/tags/' + n];
+    if (o['-a'] || o['-m'] !== undefined) {
+      if (o['-m'] === undefined) return GS_fail(s, '(No editor in this lab: add -m "message")', 1);
+      const text = 'object ' + c + '\ntype commit\ntag ' + n + '\ntagger ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + o['-m'] + '\n', h = GS_hashRaw('tag', GS_utf8(text));
+      g.objs[h] = { type: 'tag', obj: c, name: n, msg: o['-m'] }; g.refs['refs/tags/' + n] = h;
     } else g.refs['refs/tags/' + n] = c;
+    return GS_ok(s, old ? 'Updated tag \'' + n + '\' (was ' + GS_short(old) + ')' : '');
+  },
+  'ls-tree'(s, g, a) {
+    const p = GS_opts(a, { '-r': 'bool', '-t': 'bool', '-d': 'bool', '-l': 'bool', '--long': 'bool', '--name-only': 'bool', '--name-status': 'bool', '--object-only': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (!p.pos.length) return GS_fail(s, 'usage: git ls-tree [<options>] <tree-ish> [<path>...]\n\n    -d                    only show trees\n    -r                    recurse into subtrees\n    -t                    show trees when recursing\n    -z                    terminate entries with NUL byte\n    -l, --long            include object size\n    --name-only           list only filenames\n    --name-status         list only filenames\n    --object-only         list only objects\n    --[no-]full-name      use full path names\n    --[no-]full-tree      list entire tree; not just current directory (implies --full-name)\n    --format <format>     format to use for the output\n    --[no-]abbrev[=<n>]   use <n> digits to display object names\n', 129);
+    const h = GS_resolve(g, p.pos[0]); if (!h) return GS_fail(s, 'fatal: Not a valid object name ' + p.pos[0], 128);
+    const o = g.objs[h], map = o.type === 'commit' ? GS_tree(g, h) : o.type === 'tree' ? o.map : null; if (!map) return GS_fail(s, 'fatal: not a tree object', 128);
+    const paths = p.pos.slice(1), names = Object.keys(map).sort().filter(x => !paths.length || paths.includes(x));
+    if (p.o['-d']) return GS_ok(s, '');
+    return GS_ok(s, names.map(x => p.o['--name-only'] || p.o['--name-status'] ? x : p.o['--object-only'] ? map[x] : '100644 blob ' + map[x] + (p.o['-l'] || p.o['--long'] ? ' ' + String(GS_utf8(GS_text(g, map[x])).length).padStart(7) : '') + '\t' + x).join('\n'));
+  },
+  'write-tree'(s, g) {
+    if (Object.keys(g.conflicts).length) return GS_fail(s, Object.keys(g.conflicts).sort().map(x => x + ': unmerged (' + g.index[x] + ')').join('\n') + '\nfatal: git-write-tree: error building trees', 128);
+    const h = GS_putTree(g, g.index); g.objs[h].written = true; return GS_ok(s, h); // only trees made on purpose can dangle
+  },
+  'commit-tree'(s, g, a) {
+    const ms = [], parents = [], rest = [];
+    for (let i = 0; i < a.length; i++) { if (a[i] === '-m') ms.push(a[++i]); else if (a[i] === '-p') parents.push(a[++i]); else rest.push(a[i]); }
+    if (rest.length !== 1) return GS_fail(s, 'fatal: must give exactly one tree', 128);
+    const th = GS_resolve(g, rest[0]); if (!th) return GS_fail(s, 'fatal: not a valid object name ' + rest[0], 128);
+    if (g.objs[th].type !== 'tree') return GS_fail(s, 'fatal: ' + th + ' is not a valid \'tree\' object', 128);
+    const ps = []; let dup = '';
+    for (const x of parents) { const ph = GS_resolve(g, x); if (!ph) return GS_fail(s, 'fatal: not a valid object name ' + x, 128); if (g.objs[ph].type !== 'commit') return GS_fail(s, 'fatal: ' + ph + ' is not a valid \'commit\' object', 128); if (ps.includes(ph)) { dup = 'error: duplicate parent ' + ph + ' ignored\n'; continue; } ps.push(ph); }
+    const msg = ms.length ? ms.join('\n\n') : s.stdin || '', c = GS_putCommit(g, g.objs[th].map, ps, msg, true, msg === ''); // no message: the object ends right after its headers
+    return GS_ok(s, dup + c);
+  },
+  'update-ref'(s, g, a) {
+    const p = GS_opts(a, { '-d': 'bool', '-m': 'value', '--no-deref': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const [ref, val, old] = p.pos; if (!ref) return GS_fail(s, 'usage: git update-ref [<options>] -d <refname> [<old-oid>]\n   or: git update-ref [<options>]    <refname> <new-oid> [<old-oid>]', 129);
+    const name = ref === 'HEAD' ? (g.detached ? null : 'refs/heads/' + g.head) : ref;
+    if (p.o['-d']) { if (name) delete g.refs[name]; if (name && name.startsWith('refs/heads/')) delete (g.blog || {})[name.slice(11)]; return GS_ok(s, ''); }
+    if (!val) return GS_fail(s, 'usage: git update-ref [<options>]    <refname> <new-oid> [<old-oid>]', 129);
+    const h = GS_resolve(g, val, false); if (!h) return GS_fail(s, 'fatal: ' + val + ': not a valid SHA1', 128);
+    if (old !== undefined) { const oh = GS_resolve(g, old, false); if (!oh) return GS_fail(s, 'fatal: ' + old + ': not a valid old SHA1', 128); if ((name ? g.refs[name] : g.detached) !== oh) return GS_fail(s, 'fatal: update_ref failed for ref \'' + name + '\': cannot lock ref \'' + name + '\': is at ' + (name ? g.refs[name] : g.detached) + ' but expected ' + oh, 128); }
+    if (name && name.startsWith('refs/heads/') && g.objs[h].type !== 'commit') return GS_fail(s, 'fatal: update_ref failed for ref \'' + name + '\': trying to write non-commit object ' + h + ' to branch \'' + name + '\'', 128);
+    const why = p.o['-m'] || '';
+    if (!name) { g.detached = h; g.reflog.unshift({ sha: h, msg: why }); return GS_ok(s, ''); }
+    g.refs[name] = h;
+    if (name.startsWith('refs/heads/')) { GS_blog(g, name.slice(11), h, why); if (!g.detached && name === 'refs/heads/' + g.head) g.reflog.unshift({ sha: h, msg: why }); }
     return GS_ok(s, '');
+  },
+  'symbolic-ref'(s, g, a) {
+    const p = GS_opts(a, { '-q': 'bool', '--short': 'bool', '-m': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+    const [name, target] = p.pos; if (!name) return GS_fail(s, 'usage: git symbolic-ref [-m <reason>] <name> <ref>\n   or: git symbolic-ref [-q] [--short] [--no-recurse] <name>\n   or: git symbolic-ref --delete [-q] <name>\n', 129);
+    if (name !== 'HEAD') return GS_fail(s, 'fatal: ref ' + name + ' is not a symbolic ref', 128);
+    if (target === undefined) { if (g.detached) { if (p.o['-q']) { s.exit = 1; return ''; } return GS_fail(s, 'fatal: ref HEAD is not a symbolic ref', 128); } return GS_ok(s, p.o['--short'] ? g.head : 'refs/heads/' + g.head); }
+    if (!/^refs\//.test(target)) return GS_fail(s, 'fatal: Refusing to point HEAD outside of refs/', 128);
+    const was = GS_head(g); g.detached = null; g.head = target.replace(/^refs\/heads\//, ''); void was; return GS_ok(s, '');
+  },
+  'ls-files'(s, g, a) {
+    const p = GS_opts(a, { '-c': 'bool', '--cached': 'bool', '-s': 'bool', '--stage': 'bool', '-m': 'bool', '--modified': 'bool', '-d': 'bool', '--deleted': 'bool', '-o': 'bool', '--others': 'bool', '--exclude-standard': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const o = p.o, pick = x => !p.pos.length || p.pos.includes(x), out = new Set();
+    const stage = o['-s'] || o['--stage'], mod = o['-m'] || o['--modified'], del = o['-d'] || o['--deleted'], oth = o['-o'] || o['--others'];
+    if (oth) for (const x of Object.keys(g.work).sort()) if (!(x in g.index) && pick(x) && (!o['--exclude-standard'] || !GS_ignoreRule(g, x))) out.add(x);
+    if (mod || del) { for (const x of Object.keys(g.index).sort()) if (pick(x) && ((mod && x in g.work && GS_blobSha(g.work[x]) !== g.index[x]) || (del && !(x in g.work)))) out.add(x); }
+    else if (!oth || o['-c'] || o['--cached'] || stage) for (const x of Object.keys(g.index).sort()) if (pick(x)) out.add(x);
+    return GS_ok(s, [...out].map(x => stage ? '100644 ' + g.index[x] + ' 0\t' + x : x).join('\n'));
+  },
+  'merge-base'(s, g, a) {
+    const p = GS_opts(a, { '-a': 'bool', '--all': 'bool', '--is-ancestor': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.pos.length < 2) return GS_fail(s, 'usage: git merge-base [-a | --all] <commit> <commit>...\n   or: git merge-base [-a | --all] --octopus <commit>...\n   or: git merge-base --is-ancestor <commit> <commit>\n   or: git merge-base --independent <commit>...\n   or: git merge-base --fork-point <ref> [<commit>]\n', 129);
+    const cs = []; for (const x of p.pos.slice(0, 2)) { const c = GS_commitish(g, x); if (!c) return GS_fail(s, 'fatal: Not a valid object name ' + x, 128); cs.push(c); }
+    if (p.o['--is-ancestor']) { s.exit = GS_isAnc(g, cs[0], cs[1]) ? 0 : 1; return ''; }
+    const b = GS_base(g, cs[0], cs[1]); if (!b) { s.exit = 1; return ''; } return GS_ok(s, b);
+  },
+  'show-ref'(s, g, a) {
+    const p = GS_opts(a, { '--heads': 'bool', '--tags': 'bool', '-s': 'bool', '--hash': 'bool', '--verify': 'bool', '-d': 'bool', '--dereference': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    let refs = Object.keys(g.refs).filter(r => /^refs\/(heads|tags|remotes)\//.test(r)).sort();
+    if (p.o['--heads'] || p.o['--tags']) refs = refs.filter(r => (p.o['--heads'] && r.startsWith('refs/heads/')) || (p.o['--tags'] && r.startsWith('refs/tags/')));
+    if (p.o['--verify']) { const bad = p.pos.find(x => !g.refs[x]); if (bad !== undefined || !p.pos.length) return GS_fail(s, 'fatal: ' + (bad !== undefined ? '\'' + bad + '\' - not a valid ref' : 'git show-ref: --verify requires a reference'), 128); refs = p.pos; }
+    else if (p.pos.length) refs = refs.filter(r => p.pos.some(x => r === x || r.endsWith('/' + x)));
+    if (!refs.length) { s.exit = 1; return ''; }
+    return GS_ok(s, refs.flatMap(r => { const row = [(p.o['-s'] || p.o['--hash'] ? g.refs[r] : g.refs[r] + ' ' + r)]; if ((p.o['-d'] || p.o['--dereference']) && g.objs[g.refs[r]].type === 'tag') row.push(GS_peel(g, g.refs[r]) + ' ' + r + '^{}'); return row; }).join('\n'));
+  },
+  describe(s, g, a) {
+    const p = GS_opts(a, { '--tags': 'bool', '--always': 'bool', '--long': 'bool', '--exact-match': 'bool', '--dirty': 'bool', '--abbrev': 'value' }); if (p.err) return GS_fail(s, p.err, 129);
+    const c = GS_commitish(g, p.pos[0] || 'HEAD'); if (!c) return GS_fail(s, 'fatal: Not a valid object name ' + (p.pos[0] || 'HEAD'), 128);
+    const tags = Object.keys(g.refs).filter(r => r.startsWith('refs/tags/')).map(r => ({ name: r.slice(10), c: GS_peel(g, g.refs[r]), ann: g.objs[g.refs[r]].type === 'tag' })), use = tags.filter(x => (p.o['--tags'] || x.ann) && GS_isAnc(g, x.c, c));
+    const n = p.o['--abbrev'] === undefined ? 7 : +p.o['--abbrev'], dirty = p.o['--dirty'] && GS_dirty(g).length ? '-dirty' : '';
+    const best = use.map(x => ({ x, d: GS_revList(g, [c], [x.c]).length })).sort((u, v) => u.d - v.d || (v.x.ann - u.x.ann) || (u.x.name < v.x.name ? -1 : 1))[0];
+    if (p.o['--exact-match'] && !(best && best.d === 0)) return GS_fail(s, 'fatal: no tag exactly matches \'' + c + '\'', 128);
+    if (best) return GS_ok(s, best.x.name + (best.d || p.o['--long'] ? '-' + best.d + '-g' + c.slice(0, n) : '') + dirty);
+    if (p.o['--always']) return GS_ok(s, c.slice(0, n) + dirty);
+    if (!tags.length) return GS_fail(s, 'fatal: No names found, cannot describe anything.', 128);
+    return GS_fail(s, 'fatal: No annotated tags can describe \'' + c + '\'.\nHowever, there were unannotated tags: try --tags.', 128);
+  },
+  shortlog(s, g, a) {
+    const p = GS_opts(a, { '-s': 'bool', '--summary': 'bool', '-n': 'bool', '--numbered': 'bool', '-e': 'bool', '--email': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const c = GS_commitish(g, p.pos[0] || 'HEAD'); if (!c) return GS_fail(s, GS_badRev(p.pos[0] || 'HEAD'), 128);
+    const list = GS_revList(g, [c], []).reverse(), who = p.o['-e'] || p.o['--email'] ? GS_WHO : GS_WHO.replace(/ <.*>$/, '');
+    if (p.o['-s'] || p.o['--summary']) return GS_ok(s, String(list.length).padStart(6) + '\t' + who);
+    return GS_ok(s, who + ' (' + list.length + '):\n' + list.map(x => '      ' + GS_subj(g, x)).join('\n') + '\n');
+  },
+  clean(s, g, a) {
+    const p = GS_opts(a, { '-n': 'bool', '--dry-run': 'bool', '-f': 'bool', '--force': 'bool', '-d': 'bool', '-x': 'bool', '-X': 'bool', '-q': 'bool', '--quiet': 'bool', '-i': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    const dry = p.o['-n'] || p.o['--dry-run'];
+    if (p.o['-i']) return GS_fail(s, '(Interactive: git clean -i asks what to remove, and this lab has no prompt. Use -n to preview and -f to remove.)', 1);
+    if (!dry && !p.o['-f'] && !p.o['--force']) return GS_fail(s, 'fatal: clean.requireForce is true and -f not given: refusing to clean', 128);
+    const gone = Object.keys(g.work).sort().filter(x => !(x in g.index) && !g.conflicts[x] && (!p.pos.length || p.pos.includes(x)) && (p.o['-X'] ? !!GS_ignoreRule(g, x) : p.o['-x'] || !GS_ignoreRule(g, x)));
+    if (!dry) for (const x of gone) delete g.work[x];
+    return GS_ok(s, p.o['-q'] || p.o['--quiet'] ? '' : gone.map(x => (dry ? 'Would remove ' : 'Removing ') + x).join('\n'));
+  },
+  gc(s, g, a) {
+    const p = GS_opts(a, { '--aggressive': 'bool', '--auto': 'bool', '--prune': 'value', '--no-prune': 'bool', '-q': 'bool', '--quiet': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.o['--prune'] === 'now') for (const h of GS_unreachable(g)) delete g.objs[h]; // gc packs and prunes; the reflog keeps recent commits reachable, so only truly dangling objects go
+    return GS_ok(s, '');
+  },
+  fsck(s, g, a) {
+    const p = GS_opts(a, { '--lost-found': 'bool', '--full': 'bool', '--no-reflogs': 'bool', '--no-dangling': 'bool' }); if (p.err) return GS_fail(s, p.err, 129);
+    if (p.o['--no-dangling']) return GS_ok(s, '');
+    const order = { blob: 0, commit: 1, tree: 2, tag: 3 }, un = GS_unreachable(g, !!(p.o['--no-reflogs'] || p.o['--lost-found'])), kids = new Set(un.flatMap(h => GS_kids(g.objs[h])));
+    const dang = un.filter(h => !kids.has(h) && (g.objs[h].type !== 'tree' || g.objs[h].written)).sort((x, y) => order[g.objs[x].type] - order[g.objs[y].type] || (x < y ? -1 : 1)); // dangling: unreachable and not referenced by another unreachable object
+    return GS_ok(s, dang.map(h => 'dangling ' + g.objs[h].type + ' ' + h).join('\n'));
   }
 };
-const GS_aheadTag = (g, b) => { const t = GS_track(g, b) || '', m = /ahead of '[^']+' by (\d+)/.exec(t), n = /behind '[^']+' by (\d+)/.exec(t), d = /have (\d+) and (\d+) different/.exec(t); return m ? ': ahead ' + m[1] : n ? ': behind ' + n[1] : d ? ': ahead ' + d[1] + ', behind ' + d[2] : ''; };
+const GS_aheadTag = (g, b) => { const t = GS_track(g, b) || ''; if (/upstream is gone/.test(t)) return ': gone'; const m = /ahead of '[^']+' by (\d+)/.exec(t), n = /behind '[^']+' by (\d+)/.exec(t), d = /have (\d+) and (\d+) different/.exec(t); return m ? ': ahead ' + m[1] : n ? ': behind ' + n[1] : d ? ': ahead ' + d[1] + ', behind ' + d[2] : ''; };
 function GS_showStat(g, c) { const P = g.objs[c].parents[0], st = GS_stat(g, GS_tree(g, P), GS_tree(g, c)); return st.diffstat + (st.summary ? '\n' + st.summary : ''); }
 // After the index changed to a new tree (based on HEAD's), make the working tree match it, keeping untracked files.
 function GS_checkoutIndex(g, from) { const A = GS_tree(g, from); for (const x of Object.keys(A)) if (!(x in g.index)) delete g.work[x]; for (const [x, h] of Object.entries(g.index)) g.work[x] = GS_text(g, h); }
@@ -827,23 +1254,26 @@ function GS_replay(s, g, op) {
       return { err: 'Rebasing (' + op.n + '/' + op.total + ')\n' + r.msgs.join('\n') + '\nerror: could not apply ' + GS_short(c) + '... ' + GS_subj(g, c) + '\nhint: Resolve all conflicts manually, mark them as resolved with\nhint: "git add/rm <conflicted_files>", then run "git rebase --continue".\nhint: You can instead skip this commit: run "git rebase --skip".\nhint: To abort and get back to the state before "git rebase", run "git rebase --abort".\nCould not apply ' + GS_short(c) + '... # ' + GS_subj(g, c) };
     }
     g.index = Object.assign({}, r.tree); GS_checkoutIndex(g, H);
-    const n = GS_putCommit(g, g.index, [H], g.objs[c].msg); g.detached = n; GS_log(g, n, 'rebase (pick): ' + GS_subj(g, c));
+    if (op.fixups && op.fixups[c]) { const n = GS_putCommit(g, g.index, g.objs[H].parents, g.objs[H].msg); g.detached = n; GS_log(g, n, 'rebase (fixup): ' + GS_subj(g, H)); continue; }
+    const ff = g.objs[c].parents[0] === H, n = GS_putCommit(g, g.index, [H], g.objs[c].msg); g.detached = n; if (!(ff && op.fixups && op.fixups[op.todo[0]])) GS_log(g, n, ff ? 'rebase: fast-forward' : 'rebase (pick): ' + GS_subj(g, c));
   }
   const tip = GS_head(g); g.refs['refs/heads/' + op.branch] = tip; g.detached = null; g.head = op.branch; g.op = null;
-  GS_log(g, tip, 'rebase (finish): returning to refs/heads/' + op.branch);
+  GS_log(g, tip, 'rebase (finish): returning to refs/heads/' + op.branch, 'rebase (finish): refs/heads/' + op.branch + ' onto ' + op.onto);
   s.rebased = (s.rebased || 0) + 1;
   return { out: 'Successfully rebased and updated refs/heads/' + op.branch + '.' };
 }
-function GS_fetch(g) {
+function GS_fetch(g, prune) {
   const lines = [];
+  if (prune) for (const r of Object.keys(g.refs).filter(x => x.startsWith('refs/remotes/origin/')).sort()) if (!g.remote.refs['refs/heads/' + r.slice(20)]) { lines.push(' - [deleted]         (none)     -> origin/' + r.slice(20)); delete g.refs[r]; }
   for (const [r, h] of Object.entries(g.remote.refs)) {
+    if (r.startsWith('refs/tags/')) { if (!g.refs[r]) { g.refs[r] = h; lines.push(' * [new tag]         ' + r.slice(10).padEnd(10) + ' -> ' + r.slice(10)); } continue; }
     const b = r.slice(11), t = 'refs/remotes/origin/' + b, old = g.refs[t];
     for (const x of GS_anc(g, h)) g.known[x] = true;
     if (old === h) continue;
     lines.push(!old ? ' * [new branch]      ' + b.padEnd(10) + ' -> origin/' + b : GS_isAnc(g, old, h) ? '   ' + GS_short(old) + '..' + GS_short(h) + '  ' + b.padEnd(10) + ' -> origin/' + b : ' + ' + GS_short(old) + '...' + GS_short(h) + ' ' + b.padEnd(10) + ' -> origin/' + b + '  (forced update)');
     g.refs[t] = h;
   }
-  return lines.length ? 'From ' + GS_URL.replace(/\.git$/, '') + '\n' + lines.join('\n') : '';
+  return lines.length ? 'From ' + GS_url(g).replace(/\.git$/, '') + '\n' + lines.join('\n') : '';
 }
 // Bisect, with git's own midpoint choice and step estimate.
 function GS_bisectSteps(all) { if (all < 3) return 0; const n = Math.floor(Math.log2(all)), e = Math.pow(2, n), x = all - e; return e < 3 * x ? n : n - 1; }
@@ -893,6 +1323,13 @@ function GS_setup(s, lines) { for (const l of lines) { const r = GS_shell(s, l);
 // Shell lines in the labs: git …, echo > / >>, cat, ls, rm, find .git/objects, cat .git/HEAD and refs.
 function GS_shell(s, line) {
   line = line.trim(); const g = s.g, W = () => (g ? g.work : s.files);
+  // standard input for the one command that reads it: echo text | git hash-object --stdin, cat f | …, … < f
+  const pipe = /^(echo\b[^|<>]*|cat\s+\S+)\s*\|\s*(git\s+hash-object\b.*)$/.exec(line), redir = /^(git\s+hash-object\b.*?)\s*<\s*(\S+)$/.exec(line);
+  if (pipe || redir) {
+    const src = pipe ? pipe[1] : 'cat ' + redir[2], head = GS_shell(s, src); if (head && head.err !== undefined) return head;
+    s.stdin = /^echo/.test(src) ? String(head) + '\n' : W()[src.split(/\s+/)[1]];
+    try { return GS_shell(s, pipe ? pipe[2] : redir[1]); } finally { s.stdin = undefined; }
+  }
   if (/^git(\s|$)/.test(line)) return GS_git(s, line);
   const red = /^echo\s+([\s\S]*?)\s*(>>?)\s*(\S+)$/.exec(line);
   if (red) { const t = GS_argv(red[1]).join(' '), f = red[3], w = W(); if (f.startsWith('.git/')) return GS_fail(s, '(Do not write into .git by hand in this lab.)', 1); w[f] = red[2] === '>>' ? (w[f] || '') + t + '\n' : t + '\n'; return GS_ok(s, ''); }
@@ -1006,7 +1443,7 @@ const G1_objects = {
       options: ['A new blob for that file, new trees up to the root, and a commit', 'A diff of the one line', 'A full copy of all 500 files', 'Only a new commit pointing to the old tree'], answer: 0,
       why: 'Objects are snapshots. The changed file gets a new blob; every tree on its path changes because a child id changed; the other 499 blobs are reused. (Later, `git gc` packs similar objects as deltas, but that is storage, not the model.)',
       whyNot: { 1: 'Git computes diffs on demand. The objects are whole snapshots.', 2: 'Unchanged files keep their blob ids, so they are shared, not copied.', 3: 'The tree lists blob ids, and one of them changed, so the tree must change too.' } },
-    { t: 'cmds', list: ['git init', 'git hash-object', 'git cat-file', 'find', 'git add', 'git commit', 'echo', 'cat', 'ls'] },
+    { t: 'cmds', list: ['git init', 'git hash-object', 'git cat-file', 'git ls-tree', 'git write-tree', 'git commit-tree', 'find', 'git add', 'git commit', 'echo', 'cat', 'ls'] },
     { t: 'play', kind: 'terminal', h: 'Try it: build a commit and read the objects',
       body: 'An empty folder `~/shop` holds one file, hello.txt (contents: hello). Use the [[plumbing]] commands to watch Git store it. Short ids such as `ce01362` work anywhere a full id does.',
       size: [800, 260], prompt: '$',
@@ -1095,7 +1532,7 @@ const G1_stage = {
       options: ['README.md changed in the working tree but the change is not staged', 'README.md is staged and will be committed', 'README.md is new and untracked', 'README.md has a merge conflict'], answer: 0,
       why: 'The first column is the index (staged) and the second is the working tree. A space then M means "unchanged in the index, modified on disk".',
       whyNot: { 1: 'That would be "M " with M in the first column.', 2: 'Untracked files show as "??".', 3: 'Conflicts show as "UU" (both modified).' } },
-    { t: 'cmds', list: ['git status', 'git diff', 'git add', 'git restore', 'git commit', 'echo', 'cat', 'ls'] },
+    { t: 'cmds', list: ['git status', 'git diff', 'git add', 'git restore', 'git commit', 'git ls-files', 'git clean', 'echo', 'cat', 'ls'] },
     { t: 'play', kind: 'terminal', h: 'Try it: commit only the fix',
       body: 'In `~/shop`, cart.js now has a real fix (it multiplies by quantity). You also changed README.md by accident and have a scratch file notes.txt. Commit only the fix.',
       size: [800, 260], prompt: '$',
@@ -1160,7 +1597,7 @@ const G1_refs = {
       options: ['ref: refs/heads/main', 'The id of the latest commit on main', 'The name of the remote', 'A list of all branches'], answer: 0,
       why: 'HEAD is a symbolic ref: it names a branch. The branch file holds the commit id. Only in detached HEAD does .git/HEAD hold an id itself.',
       whyNot: { 1: 'That is in .git/refs/heads/main. HEAD points to the branch, not the commit.', 2: 'Remotes are in .git/config.', 3: 'Branches are separate files under refs/heads (or in packed-refs).' } },
-    { t: 'cmds', list: ['cat', 'git branch', 'git switch', 'git log', 'git show', 'git rev-parse', 'git commit', 'git add', 'echo', 'ls'] },
+    { t: 'cmds', list: ['cat', 'git branch', 'git switch', 'git log', 'git show', 'git rev-parse', 'git update-ref', 'git symbolic-ref', 'git show-ref', 'git shortlog', 'git commit', 'git add', 'echo', 'ls'] },
     { t: 'play', kind: 'terminal', h: 'Try it: read the refs, branch, and rescue a detached commit',
       body: '`~/shop` has three commits on main. Read the files behind the names, make a branch, then make a commit on a detached HEAD and keep it.',
       size: [800, 260], prompt: '$',
@@ -1239,7 +1676,7 @@ const G2_merge = {
       options: ['main moves forward to login\'s tip; no new commit', 'Git makes a merge commit with two parents', 'Git rebases login onto main', 'Git refuses because the branches are identical'], answer: 0,
       why: 'If the current branch is an ancestor of the other, merging is just a fast-forward. Use `--no-ff` if you want a merge commit anyway, for example to keep a feature\'s commits grouped.',
       whyNot: { 1: 'That needs both branches to have new commits (or --no-ff).', 2: 'Merge never rewrites commits; that is rebase.', 3: 'They are not identical: login has commits main lacks.' } },
-    { t: 'cmds', list: ['git merge', 'git status', 'git diff', 'git log', 'git add', 'git commit', 'echo', 'cat'] },
+    { t: 'cmds', list: ['git merge', 'git merge-base', 'git checkout', 'git status', 'git diff', 'git log', 'git add', 'git commit', 'echo', 'cat'] },
     { t: 'play', kind: 'terminal', h: 'Try it: one fast-forward, one conflict',
       body: 'On main in `~/shop`. Branch fix-typo fixes the README title. Branch discount set DISCOUNT to 10 while main set it to 5. Merge both. The team agreed on 10.',
       size: [800, 260], prompt: '$',
@@ -1615,7 +2052,7 @@ const G4_reflog = {
       options: ['Edits you never added or committed, wiped by reset --hard', 'A commit you amended', 'A branch you deleted with git branch -D', 'Commits replaced by a rebase'], answer: 0,
       why: 'The reflog records commit ids. Uncommitted, unstaged edits never became objects, so there is nothing to point at.',
       whyNot: { 1: 'The old commit is in the reflog as the entry before "commit (amend)".', 2: 'The branch\'s own log is deleted with it, but HEAD\'s reflog still has its commits if you were ever on them.', 3: 'The pre-rebase tip is in the reflog and in ORIG_HEAD.' } },
-    { t: 'cmds', list: ['git reflog', 'git log', 'git branch', 'git reset', 'git status', 'ls'] },
+    { t: 'cmds', list: ['git reflog', 'git log', 'git branch', 'git reset', 'git fsck', 'git gc', 'git status', 'ls'] },
     { t: 'play', kind: 'terminal', h: 'Try it: undo a bad reset',
       body: 'Someone (you) just ran `git reset --hard HEAD~2` on main in `~/shop`. "Add coupons" and "Add gift cards" are gone from the log. Get them back.',
       size: [800, 260], prompt: '$',
@@ -1687,7 +2124,7 @@ const G4_bisect = {
       options: ['Exit code 125, so Git skips that commit', 'Exit code 1, so it is marked bad', 'Exit code 0, so it is marked good', 'Exit code 128, to stop the bisect'], answer: 0,
       why: '125 means "cannot test this one, skip it". Marking it bad or good would send the search the wrong way.',
       whyNot: { 1: 'It would blame a commit for a different problem, and the result would be wrong.', 2: 'That hides the bug if it is in that range.', 3: 'Codes above 127 abort the whole bisect run.' } },
-    { t: 'cmds', list: ['git bisect', 'npm test', 'git tag', 'git log', 'git status', 'cat'] },
+    { t: 'cmds', list: ['git bisect', 'npm test', 'git tag', 'git describe', 'git log', 'git status', 'cat'] },
     { t: 'play', kind: 'terminal', h: 'Try it: find the commit that broke totals',
       body: '`npm test` fails on main: totals are 10× too high. Tag v1.0 passed. There are 7 commits since. Find the culprit, by hand or with `git bisect run`.',
       size: [800, 260], prompt: '$',
@@ -1807,10 +2244,10 @@ const COMMANDS = {
     also: ['git config', 'git status'] },
   'git hash-object': { kind: 'git · plumbing',
     name: 'Compute the hash Git would give a file\'s content as an object.',
-    what: 'Prints the object id of a file as a blob: SHA-1 of "blob <size>\\0" plus the bytes. With -w it also writes the blob into .git/objects.',
-    use: 'git hash-object [-w] <file>',
-    flags: [['-w', 'write the object into the database, not just compute the id'], ['-t <type>', 'hash as another type (default blob)'], ['--stdin', 'read the content from standard input']],
-    ex: [['git hash-object hello.txt', 'ce013625030ba8dba906f756967f9e9ca394464a (for "hello\\n")'], ['git hash-object -w hello.txt', 'same id, and .git/objects/ce/013625… now exists']],
+    what: 'Prints the object id of a file as a blob: SHA-1 of "blob <size>\\0" plus the bytes. With -w it also writes the blob into .git/objects. It works outside a repository too; only -w, which writes, needs one.',
+    use: 'git hash-object [-w] [-t <type>] [--stdin] <file>…',
+    flags: [['-w', 'write the object into the database, not just compute the id'], ['-t <type>', 'the object type (default blob; this lab hashes blobs)'], ['--stdin', 'read the content from standard input']],
+    ex: [['git hash-object hello.txt', 'ce013625030ba8dba906f756967f9e9ca394464a (for "hello\\n")'], ['git hash-object -w hello.txt', 'same id, and .git/objects/ce/013625… now exists'], ['echo hello | git hash-object --stdin', 'ce013625030ba8dba906f756967f9e9ca394464a (the same id as for the file)']],
     trap: 'The id covers the content only, never the file name. Two files with the same bytes always get the same id, on every machine.',
     also: ['git cat-file', 'find'] },
   'git cat-file': { kind: 'git · plumbing',
@@ -1833,24 +2270,24 @@ const COMMANDS = {
   'git status': { kind: 'git · inspect',
     name: 'The state of the working tree and the index compared with HEAD.',
     what: 'Shows the branch and how it compares with its upstream (as of the last fetch), staged changes, unstaged changes, untracked files, and any merge, rebase or bisect in progress, with hints for what to run next.',
-    use: 'git status [-s]',
-    flags: [['-s, --short', 'two columns per file: index, then working tree (M, A, D, ??, UU)'], ['-b, --branch', 'with -s, also show the branch line'], ['--ignored', 'also list ignored files']],
+    use: 'git status [-s] [-b] [--ignored]',
+    flags: [['-s, --short', 'two columns per file: index, then working tree (M, A, D, ??, UU)'], ['-b, --branch', 'with -s, a first line such as ## main...origin/main [ahead 1]'], ['--ignored', 'also list ignored files'], ['--porcelain', 'like -s, but stable for scripts']],
     ex: [['git status', 'On branch main\\nChanges not staged for commit: …'], ['git status -s', 'MM cart.js · ?? notes.txt']],
     trap: '"Your branch is up to date with \'origin/main\'" only means: as of your last fetch. Run git fetch first if it matters.',
     also: ['git diff', 'git add', 'git fetch'] },
   'git add': { kind: 'git · stage',
     name: 'Add a file\'s current content to the index (stage it).',
     what: 'Writes a blob for each file and points the index entry at it, so the next commit contains that exact version. Also starts tracking new files and records deletions.',
-    use: 'git add <path>…',
-    flags: [['-A, --all', 'stage every change in the whole repository, including deletions'], ['-u', 'stage changes to tracked files only'], ['-p, --patch', 'choose hunks one by one'], ['-N, --intent-to-add', 'track a new file without staging its content']],
+    use: 'git add [-f] [-v | -n] <path>…',
+    flags: [['-A, --all', 'stage every change in the whole repository, including deletions'], ['-u', 'stage changes to tracked files only'], ['-p, --patch', 'choose hunks one by one (interactive: this lab only shows a note)'], ['-N, --intent-to-add', 'track a new file without staging its content (this lab only shows a note)'], ['-f, --force', 'also add a file that .gitignore ignores'], ['-v, --verbose', 'print each file as it is added: add \'a.txt\''], ['-n, --dry-run', 'show what would be added, and add nothing']],
     ex: [['git add cart.js', 'nothing printed; git status now lists it under "Changes to be committed"'], ['git add -p', 'Stage this hunk [y,n,q,a,d,s,e,?]?']],
     trap: 'It stages the file as it is now. Edit it again and the new edits are unstaged until you add again (status shows MM).',
     also: ['git status', 'git restore', 'git commit'] },
   'git diff': { kind: 'git · inspect',
     name: 'Show differences, by default between the working tree and the index.',
     what: 'git diff = unstaged changes; --staged = what the next commit will contain; git diff A B = between two commits. Output is a unified diff with 3 lines of context.',
-    use: 'git diff [--staged] [<commit> [<commit>]] [-- <path>]',
-    flags: [['--staged, --cached', 'index vs HEAD (the two names mean the same)'], ['--stat', 'a summary: files and +/- counts'], ['--check', 'warn about conflict markers and trailing whitespace'], ['--word-diff', 'show changed words, not whole lines']],
+    use: 'git diff [--staged] [--stat | --name-only | --name-status | --numstat | --check] [<commit> [<commit>]] [-- <path>]',
+    flags: [['--staged, --cached', 'index vs HEAD (the two names mean the same)'], ['--stat', 'a summary: files and +/- counts'], ['--check', 'list conflict markers and trailing whitespace in added lines (exit status 2 if any)'], ['--word-diff', 'show changed words, not whole lines (this lab only shows a note)'], ['--name-only', 'only the names of the changed files'], ['--name-status', 'names with A (added), M (modified) or D (deleted)'], ['--numstat', 'added and deleted lines per file, as numbers'], ['--shortstat', 'only the last line of --stat']],
     ex: [['git diff', 'diff --git a/cart.js b/cart.js … -old +new'], ['git diff --staged', 'the changes you are about to commit']],
     trap: 'Plain git diff is empty after git add, which looks like your change vanished. It is staged: use --staged.',
     also: ['git status', 'git add', 'git log'] },
@@ -1858,15 +2295,15 @@ const COMMANDS = {
     name: 'Restore files in the working tree or the index from another version. Added in Git 2.23 to take over the file half of checkout.',
     what: 'git restore <file> copies the index version over your working file (discarding unstaged edits). --staged copies HEAD into the index (unstaging). --source picks another commit.',
     use: 'git restore [--staged] [--source=<rev>] <path>…',
-    flags: [['-S, --staged', 'restore the index (unstage)'], ['-W, --worktree', 'restore the working tree (the default)'], ['-s, --source=<rev>', 'take the content from this commit'], ['-p, --patch', 'choose hunks']],
+    flags: [['-S, --staged', 'restore the index (unstage)'], ['-W, --worktree', 'restore the working tree (the default)'], ['-s, --source=<rev>', 'take the content from this commit'], ['-p, --patch', 'choose hunks (interactive: this lab only shows a note)'], ['--ours, --theirs', 'during a conflict: take our side or their side of the file']],
     ex: [['git restore README.md', 'your unstaged edits to README.md are gone'], ['git restore --staged cart.js', 'unstaged; the edit stays in the file'], ['git restore --source=HEAD~1 pay.js', 'pay.js as it was one commit ago']],
     trap: 'Discarding working-tree edits is permanent: they were never stored as objects, so no reflog can bring them back.',
     also: ['git add', 'git reset', 'git status'] },
   'git commit': { kind: 'git · record',
     name: 'Commit the index: record it as a new snapshot on the current branch.',
     what: 'Writes a tree from the index and a commit pointing to it and to HEAD\'s commit, then moves the current branch to it. Prints [branch short-id] message and a summary of changes.',
-    use: 'git commit -m "message" [-a] [--amend]',
-    flags: [['-m, --message <msg>', 'the commit message (several -m make paragraphs)'], ['-a, --all', 'first stage changes to tracked files (not new files)'], ['-am <msg>', '-a and -m together'], ['--amend', 'replace the last commit with a new one'], ['--no-edit', 'keep the existing or prepared message (amend, merge)'], ['--allow-empty', 'commit even if nothing changed'], ['--fixup <commit>', 'a commit to squash into <commit> with rebase --autosquash'], ['-v', 'show the diff in the message editor']],
+    use: 'git commit -m "message" [-a] [--amend] [--fixup <commit>]',
+    flags: [['-m, --message <msg>', 'the commit message (several -m make paragraphs)'], ['-a, --all', 'first stage changes to tracked files (not new files)'], ['-am <msg>', '-a and -m together'], ['--amend', 'replace the last commit with a new one'], ['--no-edit', 'keep the existing or prepared message (amend, merge)'], ['--allow-empty', 'commit even if nothing changed'], ['--fixup <commit>', 'make a "fixup! <subject>" commit for git rebase --autosquash'], ['-v', 'show the diff in the message editor (accepted; this lab has no editor)'], ['-n, --no-verify', 'skip the pre-commit and commit-msg hooks'], ['-q, --quiet', 'do not print the summary']],
     ex: [['git commit -m "Add hello"', '[main (root-commit) 9f8cfc3] Add hello · 1 file changed'], ['git commit --amend --no-edit', 'the last commit, replaced, same message'], ['git commit --no-edit', 'during a merge: uses "Merge branch \'discount\'"']],
     trap: 'Commits come from the index, not your files. And -a stages every tracked change, debug lines included.',
     also: ['git add', 'git status', 'git log', 'git reset'] },
@@ -1874,25 +2311,25 @@ const COMMANDS = {
   'git log': { kind: 'git · inspect',
     name: 'Show the commit log: commits reachable from HEAD (or the refs you name), newest first.',
     what: 'Walks parent links and prints each commit. With --graph it draws branches and merges; with --all it starts from every ref, not just HEAD.',
-    use: 'git log [--oneline] [--graph] [--all] [-n <count>] [<rev>…] [-- <path>]',
-    flags: [['--oneline', 'one line per commit: short id, refs, subject'], ['--graph', 'draw the commit graph in ASCII'], ['--all', 'start from every ref, not only HEAD'], ['-n <count>, -<count>', 'only the newest <count> commits'], ['--stat', 'files changed per commit'], ['-p', 'the patch of each commit'], ['--decorate', 'show ref names (on by default in a terminal)']],
-    ex: [['git log --oneline', '25d8c94 (HEAD -> main) Add payments'], ['git log --oneline --graph --all', '* 0862875 (HEAD -> search) Add search\\n* 25d8c94 (main) …'], ['git log --oneline search', 'the history of search, whatever branch you are on']],
+    use: 'git log [--oneline] [--graph] [--all] [-n <count>] [--grep=<pattern>] [--pretty=<format>] [<rev>…] [-- <path>]',
+    flags: [['--oneline', 'one line per commit: short id, refs, subject'], ['--graph', 'draw the commit graph in ASCII'], ['--all', 'start from every ref, not only HEAD'], ['-n <count>, -<count>', 'only the newest <count> commits'], ['--stat', 'files changed per commit'], ['-p', 'the patch of each commit'], ['--decorate', 'show ref names (on by default in a terminal)'], ['--grep=<pattern>', 'only commits whose message matches'], ['--author=<pattern>', 'only commits whose author matches'], ['-i', 'ignore case for --grep and --author'], ['--pretty=<format>, --format=<format>', 'oneline, short, medium, full, fuller, raw, or format:<string> with %h %H %s %an %ad %d …'], ['--name-only', 'the changed file names of each commit'], ['--name-status', 'file names with A, M or D'], ['--reverse', 'oldest first'], ['--first-parent', 'follow only the first parent of merges'], ['--merges', 'only merge commits'], ['--no-merges', 'hide merge commits'], ['--abbrev-commit', 'short ids'], ['--no-decorate', 'hide the ref names']],
+    ex: [['git log --oneline', '25d8c94 (HEAD -> main) Add payments'], ['git log --oneline --graph --all', '* 0862875 (HEAD -> search) Add search\\n* 25d8c94 (main) …'], ['git log --oneline search', 'the history of search, whatever branch you are on'], ['git log --oneline -- cart.js', 'only the commits that changed cart.js'], ['git log --pretty=format:"%h %s"', '25d8c94 Add payments']],
     trap: 'Commits no ref can reach (after a reset or rebase) do not appear, even with --all. Look in git reflog.',
     also: ['git reflog', 'git show', 'git branch'] },
   'git show': { kind: 'git · inspect',
     name: 'Show one object, usually a commit with its diff.',
     what: 'For a commit: the header, message and patch. For a tag: the tag and the commit. For HEAD:file: the file content at that commit.',
-    use: 'git show [<rev>] [--stat]',
-    flags: [['--stat', 'a summary instead of the full patch'], ['--oneline', 'a one-line header']],
+    use: 'git show [<rev>] [--stat | --name-only | -s] [--format=<format>]',
+    flags: [['--stat', 'a summary instead of the full patch'], ['--oneline', 'a one-line header'], ['-s, --no-patch', 'hide the diff'], ['--name-only', 'the changed file names instead of the diff'], ['--name-status', 'file names with A, M or D'], ['--pretty=<format>, --format=<format>', 'as for git log: oneline, medium, format:<string> …']],
     ex: [['git show', 'the last commit and its diff'], ['git show HEAD~1:cart.js', 'cart.js as it was one commit ago']],
     trap: 'For a merge commit, git show prints a combined diff that only shows lines that differ from both parents, which can look empty.',
     also: ['git log', 'git cat-file'] },
   'git branch': { kind: 'git · refs',
     name: 'List, create or delete branches (refs under refs/heads/).',
     what: 'With no argument it lists branches (* marks the current one). With a name it creates a branch at HEAD or at a given commit, without switching to it.',
-    use: 'git branch [<name> [<start>]] | -d <name> | -v',
-    flags: [['-v', 'show the tip commit of each branch'], ['-vv', 'also show the upstream and ahead/behind'], ['-a, --all', 'include remote-tracking branches'], ['-r', 'only remote-tracking branches'], ['-d, --delete', 'delete a branch, refused if it is not merged'], ['-D', 'delete even if unmerged (force)'], ['-m', 'rename a branch'], ['--show-current', 'print the current branch name']],
-    ex: [['git branch rescue HEAD@{1}', 'creates rescue at the commit HEAD was on one move ago'], ['git branch -vv', '* search d703e74 [origin/search] my work'], ['git branch -d fix', 'Deleted branch fix (was 5eef147).']],
+    use: 'git branch [<name> [<start>]] | -d <name>… | -m <old> <new> | -u <upstream> | -v | --merged',
+    flags: [['-v', 'show the tip commit of each branch'], ['-vv', 'also show the upstream and ahead/behind'], ['-a, --all', 'include remote-tracking branches'], ['-r', 'only remote-tracking branches'], ['-d, --delete', 'delete a branch, refused if it is not merged'], ['-D', 'delete even if unmerged (force)'], ['-m', 'rename a branch'], ['--show-current', 'print the current branch name'], ['-u, --set-upstream-to=<upstream>', 'make the branch track a remote-tracking branch'], ['--unset-upstream', 'stop tracking'], ['--merged [<commit>]', 'only branches already merged into <commit> (default HEAD)'], ['--no-merged [<commit>]', 'only branches not merged into <commit>'], ['--contains <commit>', 'only branches that contain the commit'], ['-f, --force', 'create a branch that exists already, moving it'], ['-M', 'rename, replacing a branch of that name'], ['-c, --copy', 'copy a branch (-C to overwrite)'], ['-l, --list [<pattern>]', 'list branches, optionally only those matching a glob']],
+    ex: [['git branch rescue HEAD@{1}', 'creates rescue at the commit HEAD was on one move ago'], ['git branch -vv', '* search d703e74 [origin/search] my work'], ['git branch -d fix', 'Deleted branch fix (was 5eef147).'], ['git branch -u origin/search', 'branch \'search\' set up to track \'origin/search\'.'], ['git branch --merged', 'the branches you can delete with -d']],
     trap: 'git branch x creates x but leaves you on the current branch. Commits after that still go to the old branch. Use git switch -c x to create and switch.',
     also: ['git switch', 'git log', 'git reflog'] },
   'git switch': { kind: 'git · refs',
@@ -1915,25 +2352,25 @@ const COMMANDS = {
   'git merge': { kind: 'git · combine',
     name: 'Join the history of another branch into the current one.',
     what: 'Fast-forwards if the current branch is an ancestor of the other; otherwise does a three-way merge with the merge base and creates a merge commit with two parents. Stops on conflicts.',
-    use: 'git merge <branch> | --abort | --continue',
-    flags: [['--no-ff', 'make a merge commit even when a fast-forward is possible'], ['--ff-only', 'refuse unless it can fast-forward'], ['--squash', 'stage the combined changes, make no merge commit'], ['--abort', 'stop a conflicted merge and go back'], ['--continue', 'finish after resolving (same as git commit)'], ['-m <msg>', 'the merge commit message']],
+    use: 'git merge <branch> [--no-ff | --squash | --no-commit] | --abort | --continue',
+    flags: [['--no-ff', 'make a merge commit even when a fast-forward is possible'], ['--ff-only', 'refuse unless it can fast-forward'], ['--squash', 'stage the combined changes and make no merge commit (git commit then makes an ordinary one)'], ['--abort', 'stop a conflicted merge and go back'], ['--continue', 'finish after resolving (same as git commit)'], ['-m <msg>', 'the merge commit message'], ['--no-commit', 'merge, but stop before the merge commit so you can look first']],
     ex: [['git merge fix-typo', 'Updating cf78fe0..5eef147\\nFast-forward'], ['git merge discount', 'CONFLICT (content): Merge conflict in price.js'], ['git merge --abort', 'back to before the merge']],
     trap: 'The branch you are on is "ours", the one you name is "theirs". In a rebase it is the other way round.',
     also: ['git rebase', 'git status', 'git commit'] },
   'git rebase': { kind: 'git · combine',
     name: 'Re-base: give your commits a new base by replaying them on top of another commit.',
-    what: 'Finds the commits on the current branch that are not on <upstream>, replays each one on top of it (new parents, new ids), then moves the branch. Stops at each conflict.',
-    use: 'git rebase <upstream> | --continue | --abort | --skip | -i <base>',
-    flags: [['--continue', 'after fixing a conflict and git add'], ['--abort', 'go back to before the rebase'], ['--skip', 'drop the commit that conflicted'], ['-i, --interactive', 'edit the list of commits first (pick, reword, edit, squash, fixup, drop)'], ['--onto <newbase>', 'replay onto a different commit than <upstream>'], ['--autosquash', 'with -i, fold fixup! commits into their targets']],
-    ex: [['git rebase main', 'Successfully rebased and updated refs/heads/search.'], ['git rebase --abort', 'fatal: no rebase in progress (if none is running)']],
+    what: 'Finds the commits on the current branch that are not on <upstream>, replays each one on top of it (new parents, new ids), then moves the branch. Stops at each conflict. git rebase <upstream> <branch> first switches to <branch>, then replays it.',
+    use: 'git rebase [--onto <newbase>] <upstream> [<branch>] | --continue | --abort | --skip | -i <base>',
+    flags: [['--continue', 'after fixing a conflict and git add'], ['--abort', 'go back to before the rebase'], ['--skip', 'drop the commit that conflicted'], ['-i, --interactive', 'edit the list of commits first (pick, reword, edit, squash, fixup, drop)'], ['--onto <newbase>', 'replay onto a different commit than <upstream>'], ['--autosquash', 'fold fixup! commits (from git commit --fixup) into the commits they fix']],
+    ex: [['git rebase main', 'Successfully rebased and updated refs/heads/search.'], ['git rebase --abort', 'fatal: no rebase in progress (if none is running)'], ['git rebase main search', 'switches to search, then replays it onto main']],
     trap: 'New ids mean other clones still have the old commits. Only rebase work nobody else has, and push it with --force-with-lease.',
     also: ['git merge', 'git reflog', 'git pull'] },
   'git reflog': { kind: 'git · recover',
     name: '"Reference log": the history of where HEAD (and each branch) pointed.',
     what: 'Lists every move of HEAD, newest first, as HEAD@{n}: commits, resets, rebases, merges, switches. Local only; entries expire (90 days, 30 for unreachable commits).',
-    use: 'git reflog [show <ref>] [-n <count>]',
-    flags: [['-n <count>', 'only the newest entries'], ['--date=relative', 'show when each move happened']],
-    ex: [['git reflog', '101f0f2 HEAD@{0}: reset: moving to HEAD~2\\n77d4a4d HEAD@{1}: commit: Add gift cards'], ['git reflog show main', 'the moves of main only']],
+    use: 'git reflog [show] [<ref>] [-n <count>]',
+    flags: [['-n <count>', 'only the newest entries'], ['--date=relative', 'show when each move happened (--date=iso, short, unix too; this lab has one fixed clock)']],
+    ex: [['git reflog', '101f0f2 HEAD@{0}: reset: moving to HEAD~2\\n77d4a4d HEAD@{1}: commit: Add gift cards'], ['git reflog show main', 'the moves of main only'], ['git reflog show main', 'main@{0}: commit: …  (one branch has its own log)']],
     trap: 'It records commits, not edits. Changes you never committed are not in it.',
     also: ['git branch', 'git reset', 'git log'] },
   'git reset': { kind: 'git · undo',
@@ -1948,14 +2385,14 @@ const COMMANDS = {
     name: 'Revert a commit by adding a new commit that does the opposite.',
     what: 'Computes the reverse of a commit\'s change and commits it with the message Revert "<subject>". History is only added to, so it is safe on shared branches.',
     use: 'git revert <commit>… [--no-edit] [-m <parent>]',
-    flags: [['--no-edit', 'keep the generated message'], ['-n, --no-commit', 'apply the reverse but do not commit yet'], ['-m <parent>', 'for a merge commit: which parent is the mainline (usually 1)'], ['--abort', 'stop a conflicted revert']],
+    flags: [['--no-edit', 'keep the generated message'], ['-n, --no-commit', 'apply the reverse but do not commit yet'], ['-m <parent>', 'for a merge commit: which parent is the mainline (usually 1)'], ['--abort', 'stop a conflicted revert'], ['--continue', 'finish after you resolved a conflict and ran git add'], ['--skip', 'drop this revert and carry on'], ['--quit', 'forget the revert in progress, keep the files as they are']],
     ex: [['git revert HEAD', '[main 3a847eb] Revert "Add debug logging"'], ['git revert -m 1 <merge>', 'undo everything a merge brought in']],
     trap: 'Reverting a merge and later merging the same branch again does not bring the reverted changes back: Git thinks they are already merged. Revert the revert first.',
     also: ['git reset', 'git commit'] },
   /* ---------------- remotes ---------------- */
   'git remote': { kind: 'git · remotes',
     name: 'Manage the set of remotes: named URLs of other copies.',
-    what: 'Lists remotes, or adds, renames and removes them. A clone has one called origin.',
+    what: 'Lists remotes, or adds, renames and removes them. A clone has one called origin. This lab has one remote, origin: add, remove, get-url and set-url work on it.',
     use: 'git remote [-v] | add <name> <url> | remove <name>',
     flags: [['-v, --verbose', 'show the fetch and push URL of each']],
     ex: [['git remote -v', 'origin\tgithub.com:acme/shop.git (fetch)\\norigin\tgithub.com:acme/shop.git (push)']],
@@ -1981,24 +2418,24 @@ const COMMANDS = {
     name: 'Push your commits to a remote and move its branch.',
     what: 'Uploads missing objects and updates the branch on the server, but only as a fast-forward unless forced. -u also records the upstream so later push and pull need no arguments.',
     use: 'git push [-u] [<remote> <branch>] [--force-with-lease]',
-    flags: [['-u, --set-upstream', 'remember origin/<branch> as the upstream'], ['--force-with-lease', 'force, but only if the server is where your origin/<branch> says'], ['--force-if-includes', 'with the lease: also require that you integrated the remote tip'], ['-f, --force', 'overwrite the remote branch unconditionally'], ['--tags', 'push all tags'], ['-d, --delete', 'delete a branch on the remote']],
+    flags: [['-u, --set-upstream', 'remember origin/<branch> as the upstream'], ['--force-with-lease', 'force, but only if the server is where your origin/<branch> says'], ['--force-if-includes', 'with the lease: also require that you integrated the remote tip'], ['-f, --force', 'overwrite the remote branch unconditionally'], ['--tags', 'push all tags'], ['-d, --delete', 'delete a branch on the remote'], ['-n, --dry-run', 'show what would be pushed, and push nothing']],
     ex: [['git push', ' ! [rejected]        main -> main (fetch first)'], ['git push -u origin search', ' * [new branch]      search -> search\\nbranch \'search\' set up to track \'origin/search\'.'], ['git push --force-with-lease', ' ! [rejected]        main -> main (stale info)']],
     trap: '"(fetch first)" means the server has commits you do not. Integrate them (pull --rebase), do not force over them.',
     also: ['git pull', 'git fetch', 'git branch'] },
   /* ---------------- stash and cherry-pick ---------------- */
   'git stash': { kind: 'git · shelve',
     name: 'Stash: put uncommitted changes away in a stack, and get them back later.',
-    what: 'git stash (= git stash push) saves staged and unstaged changes to tracked files as a special commit and cleans the working tree. pop reapplies the newest and drops it.',
-    use: 'git stash [push [-u] [-m <msg>]] | list | show | pop | apply | drop',
-    flags: [['push', 'save (the default subcommand)'], ['-u, --include-untracked', 'also stash untracked files'], ['-m, --message <msg>', 'name the entry'], ['list', 'show all entries, stash@{0} newest'], ['pop', 'reapply the newest and drop it'], ['apply', 'reapply but keep the entry'], ['show', 'summary of an entry (-p for the diff)'], ['drop', 'delete the newest entry']],
+    what: 'git stash (= git stash push) saves staged and unstaged changes to tracked files as a special commit and cleans the working tree. pop reapplies the newest and drops it. A pop or apply that conflicts leaves conflict markers and keeps the entry.',
+    use: 'git stash [push [-u] [-m <msg>]] | list | show [<stash>] | pop [<stash>] | apply [<stash>] | drop [<stash>]',
+    flags: [['push', 'save (the default subcommand)'], ['-u, --include-untracked', 'also stash untracked files'], ['-m, --message <msg>', 'name the entry'], ['list', 'show all entries, stash@{0} newest'], ['pop', 'reapply the newest (or stash@{<n>}) and drop it'], ['apply', 'reapply but keep the entry'], ['show', 'summary of an entry (-p for the diff)'], ['drop', 'delete an entry (the newest, or stash@{<n>})']],
     ex: [['git stash', 'Saved working directory and index state WIP on search: 7e2667a Fix null crash in parse'], ['git stash pop', '… Dropped refs/stash@{0} (0978e8f…)']],
     trap: 'Untracked files are not stashed without -u, and a pop that conflicts keeps the entry: drop it yourself once resolved.',
     also: ['git switch', 'git cherry-pick', 'git status'] },
   'git cherry-pick': { kind: 'git · combine',
     name: 'Pick one commit (a cherry) from elsewhere and apply it here.',
     what: 'Applies the change a commit introduced (its diff against its parent) on top of HEAD, as a new commit with the same message and a new id.',
-    use: 'git cherry-pick [-x] <commit>…',
-    flags: [['-x', 'append "(cherry picked from commit …)" to the message'], ['--abort', 'stop and go back'], ['--continue', 'after resolving a conflict'], ['-n, --no-commit', 'apply without committing']],
+    use: 'git cherry-pick [-x] [-n] [-m <parent>] <commit>…',
+    flags: [['-x', 'append "(cherry picked from commit …)" to the message'], ['--abort', 'stop and go back'], ['--continue', 'after resolving a conflict'], ['-n, --no-commit', 'apply without committing'], ['--skip', 'drop this pick and carry on'], ['--quit', 'forget the pick in progress, keep the files as they are'], ['-m <parent>', 'for a merge commit: which parent is the mainline (usually 1)']],
     ex: [['git cherry-pick search', '[main be9920d] Fix null crash in parse'], ['git cherry-pick A..B', 'every commit after A up to B']],
     trap: 'You now have two copies of the change with different ids. Merging the branches later usually works, but conflicts on those lines can surprise you.',
     also: ['git stash', 'git rebase', 'git log'] },
@@ -2023,17 +2460,17 @@ const COMMANDS = {
     name: 'A tag: a fixed name for a commit, usually a release.',
     what: 'Lists tags, or creates one at HEAD (or a given commit). Lightweight tags are plain refs; annotated tags (-a -m) are objects with a message, tagger and date.',
     use: 'git tag [<name> [<commit>]] | -a <name> -m <msg> | -d <name>',
-    flags: [['-a', 'annotated tag (needs a message)'], ['-m <msg>', 'the tag message (implies -a)'], ['-d', 'delete a tag'], ['-l', 'list tags (matching a pattern)']],
+    flags: [['-a', 'annotated tag (needs a message)'], ['-m <msg>', 'the tag message (implies -a)'], ['-d', 'delete a tag'], ['-l', 'list tags; a glob narrows the list (git tag -l "v1.*")'], ['-f, --force', 'move a tag that exists already'], ['-n[<num>]', 'list with the first line of each message'], ['--contains <commit>', 'only tags that contain the commit']],
     ex: [['git tag', 'v1.0'], ['git tag -a v1.1 -m "Release 1.1"', 'an annotated tag at HEAD']],
     trap: 'git push does not push tags. Use git push origin v1.1 (or --tags).',
     also: ['git bisect', 'git log'] },
   /* ---------------- config and ignore ---------------- */
   'git config': { kind: 'git · setup',
     name: 'Get and set configuration options, at system, global (you) or local (this repo) level.',
-    what: 'Reads and writes settings such as user.name, aliases, pull.rebase or core.hooksPath. The most specific level wins: local over global over system.',
-    use: 'git config [--global | --local] <key> [<value>]',
-    flags: [['--global', '~/.gitconfig: your settings for every repo'], ['--local', '.git/config: this repo only (the default when writing)'], ['--list, -l', 'print all settings'], ['--get', 'print one value'], ['--unset', 'remove a setting'], ['--show-origin', 'show which file each value came from']],
-    ex: [['git config --global alias.lg "log --oneline --graph --all"', 'nothing printed; git lg now works'], ['git config --global --list', 'alias.lg=log --oneline --graph --all']],
+    what: 'Reads and writes settings such as user.name, aliases, pull.rebase or core.hooksPath. The most specific level wins: local over global over system. Outside a repository only --global works; --local is an error there.',
+    use: 'git config [--global | --local] [--list] <key> [<value>]  |  git config get | set | unset | list',
+    flags: [['--global', '~/.gitconfig: your settings for every repo'], ['--local', '.git/config: this repo only (an error outside a repo); the default when writing'], ['--list, -l', 'print all settings'], ['--get', 'print one value'], ['--unset', 'remove a setting'], ['--show-origin', 'show which file each value came from'], ['--get-regexp <pattern>', 'print every setting whose key matches'], ['--name-only', 'with --list: only the keys']],
+    ex: [['git config --global alias.lg "log --oneline --graph --all"', 'nothing printed; git lg now works'], ['git config --global --list', 'alias.lg=log --oneline --graph --all'], ['git config --local --list', 'core.bare=false … this repo only, never your global settings'], ['git config set user.name Ada', 'the Git 2.46 spelling of git config user.name Ada']],
     trap: 'Quote values with spaces, or only the first word is stored. Settings in .git/config are not pushed or cloned.',
     also: ['git lg', 'git init'] },
   'git lg': { kind: 'alias',
@@ -2054,13 +2491,125 @@ const COMMANDS = {
     also: ['git rm', 'git status'] },
   'git rm': { kind: 'git · stage',
     name: 'Remove files from the index, and by default from the working tree too.',
-    what: 'Stages the deletion of a file. With --cached it only removes it from the index, so the file stays on disk and becomes untracked.',
+    what: 'Stages the deletion of a file. With --cached it only removes it from the index, so the file stays on disk and becomes untracked. It refuses to throw away work: a file with unstaged edits, or staged changes that HEAD lacks, needs -f.',
     use: 'git rm [--cached] [-r] <path>…',
-    flags: [['--cached', 'untrack only; keep the file on disk'], ['-r', 'recurse into folders'], ['-f, --force', 'remove even if it has unstaged changes']],
+    flags: [['--cached', 'untrack only; keep the file on disk'], ['-r', 'recurse into folders'], ['-f, --force', 'remove even if it has unstaged changes'], ['-n, --dry-run', 'only show what would be removed'], ['-q, --quiet', 'do not list the removed files'], ['--ignore-unmatch', 'exit 0 even if nothing matched']],
     ex: [['git rm --cached .env', 'rm \'.env\''], ['git rm old.js', 'deleted from disk and staged']],
     trap: 'Untracking a committed secret does not remove it from history. Rotate the secret.',
     also: ['git check-ignore', 'git commit'] },
   /* ---------------- shell ---------------- */
+  'git checkout': { kind: 'git · refs',
+    name: 'The older do-everything command: switch branches, restore files, or take one side of a conflicted file.',
+    what: 'git checkout <branch> switches branches (what git switch does today). git checkout -- <file> restores a file from the index (what git restore does). During a conflict, --ours or --theirs replaces the file with one side.',
+    use: 'git checkout <branch> | -b <new> | -- <file> | --ours | --theirs <file>',
+    flags: [['-b <new>', 'create a branch and switch to it'], ['--ours', 'during a conflict: the side already on this branch'], ['--theirs', 'during a conflict: the side being merged in']],
+    ex: [['git checkout --theirs price.js', 'Updated 1 path from the index'], ['git checkout -b fix', 'Switched to a new branch \'fix\'']],
+    trap: 'During a rebase the sides swap: --ours is the branch you rebase onto and --theirs is your own commit being replayed. Either way the file stays unmerged until you run git add.',
+    also: ['git switch', 'git restore', 'git merge'] },
+  'git ls-tree': { kind: 'git · plumbing',
+    name: '"List tree": show what a tree object contains.',
+    what: 'Prints the entries of a tree, or of the tree of a commit: mode, type, object id and name. It is how you read a folder snapshot without checking it out.',
+    use: 'git ls-tree [-r] [-l] [--name-only] <tree-ish> [<path>…]',
+    flags: [['-r', 'recurse into folders (this lab has none)'], ['-l, --long', 'add the size of each blob'], ['--name-only', 'only the names'], ['-d', 'only show trees']],
+    ex: [['git ls-tree HEAD', '100644 blob ce013625030ba8dba906f756967f9e9ca394464a  hello.txt'], ['git ls-tree --name-only HEAD', 'hello.txt']],
+    trap: 'Names live in the tree, not in the blob: two names with identical content are two entries pointing at one blob.',
+    also: ['git cat-file', 'git write-tree', 'git rev-parse'] },
+  'git write-tree': { kind: 'git · plumbing',
+    name: 'Write the index out as a tree object.',
+    what: 'Turns the index into a tree object and prints its id. Nothing else moves: no commit, no branch.',
+    use: 'git write-tree',
+    flags: [],
+    ex: [['git write-tree', '2e81171448eb9f2ee3821e3d447aa6b2fe3ddba1']],
+    trap: 'It stores the index, not your working files. Run git add first, or the tree is the old one.',
+    also: ['git commit-tree', 'git ls-tree', 'git add'] },
+  'git commit-tree': { kind: 'git · plumbing',
+    name: 'Write a commit object for a tree you name.',
+    what: 'Creates a commit with the given tree, parents and message, and prints its id. It does not move any branch, so the commit has no name yet.',
+    use: 'git commit-tree <tree> [-p <parent>]… -m <msg>',
+    flags: [['-p <parent>', 'a parent commit; repeat -p for a merge'], ['-m <msg>', 'the commit message']],
+    ex: [['git commit-tree 2e81171 -m "by hand"', 'prints the new commit id'], ['git commit-tree 2e81171 -p HEAD -m "next"', 'a commit whose parent is HEAD']],
+    trap: 'The commit exists but nothing points at it. It is dangling until you name it with git update-ref or git branch.',
+    also: ['git write-tree', 'git update-ref', 'git cat-file'] },
+  'git update-ref': { kind: 'git · plumbing',
+    name: 'Point a ref at a commit, or delete a ref.',
+    what: 'Writes a new id into a ref such as refs/heads/main, with the reflog entry git keeps for it. This is what git commit, git reset and git branch do under the hood.',
+    use: 'git update-ref [-m <reason>] <ref> <new> [<old>] | -d <ref>',
+    flags: [['-d', 'delete the ref'], ['-m <reason>', 'the text for the reflog entry']],
+    ex: [['git update-ref refs/heads/rescue 77d4a4d', 'branch rescue now points at that commit'], ['git update-ref -d refs/heads/rescue', 'branch rescue is gone']],
+    trap: 'It moves the ref and nothing else. Updating the branch you are on leaves the index and files as they were, so git status then shows the difference.',
+    also: ['git branch', 'git symbolic-ref', 'git reflog'] },
+  'git symbolic-ref': { kind: 'git · plumbing',
+    name: 'Read or set a ref that points at another ref (HEAD).',
+    what: 'Prints which branch HEAD names: refs/heads/main. With a second argument it re-points HEAD at another branch, even one with no commits yet.',
+    use: 'git symbolic-ref [--short] HEAD | HEAD <ref>',
+    flags: [['--short', 'print main instead of refs/heads/main'], ['-q', 'no error message when HEAD is detached (exit status 1)']],
+    ex: [['git symbolic-ref HEAD', 'refs/heads/main'], ['git symbolic-ref --short HEAD', 'main']],
+    trap: 'On a detached HEAD it fails with fatal: ref HEAD is not a symbolic ref. Scripts use that failure to detect a detached HEAD.',
+    also: ['git rev-parse', 'git switch', 'git branch'] },
+  'git ls-files': { kind: 'git · inspect',
+    name: 'List the files in the index, or the files git does not track.',
+    what: 'Prints the paths in the index. With -o it lists untracked files, with -m the tracked files you changed, with -d the tracked files you deleted.',
+    use: 'git ls-files [-s] [-m] [-d] [-o [--exclude-standard]] [<path>…]',
+    flags: [['-s, --stage', 'mode, blob id and stage number of each indexed file'], ['-m, --modified', 'tracked files changed in the working tree'], ['-d, --deleted', 'tracked files deleted from the working tree'], ['-o, --others', 'files git does not track'], ['--exclude-standard', 'with -o: leave out files .gitignore ignores']],
+    ex: [['git ls-files', 'a.txt\\nb.txt'], ['git ls-files -s', '100644 ce013625030ba8dba906f756967f9e9ca394464a 0  a.txt']],
+    trap: '-o on its own also lists ignored files such as build output. Add --exclude-standard to get what git status shows as untracked.',
+    also: ['git status', 'git add', 'git check-ignore'] },
+  'git merge-base': { kind: 'git · combine',
+    name: '"Merge base": the best common ancestor of two commits.',
+    what: 'The newest commit both histories share: the base a three-way merge compares against. With --is-ancestor it prints nothing and answers with its exit status.',
+    use: 'git merge-base <commit> <commit> | --is-ancestor <commit> <commit>',
+    flags: [['--is-ancestor', 'exit status 0 if the first commit is an ancestor of the second, 1 if not']],
+    ex: [['git merge-base main search', '101f0f2c…'], ['git merge-base --is-ancestor v1.0 main', 'exit status 0 if main contains v1.0']],
+    trap: 'With criss-cross merges there can be several best bases. Plain merge-base prints one of them.',
+    also: ['git merge', 'git log', 'git rev-parse'] },
+  'git show-ref': { kind: 'git · plumbing',
+    name: 'List every ref with the id it points to.',
+    what: 'Prints one line per branch, remote-tracking branch and tag: id, then ref name. HEAD is not listed.',
+    use: 'git show-ref [--heads | --tags] [-s] [--verify <ref>] [<pattern>]',
+    flags: [['--heads', 'only branches'], ['--tags', 'only tags'], ['-s, --hash', 'only the ids'], ['--verify', 'check that the exact ref exists (fatal if not)']],
+    ex: [['git show-ref --heads', '101f0f2c… refs/heads/main'], ['git show-ref --verify refs/heads/main', 'prints the line, or fails']],
+    trap: 'A name that matches no ref prints nothing and exits with status 1, which looks like success if you only read the output.',
+    also: ['git rev-parse', 'git branch', 'git tag'] },
+  'git describe': { kind: 'git · refs',
+    name: 'Name a commit after the nearest tag.',
+    what: 'Finds the closest tag behind the commit: v1.0 on the tag itself, v1.0-3-g25d8c94 when it is 3 commits later (g stands for git, then the short id). Only annotated tags count unless you pass --tags.',
+    use: 'git describe [--tags] [--always] [--long] [--abbrev=<n>] [<commit>]',
+    flags: [['--tags', 'also use lightweight tags'], ['--always', 'a short id when there is no tag at all'], ['--long', 'always the long form, even right on a tag'], ['--abbrev=<n>', 'digits of the id (default 7)'], ['--exact-match', 'fail unless a tag is on this very commit'], ['--dirty', 'add -dirty when the working tree has changes']],
+    ex: [['git describe --tags', 'v1.0-3-g25d8c94'], ['git describe --always', '25d8c94']],
+    trap: 'No tags, no name: fatal: No names found, cannot describe anything. And a lightweight tag is invisible without --tags.',
+    also: ['git tag', 'git log', 'git rev-parse'] },
+  'git clean': { kind: 'git · undo',
+    name: 'Remove untracked files from the working tree.',
+    what: 'Deletes the files git does not track. Because that cannot be undone, it refuses to run without -f, and -n shows what it would remove first.',
+    use: 'git clean -n | -f [-d] [-x | -X] [<path>…]',
+    flags: [['-n, --dry-run', 'only list what would be removed'], ['-f, --force', 'really remove (required)'], ['-d', 'also remove untracked folders'], ['-x', 'also remove ignored files'], ['-X', 'remove only ignored files'], ['-q, --quiet', 'do not list the removed files']],
+    ex: [['git clean -n', 'Would remove scratch.txt'], ['git clean -f', 'Removing scratch.txt']],
+    trap: 'Removed files are in no commit and no reflog. Always run git clean -n first.',
+    also: ['git restore', 'git status', 'git check-ignore'] },
+  'git gc': { kind: 'git · recover',
+    name: '"Garbage collect": pack the objects and drop the ones nothing needs.',
+    what: 'Packs loose objects into compact files and prunes unreachable ones older than two weeks. A commit the reflog still lists counts as reachable, so a normal gc loses nothing recent. In a terminal it prints packing progress; this lab prints nothing.',
+    use: 'git gc [--aggressive] [--prune=<date>]',
+    flags: [['--prune=<date>', 'prune unreachable objects older than the date (now = all of them)'], ['--aggressive', 'spend more time packing tighter'], ['-q, --quiet', 'no progress output']],
+    ex: [['git gc', 'packs the repository'], ['git gc --prune=now', 'also deletes every unreachable object at once']],
+    trap: 'Pruning with --prune=now, once the reflog entries have expired, is the point of no return: the commits are really gone.',
+    also: ['git fsck', 'git reflog', 'git reset'] },
+  'git fsck': { kind: 'git · recover',
+    name: '"File system check": verify the object database.',
+    what: 'Re-hashes every object and checks the links between them. An object nothing points at is reported as dangling. Reflog entries count as pointers, so a commit you can still find in git reflog is not dangling.',
+    use: 'git fsck [--lost-found] [--no-reflogs]',
+    flags: [['--lost-found', 'also save dangling objects under .git/lost-found (implies --no-reflogs)'], ['--no-reflogs', 'ignore the reflog: a commit only the reflog knows is then dangling'], ['--full', 'check packed objects too (the default)']],
+    ex: [['git fsck', 'dangling commit 25d8c94…'], ['git fsck --lost-found', 'lists the commits no branch, tag or stash reaches']],
+    trap: 'A healthy repository prints nothing. Dangling is not corruption: it only means unreferenced, and gc removes it after two weeks.',
+    also: ['git reflog', 'git gc', 'git cat-file'] },
+  'git shortlog': { kind: 'git · inspect',
+    name: 'Summarise the log by author.',
+    what: 'Groups the commits reachable from a revision (default HEAD) by author, oldest first, with the subject of each. -s keeps only the counts.',
+    use: 'git shortlog [-s] [-n] [-e] [<rev>]',
+    flags: [['-s, --summary', 'only the number of commits per author'], ['-n, --numbered', 'sort by number of commits'], ['-e, --email', 'show the author email too']],
+    ex: [['git shortlog -sn', '3  You'], ['git shortlog', 'You (3):\\n      first\\n      second']],
+    trap: 'It groups by the author name written in each commit, so one person with two spellings counts twice (a .mailmap file fixes that).',
+    also: ['git log', 'git show'] },
   'echo': { kind: 'shell',
     name: 'Print its arguments. With > it writes them into a file, with >> it appends.',
     what: 'In these labs, the way to create and edit files: echo "text" > file replaces the file with one line, echo "text" >> file adds a line. echo $? prints the last exit code.',

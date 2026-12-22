@@ -13,7 +13,7 @@ PG.Sim.prototype.restoreState = function (snap) {
   if (!snap || snap.v !== PG.STATE_V || !snap.sim || !snap.clusters) return false;
   for (const [k, v] of Object.entries(snap.sim)) this[k] = v;
   this.clusters = {};
-  for (const [k, o] of Object.entries(snap.clusters)) { const c = new PG.Cluster(this, o); Object.assign(c, o); this.clusters[k] = c; }
+  for (const [k, o] of Object.entries(snap.clusters)) { const c = new PG.Cluster(this, o); Object.assign(c, o); for (const p of Object.keys(PG.KINDS)) c.res[p] = c.res[p] || []; this.clusters[k] = c; }
   this.lastTrace = this.trace[this.trace.length - 1];
   return true;
 };

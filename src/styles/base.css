@@ -67,6 +67,10 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 /* header */
 .site-header { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--rule); }
 .site-header .bar { height: var(--header-h); display: flex; align-items: center; gap: 12px; }
+.top-search { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: .86rem; }
+.top-search:hover, .top-search:focus-visible { border-color: var(--ink); color: var(--ink); }
+.top-search kbd { padding: 0 5px; border: 1px solid var(--rule); border-radius: 4px; font: .72rem var(--mono); color: var(--ink-3); }
+@media (max-width: 640px) { .top-search span, .top-search kbd { display: none; } .top-search { padding: 0 8px; } }
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 600 1.05rem/1 var(--display); letter-spacing: -.03em; text-decoration: none; color: var(--ink); margin-right: auto; }
 .brand .logo-mark { color: var(--ink); flex: none; }
 /* the breadcrumb: where you are, and the only way back up (the home page goes down) */

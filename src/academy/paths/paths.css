@@ -1,0 +1,35 @@
+/* Learning paths (/academy/paths): a card per path, then one path as a numbered timeline of its courses. */
+.lp-page { padding-bottom: 56px; }
+.lp-hero h1 { margin-bottom: 8px; }
+.lp-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; }
+.lp-card { display: flex; gap: 16px; height: 100%; padding: 20px 22px; border: 1px solid var(--rule); border-radius: 14px; color: inherit; text-decoration: none; background: var(--paper); transition: border-color .15s, transform .15s, box-shadow .15s; }
+.lp-card:hover, .lp-card:focus-visible { border-color: var(--ink); transform: translateY(-2px); box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 10%, transparent); }
+.lp-icon { flex: none; font-size: 1.9rem; line-height: 1; }
+.lp-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.lp-t { font: 650 1.2rem/1.2 var(--display); letter-spacing: -.02em; }
+.lp-for { color: var(--ink-3); font-size: .86rem; }
+.lp-blurb { color: var(--ink-2); line-height: 1.5; }
+.lp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.lp-chip { font-size: .76rem; padding: 2px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cat, var(--ink-3)) 45%, transparent); background: color-mix(in srgb, var(--cat, var(--ink-3)) 8%, transparent); white-space: nowrap; }
+.lp-chip[data-done]::after { content: ' ✓'; }
+.lp-chip[data-cat="devops"], .lp-step[data-cat="devops"] { --cat: var(--cat-devops); }
+.lp-chip[data-cat="go"], .lp-step[data-cat="go"] { --cat: var(--cat-go); }
+.lp-chip[data-cat="ai"], .lp-step[data-cat="ai"] { --cat: var(--cat-ai); }
+.lp-chip[data-cat="data"], .lp-step[data-cat="data"] { --cat: var(--cat-data); }
+.lp-for-inline { display: block; margin-top: 6px; color: var(--ink-3); font-size: .95rem; }
+.lp-finished { font-weight: 650; }
+
+.lp-steps { list-style: none; margin: 12px 0 0; padding: 0; max-width: 760px; }
+.lp-step { position: relative; display: flex; gap: 18px; padding-bottom: 26px; }
+.lp-step:not(:last-child)::before { content: ''; position: absolute; left: 17px; top: 38px; bottom: 4px; width: 2px; background: var(--rule); }
+.lp-step[data-state="done"]:not(:last-child)::before { background: var(--cat); }
+.lp-dot { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--cat); font: 650 .9rem var(--display); background: var(--paper); }
+.lp-step[data-state="done"] .lp-dot { background: var(--cat); color: var(--paper); }
+.lp-step[data-state="now"] .lp-dot { box-shadow: 0 0 0 5px color-mix(in srgb, var(--cat) 22%, transparent); }
+.lp-step-body { flex: 1; min-width: 0; padding-top: 2px; }
+.lp-step-body h2 { margin: 2px 0 2px; font: 650 1.15rem/1.25 var(--display); }
+.lp-step-body h2 a { color: inherit; }
+.lp-step[data-state="todo"] .lp-step-body { opacity: .82; }
+.lp-sub { margin: 0 0 6px; color: var(--ink-2); }
+.lp-next { margin: 6px 0 0; font-size: .92rem; }
+@media (prefers-reduced-motion: reduce) { .lp-card { transition: none; } .lp-card:hover { transform: none; } }

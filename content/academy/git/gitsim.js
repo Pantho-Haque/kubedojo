@@ -3,6 +3,7 @@
 // Simplifications: flat trees (no folders), mode 100644 only, one remote called origin, one fixed author and clock.
 const GS_DATE = 1765000000, GS_DATESTR = 'Sat Dec 6 05:46:40 2025 +0000', GS_WHO = 'You <you@example.com>';
 const GS_URL = 'github.com:acme/shop.git', GS_PATH = '/Users/you/shop';
+const GS_url = g => (g.remote && g.remote.url) || GS_URL; // the lab's one remote is called origin; git remote add can give it another address
 
 /* ---------- hashing ---------- */
 function GS_utf8(str) { const s = unescape(encodeURIComponent(str)), b = new Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
@@ -31,7 +32,7 @@ const GS_treeBytes = map => Object.keys(map).sort().reduce((acc, n) => acc.conca
 const GS_commitText = (tree, parents, msg, bare) => 'tree ' + tree + '\n' + parents.map(p => 'parent ' + p + '\n').join('') + 'author ' + GS_WHO + ' ' + GS_DATE + ' +0000\ncommitter ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + msg + (bare ? '' : '\n');
 
 /* ---------- the repository ---------- */
-function GS_new() { return { objs: {}, seq: 0, refs: {}, head: 'main', detached: null, index: {}, conflicts: {}, work: {}, reflog: [], op: null, stash: [], upstream: {}, config: {}, remote: null, known: {}, bisect: null, orig: null }; }
+function GS_new() { return { objs: {}, seq: 0, refs: {}, head: 'main', detached: null, index: {}, conflicts: {}, work: {}, reflog: [], op: null, stash: [], upstream: {}, config: {}, remote: null, known: {}, bisect: null, orig: null, blog: {} }; }
 const GS_putBlob = (g, text) => { const h = GS_blobSha(text); if (!g.objs[h]) g.objs[h] = { type: 'blob', text }; return h; };
 const GS_putTree = (g, map) => { const h = GS_hashRaw('tree', GS_treeBytes(map)); if (!g.objs[h]) g.objs[h] = { type: 'tree', map: Object.assign({}, map) }; return h; };
 function GS_putCommit(g, map, parents, msg, local = true, bare = false) {
@@ -46,7 +47,9 @@ const GS_text = (g, h) => h === undefined ? undefined : g.objs[h].text;
 const GS_short = h => h.slice(0, 7);
 const GS_subj = (g, c) => g.objs[c].msg.split('\n')[0];
 const GS_setHead = (g, sha) => { if (g.detached) g.detached = sha; else g.refs['refs/heads/' + g.head] = sha; };
-const GS_log = (g, sha, msg) => g.reflog.unshift({ sha, msg });
+// HEAD's reflog gets every move; a branch's own reflog (git reflog show <branch>) only the moves of that branch: not checkouts, and a rebase writes one summary line when it finishes.
+const GS_blog = (g, br, sha, msg) => { g.blog = g.blog || {}; (g.blog[br] = g.blog[br] || []).unshift({ sha, msg }); };
+const GS_log = (g, sha, msg, bmsg) => { g.reflog.unshift({ sha, msg }); const m = bmsg !== undefined ? bmsg : /^(checkout|rebase)/.test(msg) ? null : msg; if (m != null && !g.detached) GS_blog(g, g.head, sha, m); };
 function GS_anc(g, c) { const seen = new Set(), st = c ? [c] : []; while (st.length) { const x = st.pop(); if (seen.has(x)) continue; seen.add(x); for (const p of g.objs[x].parents) st.push(p); } return seen; }
 const GS_isAnc = (g, a, b) => !!a && GS_anc(g, b).has(a);
 function GS_base(g, a, b) { const A = GS_anc(g, a); let best = null; for (const x of GS_anc(g, b)) if (A.has(x) && (!best || g.objs[x].seq > g.objs[best].seq)) best = x; return best; }
@@ -57,7 +60,7 @@ function GS_resolve(g, rev, peel = true) {
   if (m) { const c = GS_resolve(g, m[1]); return c && g.objs[c].type === 'commit' ? g.objs[c].tree : null; }
   m = /^([^:]*):(.+)$/.exec(rev);
   if (m) { const c = GS_resolve(g, m[1] || 'HEAD'); return (c && g.objs[c].type === 'commit' && GS_tree(g, c)[m[2]]) || null; }
-  m = /^HEAD@\{(\d+)\}$/.exec(rev); if (m) return g.reflog[+m[1]] ? g.reflog[+m[1]].sha : null;
+  m = /^(.*)@\{(\d+)\}$/.exec(rev); if (m) { const nm = m[1] || (g.detached ? 'HEAD' : g.head), log = nm === 'HEAD' || nm === '@' ? g.reflog : (g.blog || {})[nm.replace(/^refs\/heads\//, '')] || []; return log[+m[2]] ? log[+m[2]].sha : null; }
   m = /^(.+?)((?:[~^]\d*)+)$/.exec(rev);
   if (m) {
     let c = GS_resolve(g, m[1]);
@@ -113,7 +116,8 @@ function GS_fileDiff(p, aText, bText, aSha, bSha) {
   for (const [s0, e0] of groups) {
     let a = 1, b = 1; for (let k = 0; k < s0; k++) { if (ops[k][0] !== '+') a++; if (ops[k][0] !== '-') b++; }
     const seg = ops.slice(s0, e0 + 1);
-    out += '@@ -' + r(a, seg.filter(o => o[0] !== '+').length) + ' +' + r(b, seg.filter(o => o[0] !== '-').length) + ' @@\n' + seg.map(o => o[0] + o[1]).join('\n') + '\n';
+    const fn = ops.slice(0, s0).filter(o => o[0] !== '+').map(o => o[1]).reverse().find(l => /^[A-Za-z_$]/.test(l)); // git names the last line above the hunk that looks like a function header
+    out += '@@ -' + r(a, seg.filter(o => o[0] !== '+').length) + ' +' + r(b, seg.filter(o => o[0] !== '-').length) + ' @@' + (fn ? ' ' + fn.slice(0, 80) : '') + '\n' + seg.map(o => o[0] + o[1]).join('\n') + '\n';
   }
   return out.replace(/\n$/, '');
 }
@@ -134,8 +138,9 @@ function GS_changes(g) {
   const H = GS_tree(g, GS_head(g)), I = g.index, W = g.work, staged = [], unstaged = [], untracked = [];
   for (const p of [...new Set([...Object.keys(H), ...Object.keys(I)])].sort()) { if (g.conflicts[p]) continue; if (!(p in I)) staged.push(['D', p]); else if (!(p in H)) staged.push(['A', p]); else if (H[p] !== I[p]) staged.push(['M', p]); }
   for (const p of Object.keys(I).sort()) { if (g.conflicts[p]) continue; if (!(p in W)) unstaged.push(['D', p]); else if (GS_blobSha(W[p]) !== I[p]) unstaged.push(['M', p]); }
-  for (const p of Object.keys(W).sort()) if (!(p in I) && !g.conflicts[p] && !GS_ignoreRule(g, p)) untracked.push(p);
-  return { staged, unstaged, untracked, conflicts: Object.keys(g.conflicts).sort() };
+  const ignored = [];
+  for (const p of Object.keys(W).sort()) if (!(p in I) && !g.conflicts[p]) (GS_ignoreRule(g, p) ? ignored : untracked).push(p);
+  return { staged, unstaged, untracked, ignored, conflicts: Object.keys(g.conflicts).sort() };
 }
 const GS_dirty = g => { const c = GS_changes(g); return [...new Set(c.staged.concat(c.unstaged).map(x => x[1]))]; };
 
@@ -158,27 +163,27 @@ function GS_blocked(g, to, verb) {
   return null;
 }
 // Three-way merge of one file, line by line when the line counts match; otherwise the whole file.
-function GS_merge3(base, ours, theirs, label) {
+function GS_merge3(base, ours, theirs, label, oursLabel = 'HEAD') {
   if (ours === theirs) return { text: ours }; if (base === ours) return { text: theirs }; if (base === theirs) return { text: ours };
   const B = GS_lines(base), O = GS_lines(ours), T = GS_lines(theirs);
   if (base !== undefined && ours !== undefined && theirs !== undefined && B.length === O.length && B.length === T.length) {
     const out = []; let conflict = false, run = null;
-    const flush = () => { if (run) { out.push('<<<<<<< HEAD', ...run.o, '=======', ...run.t, '>>>>>>> ' + label); run = null; } };
+    const flush = () => { if (run) { out.push('<<<<<<< ' + oursLabel, ...run.o, '=======', ...run.t, '>>>>>>> ' + label); run = null; } };
     for (let i = 0; i < B.length; i++) {
       if (O[i] === T[i] || T[i] === B[i]) { flush(); out.push(O[i]); } else if (O[i] === B[i]) { flush(); out.push(T[i]); }
       else { conflict = true; run = run || { o: [], t: [] }; run.o.push(O[i]); run.t.push(T[i]); }
     }
     flush(); return { text: out.join('\n') + '\n', conflict };
   }
-  return { text: '<<<<<<< HEAD\n' + O.map(x => x + '\n').join('') + '=======\n' + T.map(x => x + '\n').join('') + '>>>>>>> ' + label + '\n', conflict: true };
+  return { text: '<<<<<<< ' + oursLabel + '\n' + O.map(x => x + '\n').join('') + '=======\n' + T.map(x => x + '\n').join('') + '>>>>>>> ' + label + '\n', conflict: true };
 }
-function GS_mergeTrees(g, baseC, oursC, theirsC, label) {
+function GS_mergeTrees(g, baseC, oursC, theirsC, label, oursLabel) {
   const B = GS_tree(g, baseC), O = GS_tree(g, oursC), T = GS_tree(g, theirsC), tree = {}, conflicts = {}, msgs = [];
   for (const p of [...new Set([...Object.keys(B), ...Object.keys(O), ...Object.keys(T)])].sort()) {
     const b = B[p], o = O[p], t = T[p];
     if (o === t) { if (o) tree[p] = o; continue; } if (b === o) { if (t) tree[p] = t; continue; } if (b === t) { if (o) tree[p] = o; continue; }
     msgs.push('Auto-merging ' + p);
-    const r = GS_merge3(GS_text(g, b), GS_text(g, o), GS_text(g, t), label);
+    const r = GS_merge3(GS_text(g, b), GS_text(g, o), GS_text(g, t), label, oursLabel);
     if (r.conflict) { conflicts[p] = r.text; msgs.push('CONFLICT (content): Merge conflict in ' + p); if (o) tree[p] = o; } else tree[p] = GS_putBlob(g, r.text);
   }
   return { tree, conflicts, msgs };
@@ -223,7 +228,31 @@ function GS_graph(g, list, line) {
   }
   return out.join('\n').replace(/^\*  /gm, '*  ');
 }
-const GS_long = (g, c, decorate) => 'commit ' + c + (decorate ? GS_decor(g, c) : '') + '\n' + (g.objs[c].parents.length > 1 ? 'Merge: ' + g.objs[c].parents.map(GS_short).join(' ') + '\n' : '') + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + g.objs[c].msg.split('\n').map(l => l ? '    ' + l : '').join('\n');
+const GS_indent = msg => msg.split('\n').map(l => '    ' + l).join('\n'); // git indents every message line, blank ones too
+const GS_long = (g, c, decorate) => 'commit ' + c + (decorate ? GS_decor(g, c) : '') + '\n' + (g.objs[c].parents.length > 1 ? 'Merge: ' + g.objs[c].parents.map(GS_short).join(' ') + '\n' : '') + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + GS_indent(g.objs[c].msg);
+// One commit in a named log format (--pretty=<name>). opts: { abbrev, decorate }.
+function GS_pretty(g, c, style, o = {}) {
+  const ob = g.objs[c], id = o.abbrev ? GS_short(c) : c, dec = o.decorate ? GS_decor(g, c) : '', subj = GS_subj(g, c);
+  const hdr = 'commit ' + id + dec + '\n' + (ob.parents.length > 1 ? 'Merge: ' + ob.parents.map(GS_short).join(' ') + '\n' : '');
+  if (style === 'oneline') return id + dec + ' ' + subj;
+  if (style === 'short') return hdr + 'Author: ' + GS_WHO + '\n\n    ' + subj;
+  if (style === 'full') return hdr + 'Author: ' + GS_WHO + '\nCommit: ' + GS_WHO + '\n\n' + GS_indent(ob.msg);
+  if (style === 'fuller') return hdr + 'Author:     ' + GS_WHO + '\nAuthorDate: ' + GS_DATESTR + '\nCommit:     ' + GS_WHO + '\nCommitDate: ' + GS_DATESTR + '\n\n' + GS_indent(ob.msg);
+  if (style === 'raw') return 'commit ' + id + '\ntree ' + ob.tree + '\n' + ob.parents.map(x => 'parent ' + x + '\n').join('') + 'author ' + GS_WHO + ' ' + GS_DATE + ' +0000\ncommitter ' + GS_WHO + ' ' + GS_DATE + ' +0000\n\n' + GS_indent(ob.msg);
+  return hdr + 'Author: ' + GS_WHO + '\nDate:   ' + GS_DATESTR + '\n\n' + GS_indent(ob.msg);
+}
+// --format=<string>: the placeholders git documents under "PRETTY FORMATS" that need no clock or terminal.
+const GS_PRETTY_NAMES = ['oneline', 'short', 'medium', 'full', 'fuller', 'raw'];
+function GS_expand(g, c, fmt, o = {}) {
+  const ob = g.objs[c], dec = o.decorate ? GS_decor(g, c) : '', body = ob.msg.split('\n').slice(2).join('\n'), [name, mail] = ['You', 'you@example.com'];
+  const map = { H: c, h: GS_short(c), T: ob.tree, t: GS_short(ob.tree), P: ob.parents.join(' '), p: ob.parents.map(GS_short).join(' '), an: name, ae: mail, aE: mail, cn: name, ce: mail, cE: mail,
+    ad: GS_DATESTR, cd: GS_DATESTR, aD: 'Sat, 6 Dec 2025 05:46:40 +0000', cD: 'Sat, 6 Dec 2025 05:46:40 +0000', ai: '2025-12-06 05:46:40 +0000', ci: '2025-12-06 05:46:40 +0000', aI: '2025-12-06T05:46:40Z', cI: '2025-12-06T05:46:40Z',
+    as: '2025-12-06', cs: '2025-12-06', at: String(GS_DATE), ct: String(GS_DATE), s: GS_subj(g, c), b: body ? body + '\n' : '', B: ob.msg + '\n', n: '\n', '%': '%', d: dec, D: dec.replace(/^ \(|\)$/g, ''), e: '' };
+  return fmt.replace(/%(C\([^)]*\)|C(?:red|green|blue|yellow|cyan|magenta|white|black|reset)|an|ae|aE|ad|aD|ai|aI|as|at|cn|ce|cE|cd|cD|ci|cI|cs|ct|H|h|T|t|P|p|s|b|B|n|d|D|e|%)/g, (m, k) => (/^C/.test(k) ? '' : map[k]));
+}
+// What a commit changed against its first parent: sorted [status, path] pairs, and as a patch.
+function GS_changed(g, c) { const A = GS_tree(g, g.objs[c].parents[0]), B = GS_tree(g, c); return [...new Set([...Object.keys(A), ...Object.keys(B)])].sort().filter(x => A[x] !== B[x]).map(x => [!(x in A) ? 'A' : !(x in B) ? 'D' : 'M', x, A[x], B[x]]); }
+const GS_patch = (g, c) => GS_changed(g, c).map(([, x, a, b]) => GS_fileDiff(x, GS_text(g, a), GS_text(g, b), a, b)).join('\n');
 
 /* ---------- small shell helpers ---------- */
 function GS_argv(line) {

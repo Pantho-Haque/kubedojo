@@ -1,0 +1,1085 @@
+[
+ {
+  "l": "ks-threat",
+  "t": "mcq",
+  "q": "A single container in a pod is compromised. Which design choice most reduces how far the attacker can go afterwards?",
+  "options": [
+   "Giving every pod the cluster-admin ServiceAccount so nothing is ever blocked",
+   "Limiting what the pod can reach and do: least-privilege ServiceAccount, a restricted securityContext and a NetworkPolicy",
+   "Putting all workloads in one namespace so they are easy to monitor",
+   "Hiding the Kubernetes version number from the API server"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That is the opposite of a small blast radius. A stolen token would then control the whole cluster.",
+   "2": "One namespace gives you no boundary for RBAC, quotas, network policy or Pod Security labels.",
+   "3": "Hiding a version number is obscurity. It does not limit what a compromised pod can do."
+  },
+  "why": "Security is about blast radius. Assume one layer will fail, and make each layer (identity, network, container) limit what the next step can reach."
+ },
+ {
+  "l": "ks-threat",
+  "t": "mcq",
+  "q": "In the 4Cs model of cloud native security, which list is correct, from the outside layer to the inside?",
+  "options": [
+   "Cloud, Cluster, Container, Code",
+   "Code, Container, Cluster, Cloud",
+   "Cluster, Cloud, Code, Container",
+   "Cloud, Container, Cluster, Code"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The order is reversed. The model starts at the outside layer.",
+   "2": "Cluster is wrapped by the cloud (or data centre), not the other way round, so the order is wrong.",
+   "3": "A container runs inside a cluster and your code runs inside a container, so Code is last."
+  },
+  "why": "The 4Cs are nested like layers of an onion: Cloud, then Cluster, then Container, then Code. An inner layer cannot make up for a weak outer layer, and each outer layer is a base the inner ones trust."
+ },
+ {
+  "l": "ks-threat",
+  "t": "mcq",
+  "q": "A team says: \"Our cluster is private, so we do not need RBAC or network policies.\" What is the weakness in this reasoning?",
+  "options": [
+   "None, a private network is enough",
+   "A private network still allows anything inside to be compromised, and then the attacker moves sideways with no further barriers",
+   "RBAC only matters for clusters on public clouds",
+   "NetworkPolicies are only used to block traffic from the internet"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A single vulnerable pod inside the private network is enough. Perimeter-only security fails the moment it is crossed.",
+   "2": "RBAC is part of every Kubernetes API server, wherever it runs.",
+   "3": "NetworkPolicies control pod-to-pod traffic inside the cluster as well, which is exactly what stops lateral movement."
+  },
+  "why": "A perimeter protects against outsiders only. Once one workload is breached, the next steps are lateral: calling other pods and using the ServiceAccount token. Defence in depth puts a control at each of those steps."
+ },
+ {
+  "l": "ks-threat",
+  "t": "mcq",
+  "q": "Which of these is an example of the \"Container\" layer in the 4Cs, rather than the Cluster layer?",
+  "options": [
+   "Running as a non-root user and dropping Linux capabilities",
+   "Enabling audit logging on the API server",
+   "Encrypting Secrets in etcd",
+   "Choosing a CNI that enforces NetworkPolicy"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Audit logging is an API server setting, so it belongs to the Cluster layer.",
+   "2": "Encryption at rest is configured on the API server and etcd, which is the Cluster layer.",
+   "3": "The CNI is part of the cluster networking, so it belongs to the Cluster layer."
+  },
+  "why": "What the process is allowed to do inside the container (user, capabilities, filesystem, seccomp) is the Container layer. The API server, etcd and CNI are cluster components."
+ },
+ {
+  "l": "ks-authn",
+  "t": "mcq",
+  "q": "Kubernetes has no \"User\" object you can create with kubectl. How does the API server know who a client with a certificate is?",
+  "options": [
+   "It looks the name up in a users table in etcd",
+   "It takes the user name from the certificate Common Name (CN) and the groups from the Organization (O) fields, after checking the certificate is signed by the cluster CA",
+   "It asks the kubelet who owns the certificate",
+   "It trusts whatever the client puts in the `--as` flag"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "There is no users table. Users are external to the cluster.",
+   "2": "The kubelet does not authenticate API clients.",
+   "3": "`--as` is impersonation and needs an RBAC permission of its own. It is not authentication."
+  },
+  "why": "The API server only checks that the client certificate is signed by the CA it trusts. The identity is read from the certificate itself: CN is the user and each O is a group."
+ },
+ {
+  "l": "ks-authn",
+  "t": "mcq",
+  "q": "What makes a bound ServiceAccount token (the projected one inside a pod) safer than an old secret-based token?",
+  "options": [
+   "It never expires",
+   "It is tied to a pod and an audience, and it expires, so it stops working when the pod is deleted or the time is up",
+   "It is encrypted with the user password",
+   "It can only be used from inside the pod network"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The opposite: bound tokens have an expiry and are refreshed by the kubelet.",
+   "2": "Tokens are signed JWTs, not password-encrypted.",
+   "3": "The API server does not check the source network of a token. A copied token works from anywhere until it expires or the pod goes away."
+  },
+  "why": "A bound token is requested through the TokenRequest API with an audience and a lifetime and is bound to an object such as a pod. Deleting the pod invalidates it. A legacy Secret token had none of these limits."
+ },
+ {
+  "l": "ks-authn",
+  "t": "mcq",
+  "q": "You need a short-lived token for the ServiceAccount `default` in namespace `dev`. Which command asks for one with a 10 minute lifetime?",
+  "options": [
+   "kubectl create token default -n dev --duration=10m",
+   "kubectl get token default -n dev --expires=10m",
+   "kubectl create secret token default -n dev",
+   "kubectl describe serviceaccount default -n dev --token"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`kubectl get` only reads existing objects and has no `token` resource or `--expires` flag.",
+   "2": "There is no `create secret token`. Tokens come from the TokenRequest API, which `kubectl create token` calls.",
+   "3": "`describe` prints details and has no `--token` flag for creating a token."
+  },
+  "why": "`kubectl create token` calls the TokenRequest API and prints a signed JWT. `--duration` sets the lifetime, and the API server will not give less than 10 minutes.",
+  "try": "kubectl create token default -n dev --duration=10m"
+ },
+ {
+  "l": "ks-authn",
+  "t": "order",
+  "q": "Put the steps in order for giving a new person `jane` access with a client certificate.",
+  "items": [
+   "jane generates a private key and a certificate signing request (CSR) with CN=jane",
+   "An admin creates a CertificateSigningRequest object from it",
+   "An admin approves the request with kubectl certificate approve",
+   "The signed certificate is read from the object status and given to jane",
+   "jane uses the key and certificate in her kubeconfig, and RBAC decides what she can do"
+  ],
+  "why": "The private key never leaves jane. The cluster signs the request, and the result is only an identity. Without a RoleBinding she can authenticate but can do nothing."
+ },
+ {
+  "l": "ks-authn",
+  "t": "mcq",
+  "q": "Jane has a valid, signed client certificate but `kubectl get pods` as jane answers \"Forbidden\". What is the likely cause?",
+  "options": [
+   "The certificate is invalid, so authentication failed",
+   "Authentication worked, but no Role or ClusterRole has been bound to jane, so authorization denies the request",
+   "The API server is down",
+   "Certificates cannot be used with kubectl"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A failed authentication would answer \"Unauthorized\" (401), not \"Forbidden\" (403).",
+   "2": "If the server were down you would get a connection error, not a Forbidden message from the API.",
+   "3": "Client certificates are one of the standard ways to authenticate with kubectl."
+  },
+  "why": "401 Unauthorized means \"I do not know who you are\". 403 Forbidden means \"I know who you are and you are not allowed\". Authentication proves identity, RBAC grants permissions."
+ },
+ {
+  "l": "ks-rbac",
+  "t": "mcq",
+  "q": "What is the difference between a Role and a ClusterRole?",
+  "options": [
+   "A Role is namespaced, a ClusterRole is cluster-wide and can also cover cluster-scoped resources such as nodes",
+   "A Role is for users and a ClusterRole is for ServiceAccounts",
+   "A ClusterRole always grants more verbs than a Role",
+   "There is no difference, they are two names for the same thing"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Both can be bound to users, groups and ServiceAccounts.",
+   "2": "A ClusterRole is only a scope. Its rules can be as small as a Role.",
+   "3": "Role rules apply in one namespace only. A ClusterRole can describe nodes, namespaces and other cluster-scoped resources."
+  },
+  "why": "Role = rules inside one namespace. ClusterRole = rules not tied to a namespace, which can be used for cluster-scoped resources or reused in many namespaces."
+ },
+ {
+  "l": "ks-rbac",
+  "t": "mcq",
+  "q": "A RoleBinding in namespace `dev` points at the ClusterRole `view`. Where does the subject get the view permissions?",
+  "options": [
+   "In the whole cluster",
+   "Only in namespace `dev`",
+   "In every namespace except `dev`",
+   "Nowhere, a RoleBinding cannot reference a ClusterRole"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That would need a ClusterRoleBinding.",
+   "2": "There is no such inversion.",
+   "3": "It can. Binding a shared ClusterRole with a RoleBinding is a common way to reuse rules while limiting them to one namespace."
+  },
+  "why": "The binding decides the scope. A RoleBinding limits a ClusterRole to its own namespace, a ClusterRoleBinding grants it everywhere."
+ },
+ {
+  "l": "ks-rbac",
+  "t": "mcq",
+  "q": "Which command tells you whether the ServiceAccount `app` in `dev` is allowed to delete pods there?",
+  "options": [
+   "kubectl auth can-i delete pods --as=system:serviceaccount:dev:app -n dev",
+   "kubectl get rolebinding --can-delete pods",
+   "kubectl auth whoami delete pods",
+   "kubectl describe pods -n dev --as=app --check"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "There is no `--can-delete` flag. You would have to read the bindings by hand.",
+   "2": "`kubectl auth whoami` prints who you are and takes no verb or resource.",
+   "3": "`describe` has no `--check` flag. Use `kubectl auth can-i` for permission checks."
+  },
+  "why": "The full user name of a ServiceAccount is `system:serviceaccount:<namespace>:<name>`. `kubectl auth can-i <verb> <resource> --as=<user>` asks the API server directly and prints yes or no.",
+  "try": "kubectl auth can-i delete pods --as=system:serviceaccount:dev:app -n dev"
+ },
+ {
+  "l": "ks-rbac",
+  "t": "mcq",
+  "q": "Can an RBAC rule explicitly deny an action, for example \"everyone in `dev` except bob can delete pods\"?",
+  "options": [
+   "Yes, with a `deny` rule",
+   "Yes, with a negative verb like `!delete`",
+   "No, RBAC is purely additive: you only grant permissions, and everything not granted is denied",
+   "Yes, but only in a ClusterRole"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "RBAC rules have no `deny` field.",
+   "1": "Verbs cannot be negated.",
+   "3": "No Role or ClusterRole can contain deny rules, whatever its scope."
+  },
+  "why": "RBAC is allow-only and additive. To keep someone out, do not grant the permission to a group they are in. Use admission policies when you need deny rules."
+ },
+ {
+  "l": "ks-rbac",
+  "t": "mcq",
+  "q": "Which Role gives the right to read pods and nothing else?",
+  "options": [
+   "apiGroups [\"\"], resources [\"pods\"], verbs [\"get\",\"list\",\"watch\"]",
+   "apiGroups [\"*\"], resources [\"*\"], verbs [\"*\"]",
+   "apiGroups [\"\"], resources [\"pods\"], verbs [\"*\"]",
+   "apiGroups [\"\"], resources [\"pods/exec\"], verbs [\"create\"]"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "That is cluster-admin: every verb on every resource.",
+   "2": "`*` on verbs includes delete, create and patch, so this is more than read-only.",
+   "3": "`pods/exec` with `create` is the right to run commands in pods. It is a powerful write-like right."
+  },
+  "why": "Read-only access is get, list and watch on the resource. Wildcards and subresources like `pods/exec` are usually where least-privilege roles go wrong."
+ },
+ {
+  "l": "ks-escalate",
+  "t": "mcq",
+  "q": "Alice may create and edit Roles in namespace `lab`, but she does not hold the `delete secrets` permission herself. She tries to create a Role that grants it. What happens?",
+  "options": [
+   "It works, because she can edit Roles",
+   "The API server refuses it with an escalation error, because you cannot grant permissions you do not hold unless you have the `escalate` verb on roles",
+   "It works, but the new Role is ignored",
+   "It works only if Alice adds `--force`"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Editing roles is not enough. This is the built-in escalation prevention.",
+   "2": "The role is rejected up front. It is never stored and then ignored.",
+   "3": "There is no `--force` for this check."
+  },
+  "why": "RBAC has escalation prevention: you can only create or update a Role if you already have every permission in it, or you have the `escalate` verb on `roles`."
+ },
+ {
+  "l": "ks-escalate",
+  "t": "mcq",
+  "q": "Which verb lets a user create a RoleBinding to a role that holds more permissions than the user has?",
+  "options": [
+   "`escalate` on roles",
+   "`impersonate` on users",
+   "`bind` on the role (or on roles in the binding namespace)",
+   "`approve` on certificatesigningrequests"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "`escalate` is for creating or editing the content of a role, not for binding an existing one.",
+   "1": "`impersonate` lets you act as someone else. It is a different route to the same goal.",
+   "3": "`approve` is used to sign certificates. It does not create bindings."
+  },
+  "why": "`bind` is the verb that allows creating a binding to a role you do not fully hold. `escalate` changes what a role contains. Both are escalation paths and should be treated as admin rights."
+ },
+ {
+  "l": "ks-escalate",
+  "t": "mcq",
+  "q": "Why is the right to `create` pods in a namespace considered almost as strong as reading all Secrets there?",
+  "options": [
+   "Pods run as root by default",
+   "The pod can mount any Secret in its namespace or use any ServiceAccount, and then read it with its own process",
+   "Creating a pod gives the creator the admin role",
+   "Pods can always bypass NetworkPolicy"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That is not the reason. Even a non-root pod can read a mounted secret.",
+   "2": "Creating a pod does not change the creator RBAC.",
+   "3": "NetworkPolicy applies to pods like any other. This is about secrets, not traffic."
+  },
+  "why": "A pod spec can reference secrets and ServiceAccounts in its namespace. Whoever can create the pod can then read them from inside it. Treat \"create pods\" as \"can read secrets in this namespace\"."
+ },
+ {
+  "l": "ks-escalate",
+  "t": "mcq",
+  "q": "`kubectl get pods --as=bob` works for an admin but fails for a normal user with \"cannot impersonate\". Which rule lets a user act as others?",
+  "options": [
+   "The verb `impersonate` on users, groups or serviceaccounts",
+   "The verb `get` on users",
+   "The verb `escalate` on pods",
+   "Any RoleBinding in the namespace"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`users` is not a stored resource with a `get`. Impersonation is its own verb.",
+   "2": "`escalate` is about roles, not about pods.",
+   "3": "A normal RoleBinding gives resource permissions only. Impersonation needs the explicit verb."
+  },
+  "why": "`impersonate` on `users`, `groups` or `serviceaccounts` allows `--as`. It is dangerous: whoever can impersonate cluster-admin is cluster-admin."
+ },
+ {
+  "l": "ks-escalate",
+  "t": "multi",
+  "q": "Which of these RBAC permissions can be used to escalate privileges? (choose all that apply)",
+  "options": [
+   "`create` on `rolebindings` together with `bind` on a powerful role",
+   "`escalate` on `roles`",
+   "`impersonate` on `users`",
+   "`get` on `configmaps` in one namespace"
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "whyNot": {
+   "3": "Reading configmaps does not give new rights. (A configmap may hold sensitive data, but it is not an escalation path.)"
+  },
+  "why": "bind, escalate and impersonate are the three special verbs. Together with create pods they are the usual ways from a limited account to cluster-admin."
+ },
+ {
+  "l": "ks-psa",
+  "t": "mcq",
+  "q": "Which are the three Pod Security Standards levels, from least to most restrictive?",
+  "options": [
+   "privileged, baseline, restricted",
+   "low, medium, high",
+   "open, closed, locked",
+   "baseline, restricted, privileged"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "These names are not used by Kubernetes.",
+   "2": "These names are not used by Kubernetes.",
+   "3": "That order is wrong: privileged has no restrictions at all."
+  },
+  "why": "privileged = no limits. baseline = blocks known privilege escalations (hostNetwork, privileged containers). restricted = current hardening best practice (non-root, drop ALL capabilities, seccomp)."
+ },
+ {
+  "l": "ks-psa",
+  "t": "mcq",
+  "q": "Which label makes namespace `dev` reject pods that do not meet the `restricted` level?",
+  "options": [
+   "pod-security.kubernetes.io/enforce=restricted",
+   "pod-security.kubernetes.io/warn=restricted",
+   "security.kubernetes.io/restricted=true",
+   "pod-security.kubernetes.io/audit=restricted"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`warn` only prints a warning to the user and still creates the pod.",
+   "2": "That is not a real label.",
+   "3": "`audit` only adds an annotation to the audit log. The pod is created."
+  },
+  "why": "There are three modes: enforce (reject), audit (annotate the audit log) and warn (message to the user). A good rollout starts with warn and audit, and moves to enforce when the warnings stop.",
+  "try": "kubectl label ns dev pod-security.kubernetes.io/enforce=restricted"
+ },
+ {
+  "l": "ks-psa",
+  "t": "mcq",
+  "q": "What happens if you label a namespace `pod-security.kubernetes.io/enforce=strict`?",
+  "options": [
+   "The strictest level is applied",
+   "The API server rejects the label value, because `strict` is not a Pod Security level",
+   "The label is accepted and ignored forever",
+   "The namespace is deleted"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "There is no level called strict.",
+   "2": "The label is validated, and the real API server refuses an unknown level. A typo in a label could otherwise silently disable the protection.",
+   "3": "Labels never delete anything."
+  },
+  "why": "The valid values are privileged, baseline and restricted. The Pod Security admission plugin checks the label value when you set it.",
+  "try": "kubectl label ns dev pod-security.kubernetes.io/enforce=strict"
+ },
+ {
+  "l": "ks-psa",
+  "t": "mcq",
+  "q": "Pod Security Admission is enforced on a namespace. You change the label to `restricted`. What happens to pods that are already running and violate it?",
+  "options": [
+   "They are killed at once",
+   "They keep running. The check only applies when a pod is created or updated",
+   "They are moved to another namespace",
+   "They are paused"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Admission only acts on new requests. It does not evict.",
+   "2": "Pods cannot be moved between namespaces.",
+   "3": "Kubernetes has no paused state for running pods."
+  },
+  "why": "Admission controllers act on API requests. Existing pods are untouched, but when a controller (a Deployment) creates a replacement pod, the new one is checked. Audit and warn modes help you find the old ones first."
+ },
+ {
+  "l": "ks-psa",
+  "t": "mcq",
+  "q": "Which pod setting is blocked by the `baseline` level?",
+  "options": [
+   "A container with `privileged: true`",
+   "A container that runs as root",
+   "A container without a seccomp profile",
+   "A container that can write to its root filesystem"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Running as root is allowed in baseline. Only `restricted` requires non-root.",
+   "2": "A missing seccomp profile is allowed in baseline. `restricted` requires RuntimeDefault or Localhost.",
+   "3": "A writable filesystem is not part of any Pod Security level."
+  },
+  "why": "Baseline blocks the clearly dangerous settings: privileged containers, host namespaces, hostPath volumes and dangerous capabilities. Restricted adds non-root, seccomp and drop ALL."
+ },
+ {
+  "l": "ks-vap",
+  "t": "mcq",
+  "q": "A ValidatingAdmissionPolicy alone is created, but nothing is rejected yet. Why?",
+  "options": [
+   "A policy has to be turned on by restarting the API server",
+   "A ValidatingAdmissionPolicyBinding is needed to say where the policy applies and what to do on a violation",
+   "Policies only work on Deployments",
+   "The policy needs a webhook server"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "No restart is needed. Policies are API objects.",
+   "2": "A policy can match any resources you list in matchConstraints.",
+   "3": "The point of ValidatingAdmissionPolicy is to run CEL in the API server, so no webhook is needed."
+  },
+  "why": "The policy holds the rule (matchConstraints, validations in CEL). The binding picks the namespaces and sets validationActions: Deny, Warn or Audit."
+ },
+ {
+  "l": "ks-vap",
+  "t": "mcq",
+  "q": "Which language do the validation expressions of a ValidatingAdmissionPolicy use?",
+  "options": [
+   "CEL (Common Expression Language)",
+   "Rego",
+   "JavaScript",
+   "Lua"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Rego is used by OPA Gatekeeper, which is a different tool.",
+   "2": "The API server does not run JavaScript.",
+   "3": "The API server does not run Lua."
+  },
+  "why": "CEL is a small, safe expression language that runs inside the API server, for example `!object.spec.containers.exists(c, c.image.endsWith(':latest'))`."
+ },
+ {
+  "l": "ks-vap",
+  "t": "mcq",
+  "q": "A binding has `validationActions: [Warn]`. A pod that breaks the rule is created with `kubectl apply`. What do you see?",
+  "options": [
+   "The pod is rejected with Forbidden",
+   "The pod is created and kubectl prints a warning with the policy message",
+   "Nothing at all, the action is silent",
+   "The pod is created and then deleted after a minute"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That would be the Deny action.",
+   "2": "Silent would be Audit alone, which only records the violation in the audit log.",
+   "3": "Nothing deletes the pod later."
+  },
+  "why": "Deny rejects. Warn lets the object in but shows the message to the user. Audit records it in the audit log. You can mix them, and a safe rollout starts with Warn and Audit."
+ },
+ {
+  "l": "ks-vap",
+  "t": "mcq",
+  "q": "Compared with an admission webhook, what is the main advantage of ValidatingAdmissionPolicy?",
+  "options": [
+   "It can modify objects as well",
+   "It runs inside the API server, so there is no extra service to run, secure or keep available, and no network call per request",
+   "It works on Kubernetes versions before 1.20",
+   "It can call external APIs during validation"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Validating policies only allow or deny. Changing objects needs a mutating policy or webhook.",
+   "2": "It graduated to stable in 1.30. It is not available on very old clusters.",
+   "3": "CEL in policies cannot call the network. That is the trade-off for being fast and safe."
+  },
+  "why": "No extra pod, certificate or failure mode: if your rule can be written as a pure expression over the object, an in-process policy is simpler and faster."
+ },
+ {
+  "l": "ks-context",
+  "t": "mcq",
+  "q": "Which securityContext setting removes all Linux capabilities from a container, so it can add back only what it needs?",
+  "options": [
+   "capabilities: { drop: [\"ALL\"] }",
+   "privileged: false",
+   "runAsNonRoot: true",
+   "readOnlyRootFilesystem: true"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`privileged: false` is the default and only says \"not fully privileged\". Default capabilities are still granted.",
+   "2": "`runAsNonRoot` checks the user id. It does not remove capabilities.",
+   "3": "A read-only filesystem blocks writes, not capabilities."
+  },
+  "why": "Container runtimes grant a default set of capabilities. `drop: [\"ALL\"]` removes them, and `add` lists the few that are really needed. The restricted level allows only NET_BIND_SERVICE to be added."
+ },
+ {
+  "l": "ks-context",
+  "t": "mcq",
+  "q": "A pod with `runAsNonRoot: true` uses an image whose user is root and no `runAsUser` is set. What happens?",
+  "options": [
+   "It runs as root anyway",
+   "The container does not start: the kubelet reports CreateContainerConfigError, because the image would run as root",
+   "The pod is rejected at admission time",
+   "Kubernetes picks user id 1000 for it"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That is the case runAsNonRoot is meant to stop.",
+   "2": "The API server cannot know the image user. The check is done by the kubelet when it starts the container.",
+   "3": "Kubernetes never picks a user id for you."
+  },
+  "why": "The kubelet checks the effective user before it starts the container. Set `runAsUser` to a non-zero id, or use an image with a non-root USER."
+ },
+ {
+  "l": "ks-context",
+  "t": "mcq",
+  "q": "What does `allowPrivilegeEscalation: false` stop?",
+  "options": [
+   "A process gaining more privileges than its parent, for example through setuid binaries",
+   "The pod from using the network",
+   "The container from writing to files",
+   "The ServiceAccount token from being mounted"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Network access is controlled by NetworkPolicy, not by securityContext.",
+   "2": "Writing files is controlled by readOnlyRootFilesystem.",
+   "3": "Token mounting is controlled by automountServiceAccountToken."
+  },
+  "why": "It sets the no_new_privs flag, so setuid or file capabilities cannot raise privileges inside the container. The restricted level requires it to be false."
+ },
+ {
+  "l": "ks-context",
+  "t": "mcq",
+  "q": "Which setting belongs to the container-level securityContext only (it cannot be set at the pod level)?",
+  "options": [
+   "allowPrivilegeEscalation",
+   "runAsNonRoot",
+   "seccompProfile",
+   "runAsUser"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`runAsNonRoot` can be set for the whole pod or per container.",
+   "2": "`seccompProfile` can be set at the pod level and per container.",
+   "3": "`runAsUser` can be set at the pod level and per container."
+  },
+  "why": "allowPrivilegeEscalation, capabilities, privileged and readOnlyRootFilesystem exist only per container. User, group and seccomp settings can be shared from the pod level."
+ },
+ {
+  "l": "ks-context",
+  "t": "mcq",
+  "q": "Which seccomp profile type does the `restricted` Pod Security level accept?",
+  "options": [
+   "RuntimeDefault or Localhost",
+   "Unconfined only",
+   "Any value, the field is optional",
+   "Privileged"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Unconfined disables the syscall filter and is not allowed by restricted.",
+   "2": "Restricted requires the profile to be set to one of the two safe types.",
+   "3": "There is no seccomp profile type called Privileged."
+  },
+  "why": "RuntimeDefault is the container runtime default filter, which blocks many dangerous syscalls and is rarely a problem for normal applications."
+ },
+ {
+  "l": "ks-netpol",
+  "t": "mcq",
+  "q": "A namespace has no NetworkPolicy at all. Which traffic is allowed between its pods?",
+  "options": [
+   "All of it",
+   "None of it",
+   "Only DNS",
+   "Only traffic from the same node"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Without policies, pods are non-isolated and accept everything.",
+   "2": "DNS is not special until you restrict egress.",
+   "3": "Nodes do not matter. Without a policy there are no restrictions."
+  },
+  "why": "Kubernetes networking is open by default. A pod becomes isolated for ingress or egress only when a NetworkPolicy selects it for that direction."
+ },
+ {
+  "l": "ks-netpol",
+  "t": "mcq",
+  "q": "Which policy is the standard default-deny for all incoming traffic in a namespace?",
+  "options": [
+   "podSelector: {} with policyTypes: [Ingress] and no ingress rules",
+   "podSelector: {} with ingress: [{}]",
+   "An empty policy with no podSelector",
+   "podSelector: {} with policyTypes: [Egress] and no egress rules"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "`ingress: [{}]` is one empty rule, which allows all traffic. It is the opposite of default-deny.",
+   "2": "The `podSelector` field is required. An empty one means all pods.",
+   "3": "That denies all outgoing traffic, not the incoming."
+  },
+  "why": "An empty podSelector selects every pod. Listing Ingress in policyTypes with no rules means nothing is allowed in. Add allow policies on top, because policies add up."
+ },
+ {
+  "l": "ks-netpol",
+  "t": "mcq",
+  "q": "Which of these `from` blocks allows only pods labelled `app=client` that live in a namespace labelled `team=partner`?",
+  "options": [
+   "One list item with both selectors: `- namespaceSelector: {...}` and `podSelector: {...}` under the same dash",
+   "Two list items, each with one selector",
+   "Only a podSelector",
+   "Only a namespaceSelector"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Separate list items are ORed: the second item would let in every pod labelled app=client from any namespace and every pod of the partner namespace.",
+   "2": "A podSelector alone matches pods in the policy namespace only.",
+   "3": "A namespaceSelector alone allows every pod in the matching namespaces."
+  },
+  "why": "Selectors in the same list item are ANDed. Selectors in separate items (separate dashes) are ORed, so two items would also let in every pod in the partner namespace."
+ },
+ {
+  "l": "ks-netpol",
+  "t": "mcq",
+  "q": "You apply a default-deny egress policy and the pods can no longer resolve service names. What is the missing allow rule?",
+  "options": [
+   "Egress to the cluster DNS (CoreDNS) on port 53, UDP and TCP",
+   "Ingress from port 53",
+   "Egress to port 443",
+   "Nothing, DNS bypasses NetworkPolicy"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "DNS lookups are outgoing from the pod, so the missing rule is on egress.",
+   "2": "Port 443 is HTTPS. Name resolution uses port 53.",
+   "3": "DNS is ordinary pod traffic and is blocked like any other."
+  },
+  "why": "Default-deny egress blocks name resolution too. Allow egress to the kube-dns pods in kube-system on UDP and TCP port 53."
+ },
+ {
+  "l": "ks-netpol",
+  "t": "mcq",
+  "q": "You create a NetworkPolicy but traffic is still not filtered. Which cause is the most likely?",
+  "options": [
+   "The CNI plugin in use does not enforce NetworkPolicy",
+   "NetworkPolicy only works on Fridays",
+   "The policy name is too long",
+   "Policies work only in the default namespace"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "This is a joke answer: policies have no schedule.",
+   "2": "Names follow the usual limits. A long name is rejected, not ignored.",
+   "3": "Policies work in any namespace."
+  },
+  "why": "The API server stores the policy but the CNI plugin enforces it. Some plugins do not enforce policies at all, so check that yours does."
+ },
+ {
+  "l": "ks-secrets",
+  "t": "mcq",
+  "q": "The data of a Secret looks like `cGFzc3dvcmQ=`. How safe is it?",
+  "options": [
+   "Not safe: base64 is only an encoding, and anyone who can read the Secret can decode it",
+   "Safe, it is encrypted with the cluster key",
+   "Safe, it is hashed with SHA-256",
+   "Safe, only the kubelet can decode it"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The base64 text is not encrypted with any key. Decoding needs no key at all.",
+   "2": "Hashing is one-way, but base64 can be reversed with `base64 -d`.",
+   "3": "Any user with `get secrets` permission can decode it."
+  },
+  "why": "base64 is a way to carry binary data in YAML, not a protection. Protect Secrets with tight RBAC, encryption at rest and, better, an external secret store.",
+  "try": "kubectl get secret db -n dev -o jsonpath='{.data.password}' | base64 -d"
+ },
+ {
+  "l": "ks-secrets",
+  "t": "mcq",
+  "q": "Which setting stores Secrets encrypted in etcd?",
+  "options": [
+   "An EncryptionConfiguration file passed to the API server with --encryption-provider-config",
+   "A Secret with `type: Encrypted`",
+   "A NetworkPolicy on etcd",
+   "The `--secure` flag of kubectl"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "There is no such Secret type.",
+   "2": "NetworkPolicy does not change how data is stored.",
+   "3": "kubectl has no such flag. Encryption is an API server setting."
+  },
+  "why": "The API server encrypts resources you list (for example secrets) before writing to etcd, using the providers in the file."
+ },
+ {
+  "l": "ks-secrets",
+  "t": "mcq",
+  "q": "An EncryptionConfiguration lists providers `aescbc` first and `identity` second. How are Secrets handled?",
+  "options": [
+   "New writes are encrypted with aescbc. Reading can still use identity, so old plain text Secrets stay readable until they are rewritten",
+   "Everything in etcd is encrypted at once",
+   "Reads fail for old Secrets",
+   "Writes use identity because it is last"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Nothing is re-encrypted by itself. Existing Secrets stay as they were written until they are written again.",
+   "2": "Reads try each provider in order, so old plain data still works.",
+   "3": "The first provider is the one used for writing."
+  },
+  "why": "The first provider encrypts, and all providers are tried for decrypting. After enabling encryption, rewrite the existing Secrets (for example `kubectl get secrets -A -o json | kubectl replace -f -`) so they get encrypted too."
+ },
+ {
+  "l": "ks-secrets",
+  "t": "mcq",
+  "q": "Why is the KMS provider (v2) better than keeping the AES key in the EncryptionConfiguration file?",
+  "options": [
+   "The key stays in an external key management system, and the API server only holds a short-lived data encryption key",
+   "It makes Secrets smaller in etcd",
+   "It removes the need for RBAC",
+   "It encrypts the Secrets in kubectl output"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Making Secrets smaller is not a goal of KMS. Envelope encryption adds a little size.",
+   "2": "RBAC is still needed. Anyone who may read a Secret through the API gets the plain value.",
+   "3": "Output from the API is always decrypted for authorised users."
+  },
+  "why": "With a local key file, anyone who reads the file and etcd can decrypt all Secrets. With KMS the key encryption key lives in the KMS, and KMS v2 is stable since Kubernetes 1.29."
+ },
+ {
+  "l": "ks-secrets",
+  "t": "mcq",
+  "q": "After you enable encryption at rest, can a user with `get secrets` permission still read the value?",
+  "options": [
+   "Yes. Encryption at rest protects the etcd data on disk. The API server decrypts it for authorised users",
+   "No, it is encrypted for everyone",
+   "Yes, but only with `--decrypt`",
+   "Only the cluster admin"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Encryption at rest does not hide the value from the API. It is decrypted for authorised requests.",
+   "2": "There is no such flag. Decryption is automatic for authorised requests.",
+   "3": "Any user who is authorised to read the Secret gets it in plain form."
+  },
+  "why": "Encryption at rest defends against someone who steals an etcd backup or disk, not against someone with API access. RBAC and audit logging cover that."
+ },
+ {
+  "l": "ks-supply",
+  "t": "mcq",
+  "q": "Why is `nginx@sha256:049bef...` safer to deploy than `nginx:1.27`?",
+  "options": [
+   "The digest identifies exactly one image content, while a tag can be moved to a different image later",
+   "A digest is encrypted",
+   "Digests make the image smaller",
+   "Tags are not allowed in Kubernetes"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A digest is a hash that anyone can compute. It is not a secret or an encryption.",
+   "2": "The size does not change.",
+   "3": "Tags work in pod specs. They are just mutable."
+  },
+  "why": "A tag is a movable label. A digest is the hash of the image manifest, so what you tested is exactly what runs. Pinning by digest also makes signatures meaningful."
+ },
+ {
+  "l": "ks-supply",
+  "t": "mcq",
+  "q": "With keyless signing, why must `cosign verify` be given an expected identity and issuer?",
+  "options": [
+   "Without them it only proves \"someone signed this\", not that the right person or pipeline did",
+   "They are needed to download the image",
+   "They set the signing key length",
+   "They are only for documentation"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The image is downloaded without these flags. They only configure what the signature must say.",
+   "2": "The key is short-lived and comes from the identity provider, not set at verify time.",
+   "3": "Cosign refuses to verify without them. They are the check."
+  },
+  "why": "A keyless certificate says who the signer was (identity) and who vouched for that (issuer). Verifying means checking those against what you expect, for example your CI workflow.",
+  "try": "cosign verify registry.k8s.io/kube-apiserver:v1.37.0"
+ },
+ {
+  "l": "ks-supply",
+  "t": "mcq",
+  "q": "A signed image proves which of these?",
+  "options": [
+   "That a known identity signed this exact digest",
+   "That the image has no vulnerabilities",
+   "That the code has no backdoor",
+   "That the image is small"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Signing says nothing about vulnerabilities. Scan the image for that.",
+   "2": "A trusted signer can still ship bad code. A signature proves origin, not safety.",
+   "3": "Size is unrelated."
+  },
+  "why": "A signature is about provenance and integrity. Combine it with scanning, SBOMs and review to cover content."
+ },
+ {
+  "l": "ks-supply",
+  "t": "mcq",
+  "q": "What is an SBOM?",
+  "options": [
+   "A list of the components and versions inside an image or package",
+   "A signed identity token",
+   "A security policy for pods",
+   "A network firewall rule set"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A signed identity token is something else (a JWT or a certificate).",
+   "2": "Pod policies are PSA or admission policies.",
+   "3": "Firewall rules are NetworkPolicy and cloud rules."
+  },
+  "why": "A software bill of materials lists the packages in an image. When a new CVE is announced you can search your SBOMs to see which images are affected. An attestation can bind it to the image by signing it."
+ },
+ {
+  "l": "ks-supply",
+  "t": "mcq",
+  "q": "Which admission-time rule fits \"only run images pinned by digest from our registry\"?",
+  "options": [
+   "A ValidatingAdmissionPolicy that checks every container image string",
+   "A larger CPU limit",
+   "A bigger node pool",
+   "A PodDisruptionBudget"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "CPU limits do not decide which image runs.",
+   "2": "Nodes do not decide which images are allowed.",
+   "3": "A PodDisruptionBudget controls voluntary evictions, not what images run."
+  },
+  "why": "An admission rule can check the image string for `@sha256:` and the registry prefix. For signatures you need a policy engine that verifies them (Sigstore policy-controller, Kyverno or similar)."
+ },
+ {
+  "l": "ks-audit",
+  "t": "mcq",
+  "q": "Which audit level records who did what to a resource but not the request or response bodies?",
+  "options": [
+   "Metadata",
+   "None",
+   "Request",
+   "RequestResponse"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "None records nothing.",
+   "2": "Request also logs the request body.",
+   "3": "RequestResponse also logs the request and response bodies."
+  },
+  "why": "The four levels are None, Metadata, Request and RequestResponse. Metadata logs user, verb, resource, time and result without bodies."
+ },
+ {
+  "l": "ks-audit",
+  "t": "mcq",
+  "q": "Why should the rule for Secrets use `Metadata` and not `RequestResponse`?",
+  "options": [
+   "The bodies of secret requests and responses would put the secret values into the audit log",
+   "Metadata is faster to read",
+   "RequestResponse is not allowed for secrets",
+   "Secrets do not appear in audit logs"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Metadata is no faster to read. The reason is the content of the log.",
+   "2": "It is allowed. That is the problem.",
+   "3": "Metadata still logs who read which Secret."
+  },
+  "why": "Audit logs are often shipped to systems with wider access than the cluster. Logging secret bodies would copy every secret there, so use Metadata."
+ },
+ {
+  "l": "ks-audit",
+  "t": "mcq",
+  "q": "The audit policy has two rules that both match a request. Which one is used?",
+  "options": [
+   "The first matching rule in the list",
+   "The last matching rule",
+   "The one with the highest level",
+   "Both, the log is written twice"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Rules are checked from the top, so the last is never reached once an earlier one matches.",
+   "2": "Levels do not compete. The order decides.",
+   "3": "One event gets one level."
+  },
+  "why": "The first rule that matches decides the level. Put specific rules first and a catch-all last."
+ },
+ {
+  "l": "ks-audit",
+  "t": "mcq",
+  "q": "A request matches no rule in the audit policy. What level does it get?",
+  "options": [
+   "None, it is not logged",
+   "Metadata",
+   "Request",
+   "RequestResponse"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A request that matches no rule is not given Metadata automatically. You must write the rule.",
+   "2": "A request that matches no rule is not given Request automatically.",
+   "3": "Not by default. Add a catch-all rule at the end if you want it."
+  },
+  "why": "With no matching rule the event is not recorded, so end your policy with a catch-all such as Metadata to make sure everything leaves at least a trace."
+ },
+ {
+  "l": "ks-runtime",
+  "t": "mcq",
+  "q": "What does a runtime detection tool such as Falco watch?",
+  "options": [
+   "System calls and other kernel events of running containers, matched against rules",
+   "The YAML manifests before they are applied",
+   "The container image layers in the registry",
+   "The cloud billing"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Reading manifests is admission or policy checking. Detection runs while the container runs.",
+   "2": "Scanning layers is image scanning.",
+   "3": "Billing is not part of security events."
+  },
+  "why": "Detection looks at behaviour: a shell opened inside a container, a write below /etc, a connection to an odd address. It sees what happens after admission and scanning."
+ },
+ {
+  "l": "ks-runtime",
+  "t": "mcq",
+  "q": "Falco raises an alert for \"shell in a container\". What did it do to the container?",
+  "options": [
+   "Nothing, it only reports. Stopping the container needs another tool or response step",
+   "It killed the container",
+   "It blocked the network",
+   "It deleted the pod"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Falco detects and alerts. Reacting is a separate step.",
+   "2": "Blocking traffic is NetworkPolicy or the CNI.",
+   "3": "Falco does not delete pods by itself."
+  },
+  "why": "Detection is not prevention. Send alerts to a place people read, and automate the response (isolate the pod, take a snapshot) separately."
+ },
+ {
+  "l": "ks-runtime",
+  "t": "mcq",
+  "q": "A rule fires hundreds of times a day for a harmless job. What is the right way to handle it?",
+  "options": [
+   "Add a narrow exception for that job in the rule",
+   "Turn off the whole rule",
+   "Ignore the alerts",
+   "Delete the job"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Turning the rule off loses the detection for every real case too.",
+   "2": "Alert fatigue means real alerts get missed too.",
+   "3": "The job is harmless, so deleting it is not the answer."
+  },
+  "why": "Tune detection rules with narrow exceptions (by image, namespace or command), so the rule keeps working for everything else."
+ },
+ {
+  "l": "ks-runtime",
+  "t": "mcq",
+  "q": "Why does runtime detection complement admission controls rather than replace them?",
+  "options": [
+   "Admission checks what is allowed to start. Detection sees what a running process actually does, including zero-day exploits",
+   "Admission is slower",
+   "Detection can reject pods",
+   "They do the same thing"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Speed is not the reason. They act at different moments.",
+   "2": "Rejecting pods at creation is the admission job. Detection works afterwards.",
+   "3": "They act at different moments with different information."
+  },
+  "why": "Each layer catches what the other cannot. Admission stops bad configuration before it runs. Detection notices the unexpected behaviour of something that passed."
+ },
+ {
+  "l": "ks-checklist",
+  "t": "mcq",
+  "q": "Which of these is the best first step in hardening a new cluster with no security controls?",
+  "options": [
+   "Turn on audit logging and review RBAC, so you can see and limit who can do what",
+   "Install a service mesh",
+   "Buy a bigger node",
+   "Rename the cluster"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A mesh is useful, but it is not the base layer.",
+   "2": "Capacity is unrelated.",
+   "3": "A name does not protect anything."
+  },
+  "why": "Identity and permissions are the base of everything. Audit logging shows you what actually happens while you tighten the rest."
+ },
+ {
+  "l": "ks-checklist",
+  "t": "mcq",
+  "q": "Which combination covers prevention, containment and detection?",
+  "options": [
+   "Admission policies, NetworkPolicy and runtime detection",
+   "Three copies of the same NetworkPolicy",
+   "Only RBAC",
+   "Only image scanning"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Repeating one control gives no new coverage.",
+   "2": "RBAC alone prevents but does not contain or detect.",
+   "3": "Scanning alone covers images before they run."
+  },
+  "why": "Different controls stop different stages: admission prevents bad pods, NetworkPolicy limits what a compromised pod can reach, and detection notices what slipped through."
+ },
+ {
+  "l": "ks-checklist",
+  "t": "mcq",
+  "q": "Which pod default most often gives an attacker an API credential, and is easy to turn off for pods that do not call the API?",
+  "options": [
+   "The automatically mounted ServiceAccount token (automountServiceAccountToken)",
+   "The pod name",
+   "The container port",
+   "The image tag"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A pod name is public information and gives no access.",
+   "2": "A port does not give credentials.",
+   "3": "A tag does not give credentials."
+  },
+  "why": "Set `automountServiceAccountToken: false` on pods that never talk to the API server. A stolen token cannot be used if it is not there."
+ },
+ {
+  "l": "ks-checklist",
+  "t": "mcq",
+  "q": "Which statement about a production checklist is true?",
+  "options": [
+   "It is a living list: each item should be tested, for example with `kubectl auth can-i`, and re-checked after changes",
+   "Once ticked, it never needs to be checked again",
+   "It replaces monitoring",
+   "It only matters before the first launch"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Clusters, images and people change, so controls drift.",
+   "2": "Checklists and monitoring do different jobs.",
+   "3": "Drift is the reason to repeat it."
+  },
+  "why": "A control you have not tested is a guess. Verify each item with a command, and put the checks in CI or a scheduled job so drift gets noticed."
+ }
+]

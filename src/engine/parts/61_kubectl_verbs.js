@@ -86,7 +86,6 @@ KV.apply = async (ctx, K, P, mode = 'apply') => {
   }
   const m = PG.readManifest(ctx, P); if (m.err) { ctx.eprintln(m.err); return 1; }
   ctx.src = m.src; let code = 0;
-  if (P.f['dry-run'] || P.has('dry-run')) { if (P.f.o === 'yaml') { ctx.out(m.docs.map(d => PG.yaml.dump(d)).join('---\n')); return 0; } for (const d of m.docs) ctx.println(`${PG.fqName(PG.KIND_OF[d.kind] || 'pods', (d.metadata || {}).name)} created (dry run)`); return 0; }
   for (const d of m.docs) {
     const plural = PG.KIND_OF[d.kind]; const ns = ((d.metadata || {}).namespace) || K.ns;
     if (plural) { const existed = K.cl.find(plural, (d.metadata || {}).name, ns); const verb = existed ? (mode === 'create' ? 'create' : 'patch') : 'create'; if (!PG.kcCan(K, verb, plural, ns)) { PG.kcForbid(ctx, K, plural, verb, (d.metadata || {}).name, ns); code = 1; continue; } }
@@ -120,6 +119,7 @@ KV.get = async (ctx, K, P) => {
     let text = tb.text; if (multi) { const lines = text.split('\n'); const kn = PG.KINDS[t.plural].kind.toLowerCase() + (PG.KINDS[t.plural].group ? '.' + PG.KINDS[t.plural].group : ''); const ni = all && PG.KINDS[t.plural].ns ? 1 : 0; const rows = tb.rows.map(r => { const c = [...r]; c[ni] = kn + '/' + c[ni]; return c; }); text = PG.table(rows, tb.header); }
     if (printed) ctx.println(''); ctx.println(text); printed = true;
   }
+  if (multi && !printed) ctx.eprintln(`No resources found${!all && collected.some(c => PG.KINDS[c.t.plural].ns) ? ' in ' + K.ns + ' namespace' : ''}.`);
   if (P.has('w') || P.has('watch')) {
     const t = collected[0].t; const seen = new Map(); const rowOf = x => PG.renderTable(cl, t.plural, [x], { ...o }).rows[0]; for (const x of collected[0].objs) seen.set(x.metadata.namespace + '/' + x.metadata.name, rowOf(x).join('|'));
     const tb0 = PG.renderTable(cl, t.plural, collected[0].objs, o); const w = tb0.header.map((h, i) => Math.max(h.length, ...tb0.rows.map(r => String(r[i]).length)) + 3);

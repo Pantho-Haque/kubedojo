@@ -23,6 +23,8 @@
     "e2e:edge": "node scripts/e2e-edge.mjs",
     "e2e:course": "node scripts/e2e-course.mjs",
     "e2e:quiz": "node scripts/e2e-quiz.mjs",
+    "e2e:explore": "node scripts/e2e-explore.mjs",
+    "e2e:explain": "node scripts/e2e-explain.mjs",
     "typecheck": "tsc -p src/go && pnpm -C worker typecheck",
     "wrangler": "pnpm -C worker exec wrangler",
     "worker:dev": "pnpm -C worker dev",
@@ -30,6 +32,7 @@
     "worker:typecheck": "pnpm -C worker typecheck",
     "worker:seed": "pnpm -C worker seed",
     "worker:types": "pnpm -C worker cf-typegen",
+    "ship": "bash scripts/ship.sh",
     "deploy": "pnpm run deploy:worker && pnpm run deploy:web",
     "deploy:worker": "node scripts/login.mjs cloudflare && pnpm -C worker exec wrangler d1 migrations apply kubedojo --remote && pnpm -C worker exec wrangler deploy",
     "deploy:web": "node scripts/login.mjs vercel && pnpm run build && pnpm exec vercel build --prod && pnpm exec vercel deploy --prebuilt --prod"

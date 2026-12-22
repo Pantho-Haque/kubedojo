@@ -17,6 +17,9 @@
 // run(text) (now, echoed), type(text) ("Show me": typed visibly, then run; while vi is open the lines are keystrokes such as
 // "ihello<Esc>:wq<Enter>"), edit(vi) (full-pane editor until it quits), setBusy(), refresh(), snapshot()/load(), focus(), cols.
 // Tones: '' (output), err, dim, ok, warn, tip, cmd. The older names the engines print with are mapped in TONE.
+//
+// Click any output line (or press Alt+↑ at the prompt, then ↑ ↓ Enter) and a panel explains it: what the line means, and for a table
+// row each column's value. The knowledge lives in ./explain/ (one file per tool) and loads on the first click.
 import { accept, remember, suggest } from './fish.js';
 import './terminal.css';
 
@@ -24,6 +27,13 @@ const MAX = 2000; // lines kept on screen and in memory
 const TONE = { o: '', out: '', e: 'err', err: 'err', bad: 'err', d: 'dim', dim: 'dim', note: 'dim', ev: 'dim', muted: 'dim', ok: 'ok', warn: 'warn', tip: 'tip', 'lx-dojo': 'tip', c: 'cmd', cmd: 'cmd' };
 const tone = c => TONE[c] ?? '';
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+let explainLib = null; // ./explain/index.js, loaded on the first click
+// the character column under the pointer in a line (to pick the clicked table cell), or -1
+function colAt(e, ln) {
+  const d = ln.ownerDocument, p = d.caretPositionFromPoint?.(e.clientX, e.clientY), r = p ? null : d.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = p ? p.offsetNode : r?.startContainer, off = p ? p.offset : r?.startOffset;
+  return node && ln.contains(node) ? off : -1;
+}
 const wait = ms => (matchMedia('(prefers-reduced-motion: reduce)').matches ? null : new Promise(r => setTimeout(r, ms)));
 
 // vi keys: a character, or Escape Enter Backspace Delete Tab Left Right Up Down Home End PageUp PageDown C-x
@@ -49,7 +59,7 @@ export class Terminal {
   /* ---- what the course calls ---- */
   print(text, cls) { let s = String(text ?? ''); if (s.endsWith('\n')) s = s.slice(0, -1); for (const t of s.split('\n')) this.push({ text: t, cls }); }
   echo(prompt, text) { this.push({ cmd: true, prompt, text }); }
-  clear() { this.lines = []; this.pending = []; if (this.out) this.out.textContent = ''; this.changed(); }
+  clear() { this.closeX?.(); this.lines = []; this.pending = []; if (this.out) this.out.textContent = ''; this.changed(); }
   put(text) { this.setInput(String(text)); }
   run(text) { // synchronous while the shell is; a Promise from the shell makes the rest of the lines wait for it
     const lines = String(text).split('\n'); let i = 0;
@@ -124,12 +134,21 @@ export class Terminal {
       const t = (e.clipboardData && e.clipboardData.getData('text') || '').replace(/\r/g, ''); if (!t.includes('\n') || this.running) return;
       e.preventDefault(); const first = i.value; this.setInput(''); this.run(first + t.replace(/\n$/, ''));
     });
-    this.scr.addEventListener('scroll', () => { const s = this.scr; this.stick = s.scrollHeight - s.scrollTop - s.clientHeight < 150; }); // reading older output: do not yank it down
+    this.scr.addEventListener('scroll', () => { const s = this.scr; this.stick = s.scrollHeight - s.scrollTop - s.clientHeight < 150; this.placeX(); }); // reading older output: do not yank it down
     // like a real terminal: a click anywhere in it that is not selecting text puts the cursor on the prompt
-    el.addEventListener('mouseup', e => { if (e.button || getSelection()?.toString() || e.target.closest('button,a,input,select,textarea,.kt-vi')) return; this.focus(); });
+    el.addEventListener('mouseup', e => {
+      if (e.button || getSelection()?.toString() || e.target.closest('button,a,input,select,textarea,.kt-vi,.kt-x')) return;
+      const ln = e.target.closest('.kt-out .kt-ln');
+      if (ln && !ln.classList.contains('kt-cmd') && ln.textContent.trim()) { this.explainNode(ln, colAt(e, ln)); return; }
+      this.closeX(); this.focus();
+    });
+    this.out.addEventListener('mouseover', e => { const ln = e.target.closest('.kt-ln'); if (ln && !ln.title && !ln.classList.contains('kt-cmd')) ln.title = 'Click to explain this line'; });
+    this.out.addEventListener('keydown', e => this.navKey(e));
+    this.out.setAttribute('aria-description', 'Click an output line, or press Alt+Up at the prompt, to have it explained');
   }
   lineNode(l) {
     const d = document.createElement('div');
+    d._kt = l; // the line it shows, for the explainer
     if (l.cmd) { d.className = 'kt-ln kt-cmd'; const p = document.createElement('span'); p.className = 'kt-ps'; p.textContent = l.prompt || ''; d.append(p, l.text || ''); return d; }
     const t = tone(l.cls); d.className = 'kt-ln' + (t ? ' kt-' + t : '') + (/\S {3,}\S/.test(l.text) ? ' kt-pre' : ''); d.textContent = l.text; return d; // aligned columns (tables) do not wrap
   }
@@ -144,7 +163,7 @@ export class Terminal {
     for (let n = this.out.childElementCount - MAX; n > 0; n--) this.out.firstChild.remove();
     this.scrollEnd();
   }
-  renderAll() { this.pending = []; const f = document.createDocumentFragment(); for (const l of this.lines) f.append(this.lineNode(l)); this.out.replaceChildren(f); }
+  renderAll() { this.closeX?.(); this.pending = []; const f = document.createDocumentFragment(); for (const l of this.lines) f.append(this.lineNode(l)); this.out.replaceChildren(f); }
   changed() { if (!this.o.onChange || this.saveT) return; this.saveT = setTimeout(() => { this.saveT = null; this.o.onChange(this); }, 800); }
   paint() {
     if (!this.el) return;
@@ -166,6 +185,8 @@ export class Terminal {
   /* ---- keyboard ---- */
   key(e) {
     const i = this.inp, k = e.key, low = k.length === 1 ? k.toLowerCase() : k; this.scrollEnd(true);
+    if (k === 'Escape' && this.xEl) { e.preventDefault(); this.closeX(); return; }
+    if (k === 'ArrowUp' && e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); this.navStart(); return; }
     const nv = accept(e, i.value, this.sg); if (nv != null) { e.preventDefault(); this.setInput(nv); return; } // take the grey suggestion
     if (k === 'Enter' && !e.shiftKey) { e.preventDefault(); if (this.running || this.typing) return; const t = i.value; this.setInput(''); this.run(t); return; }
     if ((k === 'ArrowUp' || k === 'ArrowDown') && !i.value.includes('\n')) { e.preventDefault(); this.histStep(k === 'ArrowUp' ? -1 : 1); return; }
@@ -198,6 +219,57 @@ export class Terminal {
     if (m.length === 1) common = m[0] + (/[/=]$/.test(m[0]) ? '' : ' ');
     if (common.length > word.length) { const head = left.slice(0, left.length - word.length), nv = head + common + i.value.slice(pos); this.setInput(nv); const np = head.length + common.length; i.setSelectionRange(np, np); this.drawGhost(); }
     else if (m.length > 1) { this.echo(this.prompt(), i.value); this.print((r.show || m).join('   '), 'dim'); }
+  }
+
+  /* ---- explain a line: the command that printed it, its whole output, the panel ---- */
+  context(node) {
+    const l = node._kt, at = this.lines.lastIndexOf(l); if (at < 0) return null;
+    let k = at; while (k >= 0 && !this.lines[k].cmd) k--;
+    let end = at + 1; while (end < this.lines.length && !this.lines[end].cmd) end++;
+    const out = this.lines.slice(k + 1, end).map(x => ({ text: x.text || '', cls: tone(x.cls) }));
+    return { cmd: k >= 0 ? this.lines[k].text || '' : '', prompt: k >= 0 ? this.lines[k].prompt || '' : '', out, i: at - k - 1 };
+  }
+  async explainNode(node, col = -1) {
+    const ctx = this.context(node); if (!ctx) return;
+    const seq = this.xSeq = (this.xSeq || 0) + 1;
+    let r = null, lib; try { lib = await (explainLib ||= import('./explain/index.js')); r = lib.explain({ ...ctx, col }); } catch (err) { r = { title: 'Could not explain this line', body: String(err && err.message || err) }; }
+    if (seq !== this.xSeq || !this.el) return; // a newer click won
+    this.showX(node, r, ctx, lib);
+  }
+  showX(node, r, ctx, lib) {
+    this.closeX(false); node.classList.add('kt-ln-x'); this.xNode = node;
+    const md = lib?.md || esc, x = this.xEl = document.createElement('div');
+    x.className = 'kt-x'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'What this line means');
+    const name = (ctx.cmd.trim().split(/\s+/).slice(0, 2).join(' ') || 'this output');
+    const rows = r?.rows?.length ? '<table class="kt-x-t"><tbody>' + r.rows.map(([h, v, m], k) => `<tr${k === r.focus ? ' class="kt-x-on"' : ''}><th scope="row">${esc(h)}</th>${v === null ? '' : `<td class="kt-x-v">${v === '' ? '<i>empty</i>' : '<code>' + esc(v) + '</code>'}</td>`}<td>${m ? md(m) : '<i>no notes for this column yet</i>'}</td></tr>`).join('') + '</tbody></table>' : '';
+    x.innerHTML = `<div class="kt-x-h"><b>${r?.title ? md(r.title) : 'What this line means'}</b><button type="button" class="kt-x-close" aria-label="Close the explanation">×</button></div>`
+      + (r ? (r.body ? `<p>${md(r.body)}</p>` : '') + rows : `<p>No explanation for this line of <code>${esc(name)}</code> yet.</p>`)
+      + '<p class="kt-x-foot">Esc closes · Alt+↑ at the prompt walks the output</p>';
+    x.querySelector('.kt-x-close').addEventListener('click', () => { this.closeX(); this.focus(); });
+    x.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeX(); this.focus(); } });
+    this.el.append(x); this.placeX();
+  }
+  placeX() {
+    const x = this.xEl, n = this.xNode; if (!x || !n || !n.isConnected) return;
+    const box = this.el.getBoundingClientRect(), r = n.getBoundingClientRect(), h = x.offsetHeight, below = r.bottom - box.top + 4;
+    x.style.top = Math.max(4, below + h <= box.height - 4 ? below : r.top - box.top - h - 4) + 'px';
+  }
+  closeX(clearNav = true) {
+    this.xSeq = (this.xSeq || 0) + 1; this.xEl?.remove(); this.xEl = null; this.xNode?.classList.remove('kt-ln-x'); this.xNode = null;
+    if (clearNav && this.navEl) { this.navEl.removeAttribute('tabindex'); this.navEl.classList.remove('kt-ln-nav'); this.navEl = null; }
+  }
+  // keyboard: Alt+↑ at the prompt lands on the last output line; ↑ ↓ move, Enter explains, Escape goes back to the prompt
+  navStart() { const ls = [...this.out.querySelectorAll('.kt-ln:not(.kt-cmd)')].filter(n => n.textContent.trim()); if (ls.length) this.navTo(ls[ls.length - 1]); }
+  navTo(n) {
+    if (!n) return; if (this.navEl) { this.navEl.removeAttribute('tabindex'); this.navEl.classList.remove('kt-ln-nav'); }
+    this.navEl = n; n.tabIndex = -1; n.classList.add('kt-ln-nav'); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
+  }
+  navKey(e) {
+    const n = this.navEl; if (!n || e.target !== n) return;
+    const step = d => { let m = n; do { m = d < 0 ? m.previousElementSibling : m.nextElementSibling; } while (m && (m.classList.contains('kt-cmd') || !m.textContent.trim())); return m; };
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const m = step(e.key === 'ArrowUp' ? -1 : 1); if (m) { this.navTo(m); if (this.xEl) this.explainNode(m); } }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.explainNode(n); }
+    else if (e.key === 'Escape') { e.preventDefault(); this.closeX(); this.focus(); }
   }
 
   /* ---- full-pane vi: every key goes to the editor until it quits ---- */

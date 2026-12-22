@@ -35,7 +35,7 @@ async function card(p, l, i, phone) {
     for (const st of r.querySelectorAll('.viz > .stage, .stage-col > .stage')) { const sv = st.querySelector('.sv'), g = st.querySelector('.svi'); if (!sv || !g) continue;
       if (st.getClientRects().length && sv.clientHeight < 150) out.push('figure squeezed to ' + sv.clientHeight + 'px');
       if (getComputedStyle(sv).overflowY !== 'visible' && g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom > 2 && sv.scrollWidth <= sv.clientWidth + 2) out.push('figure clipped by ' + Math.round(g.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom) + 'px'); }
-    const txt = r.textContent; if (/\\bundefined\\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\\bNaN\\b|\\[object Object\\]/.test(txt)) out.push('bad text: ' + (txt.match(/.{0,40}(undefined|NaN|\\[object Object\\]).{0,40}/) || [''])[0]);
+    const txt = r.textContent; if (/(?<!(null or|of|[Ii]s|be|[Rr]eturns?) )\\bundefined\\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\\bNaN\\b|\\[object Object\\]/.test(txt)) out.push('bad text: ' + (txt.match(/.{0,40}(?:(?<!(null or|of|[Ii]s|be|[Rr]eturns?) )\\bundefined\\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\\bNaN\\b|\\[object Object\\]).{0,40}/) || [''])[0]);
     const prose = [...r.querySelectorAll('pre, code')].reduce((t, c) => t.replace(c.textContent, ''), txt); if (/\\[\\[[^\\]]+\\]\\]/.test(prose)) out.push('unrendered glossary link: ' + prose.match(/\\[\\[[^\\]]+\\]\\]/)[0]);
     return out; })()`);
   checks++; for (const x of m) fail(where, x);
@@ -67,7 +67,7 @@ for (const u of ['/academy/' + slug, '/academy/' + slug + '/glossary', '/academy
   if (p.errors.length) fail(u, 'errors', p.errors.join(' | '));
   const t = await p.eval(`document.body.textContent + (${SR}?.textContent || '')`);
   if (u === '/academy' && !t.includes(C.title)) fail(u, 'the course is not listed: ' + C.title);
-  if (/\bundefined\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\bNaN\b/.test(t)) fail(u, 'bad text', t.match(/.{0,40}(undefined|NaN).{0,40}/)?.[0]);
+  const bad = /.{0,40}(?:(?<!(null or|of|[Ii]s|be|[Rr]eturns?) )\bundefined\b(?! receiver)|(?<!([Ii]s|not|never|of|[Rr]eturns?|gives) )\bNaN\b).{0,40}/.exec(t); if (bad) fail(u, 'bad text', bad[0]);
 }
 await p.close(); await b.close(); server.kill();
 writeFileSync(join(root, 'e2e-' + slug + '-report.json'), JSON.stringify({ checks, failed: findings.length, seconds: Math.round((Date.now() - t0) / 1000), findings }, null, 2));

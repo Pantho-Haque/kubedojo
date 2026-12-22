@@ -165,6 +165,7 @@ PG.yaml = (() => {
     if (typeof v === 'string') { if (needsQuote(v)) return JSON.stringify(v); return v; }
     return String(v);
   }
+  let LI = 0; // extra indent for a list under its key (docker compose prints lists indented, kubectl does not)
   function dump(v, ind = 0) {
     const pad = ' '.repeat(ind);
     if (Array.isArray(v)) {
@@ -180,7 +181,7 @@ PG.yaml = (() => {
       if (!keys.length) return pad + '{}';
       return keys.map(k => {
         const x = v[k]; const ks = needsQuote(k) && !/^[\w./-]+$/.test(k) ? JSON.stringify(k) : k;
-        if (Array.isArray(x)) return x.length ? pad + ks + ':\n' + dump(x, ind) : pad + ks + ': []';
+        if (Array.isArray(x)) return x.length ? pad + ks + ':\n' + dump(x, ind + LI) : pad + ks + ': []';
         if (PG.isObj(x)) return Object.keys(x).filter(kk => !kk.startsWith('_')).length ? pad + ks + ':\n' + dump(x, ind + 2) : pad + ks + ': {}';
         if (typeof x === 'string' && x.includes('\n')) return pad + ks + ': |' + (x.endsWith('\n') ? '' : '-') + '\n' + x.replace(/\n$/, '').split('\n').map(l => pad + '  ' + l).join('\n');
         return pad + ks + ': ' + scalar(x);
@@ -188,6 +189,6 @@ PG.yaml = (() => {
     }
     return pad + scalar(v);
   }
-  return { parse, parseDocs, dump: (v) => dump(v, 0) + '\n', scalar: parseScalar };
+  return { parse, parseDocs, dump: (v, o) => { LI = o && o.indentLists ? 2 : 0; try { return dump(v, 0) + '\n'; } finally { LI = 0; } }, scalar: parseScalar };
 })();
 if (typeof module !== 'undefined') module.exports = PG;

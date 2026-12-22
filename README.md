@@ -19,7 +19,7 @@ This repo is **Tinkerlab**: KubeDojo, gothik (Go) and the Full-Stack AI courses 
 | Path | What |
 | --- | --- |
 | `/` | Home: every course, playground and practice page, by category (`src/pages/Hub.jsx`, catalogue in `src/site/catalog.js`) |
-| `/academy` | **The Academy: all 23 courses in 4 categories**: Kubernetes & DevOps, Go, AI & ML, Databases & Data |
+| `/academy` | **The Academy: all 24 courses in 4 categories**: Kubernetes & DevOps, Go, AI & ML, Databases & Data |
 | `/academy/quiz` | **Quiz arena**: pick courses, then take 20 questions on the lessons you finished, the full syllabus or your past mistakes. The question bank holds every lesson quiz plus `content/quiz/<course>.json`. Each question has a practice window with the course's own simulator, in a sandbox that never touches your lesson worlds |
 | `/academy/<course>/<lesson>` | Every lesson, whatever its engine |
 | `/kubernetes`, `/app`, `/blog` | KubeDojo's home, cluster playground and guides |
@@ -188,6 +188,8 @@ The course text in `content/blog/` is yours to relicense as you see fit; only th
 ---
 
 ## 🚢 Deploying
+
+**One command:** `pnpm ship "commit message"` runs lint, typecheck and tests, commits everything, pushes the current branch, and deploys the worker and the site (`pnpm run deploy`). `SKIP_CHECKS=1` skips the checks; `NO_DEPLOY=1` only commits and pushes.
 
 See [`deploy/README.md`](deploy/README.md). Set `VITE_SITE_URL=https://your-domain` at build time for canonical URLs, the sitemap and the RSS feed. The build writes:
 

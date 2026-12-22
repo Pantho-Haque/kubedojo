@@ -48,7 +48,7 @@ tasks:
 <tr><th>Chart apiVersion</th><td>v1</td><td>v2 (v1 still installs)</td><td>v2 unchanged; v3 experimental</td></tr>
 <tr><th>Where charts live</th><td>Chart repositories</td><td>Repositories and OCI registries (GA in 3.8)</td><td>Same, plus install by digest; <code>helm registry login</code> takes the domain only</td></tr>
 <tr><th>Plugins</th><td>Executables</td><td>Executables; <code>--post-renderer</code> takes a program path</td><td>Executables still work; optional WebAssembly runtime; CLI, getter and post-renderer plugin types; <code>--post-renderer</code> takes a plugin name</td></tr>
-<tr><th>Support</th><td>Ended November 2020</td><td>Security fixes until February 10, 2027</td><td>Current</td></tr>
+<tr><th>Support</th><td>Ended November 2020</td><td>Bug fixes ended with the last, limited release on September 9, 2026; security fixes until February 10, 2027</td><td>Current</td></tr>
 </tbody></table>
 <p>The same job in each version:</p>
 <table class="cmp">

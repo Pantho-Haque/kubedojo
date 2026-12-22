@@ -77,10 +77,10 @@ export default function QuizArena() {
 function Setup({ banks, done, hist, onStart }) {
   const [sel, setSel] = useState(() => new Set()); const [scope, setScope] = useState('done'); const [practice, setPractice] = useState(true);
   const restored = useRef(false);
-  useEffect(() => { // a course page's "Quiz yourself" link names its course; otherwise last time's settings, once the history is read
+  useEffect(() => { // a course page's "Quiz yourself" link names its course (a path's, several); otherwise last time's settings, once the history is read
     if (restored.current) return;
-    const only = new URLSearchParams(location.search).get('course');
-    if (only && courses.some(c => c.slug === only)) { restored.current = true; setSel(new Set([only])); return; }
+    const only = (new URLSearchParams(location.search).get('course') || '').split(',').filter(x => courses.some(c => c.slug === x)); // one course, or a learning path's
+    if (only.length) { restored.current = true; setSel(new Set(only)); return; }
     if (!hist.prefs) return; restored.current = true;
     setSel(new Set(hist.prefs.courses.filter(s => courses.some(c => c.slug === s)))); setScope(hist.prefs.scope === 'missed' ? 'done' : hist.prefs.scope || 'done'); setPractice(hist.prefs.practice !== false);
   }, [hist]);
