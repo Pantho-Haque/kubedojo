@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { usePageMeta } from '../components/usePageMeta.js';
 import { metaFor } from '../site/meta.js';
-import { categories, courses } from '../academy/data.js';
+import { categories, courseBySlug, courses, paths } from '../academy/data.js';
+import { earned } from '../academy/cert/cert.js';
 import { resetAcademy, resetCourse, useProgress } from '../academy/progress.js';
 import { posts } from '../blog/data.js';
 import { readSet } from '../blog/progress.js';
 import { Avatar } from '../account/AccountButton.jsx';
+import { useOffline } from '../site/offline.js';
 import { deleteAccount, devSignInHref, displayName, exportData, saveDisplayName, signInHref, signOut, syncNow, useAccount } from '../account/sync.js';
 
 const day = t => (t ? new Date(t).toLocaleDateString([], { dateStyle: 'medium' }) : '—');
@@ -98,6 +100,7 @@ export default function Profile() {
     const quiz = Object.values(p.quiz).reduce((n, q) => n + Object.keys(q || {}).length, 0);
     return { lessons, done, complete, tasks: Object.keys(p.tasks).length, quiz };
   }, [p]);
+  const got = useMemo(() => earned(p.done, { courses, paths, courseBySlug }), [p.done]); // finished courses and paths: their certificates
   const started = c => c.lessons.some(l => p.done[l.id] || p.step?.[l.id] != null || Object.keys(p.tasks).some(k => k.startsWith(l.id + ':')));
 
   return (
@@ -114,6 +117,12 @@ export default function Profile() {
           <li><b>{stats.quiz}</b><span>quiz questions answered</span></li>
           <li><b>{read.size}</b><span>of {posts.length} guides read</span></li>
         </ul>
+        {got.length > 0 && (
+          <div className="pf-card pf-certs">
+            <h3 className="pf-mut">Certificates you earned</h3>
+            <ul className="pf-badges">{got.map(s => <li key={s.key}><Link to={s.cert}><span aria-hidden="true">{s.icon || '🎓'}</span>{s.title}{s.kind === 'path' ? ' path' : ''}</Link></li>)}</ul>
+          </div>
+        )}
         {p.last?.href && (
           <Link className="pf-card pf-continue" to={p.last.href}>
             <span className="pf-mut">Continue where you stopped</span>
@@ -154,8 +163,36 @@ export default function Profile() {
         </section>
       )}
 
+      <OfflineSection />
       <DataSection acct={acct} />
     </div>
+  );
+}
+
+function OfflineSection() {
+  const o = useOffline(), mb = b => `${Math.max(1, Math.round(b / 1048576))} MB`;
+  if (!o.supported) return null;
+  const s = o.status, all = s && s.full && s.have === s.total;
+  return (
+    <section className="pf-section" aria-labelledby="pf-off">
+      <h2 id="pf-off">Use it offline</h2>
+      <div className="pf-card pf-data">
+        <div className="pf-data-row">
+          <div>
+            <b>{all ? 'Saved for offline' : 'Save the whole site for offline'}</b>
+            <p className="pf-mut">
+              {all ? `Every course, lesson and playground is in this browser (${mb(s.bytes)}). New versions download only what changed.`
+                : `Pages you open keep working without a connection. Save everything (about ${s ? mb(s.bytes) : 'a few dozen MB'}) to use any lesson on a plane. Progress still syncs when you are back online.`}
+            </p>
+            {o.saving && <p className="pf-mut" role="status">Downloading {o.saving.done} of {o.saving.total} files…</p>}
+            {o.saving && <span className="pf-bar" role="img" aria-label={`${o.saving.total ? Math.round((100 * o.saving.done) / o.saving.total) : 0}% downloaded`}><i style={{ width: `${o.saving.total ? (100 * o.saving.done) / o.saving.total : 0}%` }} /></span>}
+            {!o.saving && s && s.full && !all && <p className="pf-mut">{s.have} of {s.total} files saved.</p>}
+            {o.error && <p className="pf-mut" role="alert">{o.error}</p>}
+          </div>
+          {all ? <Confirm label="Remove offline copy" yes="Yes, remove it" onYes={o.remove} /> : <button type="button" className="btn btn-sm" disabled={!s || !!o.saving} onClick={o.save}>{s && s.full ? 'Finish saving' : 'Save for offline'}</button>}
+        </div>
+      </div>
+    </section>
   );
 }
 

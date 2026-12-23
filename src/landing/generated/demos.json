@@ -82,10 +82,10 @@
    "cmd": "kubectl get pods",
    "out": [
     "NAME                  READY   STATUS    RESTARTS   AGE",
-    "web-bbd7113d6-wb9pm   1/1     Running   0          12s",
     "web-bbd7113d6-4k4wb   1/1     Running   0          12s",
     "web-bbd7113d6-7s65r   1/1     Running   0          12s",
-    "web-bbd7113d6-dw5w6   1/1     Running   0          12s"
+    "web-bbd7113d6-dw5w6   1/1     Running   0          12s",
+    "web-bbd7113d6-wb9pm   1/1     Running   0          12s"
    ],
    "snap": [
     {
@@ -174,10 +174,10 @@
    "cmd": "kubectl get pods",
    "out": [
     "NAME                  READY   STATUS    RESTARTS   AGE",
-    "web-bbd7113d6-wb9pm   1/1     Running   0          82s",
     "web-bbd7113d6-7s65r   1/1     Running   0          82s",
+    "web-bbd7113d6-ncp9h   1/1     Running   0          58s",
     "web-bbd7113d6-pmwmf   1/1     Running   0          58s",
-    "web-bbd7113d6-ncp9h   1/1     Running   0          58s"
+    "web-bbd7113d6-wb9pm   1/1     Running   0          82s"
    ],
    "snap": [
     {
@@ -235,8 +235,8 @@
      "cmd": "kubectl get pods",
      "out": [
       "NAME                  READY   STATUS             RESTARTS   AGE",
-      "web-4737f5h42-zf87j   0/1     ImagePullBackOff   0          25s",
-      "web-4737f5h42-mwqvr   0/1     ImagePullBackOff   0          25s"
+      "web-4737f5h42-mwqvr   0/1     ImagePullBackOff   0          25s",
+      "web-4737f5h42-zf87j   0/1     ImagePullBackOff   0          25s"
      ]
     },
     {
@@ -256,8 +256,8 @@
      "cmd": "kubectl get pods",
      "out": [
       "NAME                  READY   STATUS    RESTARTS   AGE",
-      "web-7ff35962c-bv9ff   1/1     Running   0          20s",
-      "web-7ff35962c-6l9cf   1/1     Running   0          19s"
+      "web-7ff35962c-6l9cf   1/1     Running   0          19s",
+      "web-7ff35962c-bv9ff   1/1     Running   0          20s"
      ]
     }
    ],
@@ -326,10 +326,10 @@
      "cmd": "kubectl get pods -o wide",
      "out": [
       "NAME                  READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES",
-      "web-bbd7113d6-g5fbr   1/1     Running   0          15s   10.244.2.5   dojo-worker2   <none>           <none>",
-      "web-bbd7113d6-nqxnn   1/1     Running   0          15s   10.244.1.6   dojo-worker    <none>           <none>",
       "web-bbd7113d6-5nq5t   1/1     Running   0          15s   10.244.2.6   dojo-worker2   <none>           <none>",
-      "web-bbd7113d6-7n5zq   1/1     Running   0          15s   10.244.1.7   dojo-worker    <none>           <none>"
+      "web-bbd7113d6-7n5zq   1/1     Running   0          15s   10.244.1.7   dojo-worker    <none>           <none>",
+      "web-bbd7113d6-g5fbr   1/1     Running   0          15s   10.244.2.5   dojo-worker2   <none>           <none>",
+      "web-bbd7113d6-nqxnn   1/1     Running   0          15s   10.244.1.6   dojo-worker    <none>           <none>"
      ]
     },
     {
@@ -351,9 +351,9 @@
      "cmd": "kubectl get pods -o wide",
      "out": [
       "NAME                  READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES",
-      "web-bbd7113d6-g5fbr   1/1     Running   0          75s   10.244.2.5   dojo-worker2   <none>           <none>",
       "web-bbd7113d6-5nq5t   1/1     Running   0          75s   10.244.2.6   dojo-worker2   <none>           <none>",
       "web-bbd7113d6-cjdgg   1/1     Running   0          48s   10.244.2.8   dojo-worker2   <none>           <none>",
+      "web-bbd7113d6-g5fbr   1/1     Running   0          75s   10.244.2.5   dojo-worker2   <none>           <none>",
       "web-bbd7113d6-pz2c4   1/1     Running   0          48s   10.244.2.9   dojo-worker2   <none>           <none>"
      ]
     }

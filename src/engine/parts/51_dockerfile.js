@@ -16,7 +16,7 @@ PG.classifyArgv = argv => { // is this a long-running process, or does it exit (
   if (!argv || !argv.length) return null; let a = [...argv]; if ((a[0] === '/bin/sh' || a[0] === 'sh' || a[0] === 'bash') && a[1] === '-c') { a = PG.lex(a[2] || '').filter(t => t.t === 'word').map(t => t.parts.map(p => p.v).join('')); }
   const j = a.join(' ');
   if (/\bsleep\s+(infinity|\d{3,})/.test(j) || /\btail\s+-f\b/.test(j) || /\bnginx\b/.test(j) || /\bhttpd\b|\bapache2/.test(j) || /\bredis-server\b|\bpostgres\b|\bmysqld\b|\bmongod\b|\bcaddy\b/.test(j) || /\b(python3?|node|java|ruby|php|go|dotnet|uvicorn|gunicorn|flask|npm|yarn|deno|bun)\b/.test(j) || /^\.?\/\S+/.test(a[0])) return { long: true, out: '' };
-  const m = /^echo\s+(.*)$/.exec(j); if (/^(echo|true|false|exit|ls|cat|printf|date|hostname|env|pwd|whoami|id|uname)\b/.test(j) || /^sleep\s+\d{1,2}$/.test(j)) return { long: false, out: m ? m[1].replace(/^["']|["']$/g, '') : '' };
+  const m = /^echo\s+(.*)$/.exec(j); if (/^(echo|true|false|exit|ls|cat|printf|date|hostname|env|pwd|whoami|id|uname)\b/.test(j) || /^sleep\s+\d{1,2}$/.test(j)) { const x = /\bexit\s+(\d+)\s*$/.exec(j); return { long: false, out: m ? m[1].replace(/^["']|["']$/g, '') : '', code: x ? Number(x[1]) % 256 : /(^|\s)false$/.test(j) ? 1 : 0 }; }
   return { long: true, out: '' };
 };
 // build an image from a Dockerfile; returns {image, log:[...]} or {err}

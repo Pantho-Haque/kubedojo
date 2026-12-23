@@ -52,6 +52,8 @@ const LINES = [
     [/^Unable to find image '(.+)' locally$/, '`docker run` found no copy of `$1` on this machine and is about to pull it from the registry. Normal the first time.'],
     [/^(\S+): Pulling from (\S+)$/, 'Docker is pulling `$2` (tag `$1`): the registry sends the image as layers.'],
     [/^Digest: (sha256:[0-9a-f]+)$/, 'The content hash of the image you pulled. Unlike a tag it never changes, so `name@sha256:…` always means these exact bytes.'],
+    [/^Using default tag: latest$/, 'You gave no tag, so Docker uses `latest`. That is just a tag name, not "the newest": pin a version like `nginx:1.28` for repeatable pulls.'],
+    [/^docker\.io\/(?:library\/)?(\S+)$/, 'The full name of the image Docker now has: registry `docker.io` (Docker Hub), `library/` for official images, then `$1`.'],
     [/^Status: Downloaded newer image for (.+)$/, 'Pull finished: `$1` is now stored locally.'],
     [/^Status: Image is up to date for (.+)$/, 'You already had the latest image for `$1`: nothing to download.'],
     [/^[0-9a-f]{12}: (Pull complete|Already exists|Download complete|Pushed|Layer already exists|Waiting|Preparing|Pushing.*|Mounted from .*)$/, 'One layer of the image (its first 12 hash characters): `$1`. Images are stacks of layers, and Docker only transfers the ones the other side lacks.'],
@@ -104,6 +106,7 @@ const LINES = [
     [/^\s*=> => naming to (\S+)/, 'The image got its name and tag: `$1`.'],
     [/^\s*=> => writing image (sha256:[0-9a-f]+)/, 'The image was written; `$1` is its id.'],
     // compose
+    [/^\[\+\] (Stopping|Restarting|Removing|Pulling) (\d+)\/(\d+)$/, '`docker compose` progress: $1, $2 of $3 done.'],
     [/^\[\+\] Running (\d+)\/(\d+)$/, '`docker compose` finished $1 of $2 actions (networks, volumes, containers).'],
     [/^\s*[✔✘] (Network|Volume|Container|Image) "?(\S+?)"?\s+(Created|Started|Running|Stopped|Removed|Healthy|Built|Pulled|Recreated|Waiting|Starting|Stopping|Removing|Error)\b/, 'Compose `$3` the $1 `$2`. `Created` is new, `Running` means it was already up and was left alone, `Healthy` means its health check passed, `Error` means it failed (the text says why).'],
     [/^\s*✘ Container (\S+)\s+Error/, 'Compose could not start container `$1`: the message after `Error` says why (a port already in use, a missing image…).'],

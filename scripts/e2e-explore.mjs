@@ -70,8 +70,8 @@ if (on('paths')) for (const [w, h, mobile, tag] of [[1440, 900, false, 'desktop'
     // everything finished
     await open(p, `/academy/paths/${path.id}`, `localStorage.setItem('kd.academy.v1', ${JSON.stringify(doneAll(path.courses))});`);
     await p.waitFor(`!!document.querySelector('.lp-finished')`, 5000);
-    const s3 = await p.eval(`({ fin: !!document.querySelector('.lp-finished'), cta: !!document.querySelector('.ac-actions .btn-primary'), all: [...document.querySelectorAll('.lp-step')].every(s => s.dataset.state === 'done') })`);
-    check(s3.fin && !s3.cta && s3.all, P, where, 'all done: "Path finished", no Continue, every step done', JSON.stringify(s3));
+    const s3 = await p.eval(`({ fin: !!document.querySelector('.lp-finished'), cta: [...document.querySelectorAll('.ac-actions .btn-primary')].some(a => !a.getAttribute('href').endsWith('/certificate')), cert: document.querySelector('.ac-actions .btn-primary')?.getAttribute('href') === '/academy/paths/${path.id}/certificate', all: [...document.querySelectorAll('.lp-step')].every(s => s.dataset.state === 'done') })`);
+    check(s3.fin && !s3.cta && s3.cert && s3.all, P, where, 'all done: "Path finished", no Continue, the certificate offered, every step done', JSON.stringify(s3));
     // the path's quiz preselects exactly its courses
     await p.eval(`[...document.querySelectorAll('.ac-actions a')].find(a => /Quiz on this path/.test(a.textContent)).click()`);
     await p.waitFor(`document.querySelectorAll('.qz-course').length > 0`, 15000); await sleep(600);

@@ -63,10 +63,14 @@ test('kubectl get pv,pvc -A lists comma-separated types; PVs are cluster-scoped'
   assert.match(await sh('kubectl get pv,pvc -A'), /No resources found/);
   await run('kubectl create namespace pvns', false);
   await run('printf "apiVersion: v1\\nkind: PersistentVolumeClaim\\nmetadata:\\n  name: data\\n  namespace: pvns\\nspec:\\n  accessModes: [ReadWriteOnce]\\n  resources:\\n    requests:\\n      storage: 5Gi\\n" | kubectl apply -f -', false);
+  // WaitForFirstConsumer (the default class on kind, k3d and GKE): Pending, and no PV, until a pod uses the claim
+  assert.match(await sh('kubectl get pvc data -n pvns'), /^NAME +STATUS +VOLUME +CAPACITY .*\ndata +Pending +5Gi +RWO +(standard|local-path|standard-rwo) +<unset> +\d+s$/);
+  assert.match(await sh('kubectl describe pvc data -n pvns'), /WaitForFirstConsumer +\S+ +\S+ +waiting for first consumer to be created before binding/);
+  await run('printf "apiVersion: v1\\nkind: Pod\\nmetadata:\\n  name: user\\n  namespace: pvns\\nspec:\\n  containers:\\n  - name: c\\n    image: nginx\\n    volumeMounts:\\n    - name: d\\n      mountPath: /data\\n  volumes:\\n  - name: d\\n    persistentVolumeClaim:\\n      claimName: data\\n" | kubectl apply -f - && sleep 2', false);
   for (const cmd of ['kubectl get pv,pvc -A', 'kubectl get pv,pvc -n pvns', 'kubectl get persistentvolume,persistentvolumeclaim -A']) {
     const out = await sh(cmd); const [pv, pvc] = out.split('\n\n');
-    assert.match(pv, /^NAME +CAPACITY +ACCESS MODES +RECLAIM POLICY +STATUS +CLAIM +STORAGECLASS +VOLUMEATTRIBUTESCLASS +REASON +AGE\npersistentvolume\/pvc-\S+ +5Gi +RWO +Delete +Bound +pvns\/data +standard +<unset> +\d+s$/, cmd); // no NAMESPACE column for a PV
-    assert.match(pvc, cmd.includes('-A') ? /^NAMESPACE +NAME +STATUS +VOLUME +CAPACITY +ACCESS MODES +STORAGECLASS +VOLUMEATTRIBUTESCLASS +AGE\npvns +persistentvolumeclaim\/data +Bound +pvc-\S+ +5Gi +RWO +standard +<unset> +\d+s$/ : /^NAME +STATUS +VOLUME +CAPACITY +ACCESS MODES +STORAGECLASS +VOLUMEATTRIBUTESCLASS +AGE\npersistentvolumeclaim\/data +Bound/, cmd);
+    assert.match(pv, /^NAME +CAPACITY +ACCESS MODES +RECLAIM POLICY +STATUS +CLAIM +STORAGECLASS +VOLUMEATTRIBUTESCLASS +REASON +AGE\npersistentvolume\/pvc-\S+ +5Gi +RWO +Delete +Bound +pvns\/data +(standard|local-path|standard-rwo) +<unset> +\d+s$/, cmd); // no NAMESPACE column for a PV
+    assert.match(pvc, cmd.includes('-A') ? /^NAMESPACE +NAME +STATUS +VOLUME +CAPACITY +ACCESS MODES +STORAGECLASS +VOLUMEATTRIBUTESCLASS +AGE\npvns +persistentvolumeclaim\/data +Bound +pvc-\S+ +5Gi +RWO +(standard|local-path|standard-rwo) +<unset> +\d+s$/ : /^NAME +STATUS +VOLUME +CAPACITY +ACCESS MODES +STORAGECLASS +VOLUMEATTRIBUTESCLASS +AGE\npersistentvolumeclaim\/data +Bound/, cmd);
   }
   assert.match(await sh('kubectl get pv'), /^NAME +CAPACITY .*\npvc-\S+ +5Gi/); // alone, the name has no type prefix
   assert.match(await sh('kubectl get pvc,pv -A -o name'), /^persistentvolumeclaim\/data\npersistentvolume\/pvc-\S+$/);

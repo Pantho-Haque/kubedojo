@@ -38,7 +38,7 @@ The same panel appears, full width.
 
 ### Accuracy rules
 - Explanations describe the real tool at the version the course teaches.
-- Where the simulator's output differs from the real tool, the text says so. For example, real Go labels a deadlocked goroutine `[chan send]` where the teaching runtime prints `[running]`.
+- Where the simulator's output still differs from the real tool, the text says so. For example, the Go traceback has no absolute paths or `+0x` offsets.
 - Catalog meanings apply only to catalog queries. A column the user created, such as `owner` in their own `accounts` table, is explained as their own data, not as the catalog column `owner`.
 
 ## Coverage
@@ -93,58 +93,71 @@ The Go phase also checks that:
 
 Result: **367 checks, 0 failed.**
 
-## Simulator inaccuracies found while writing explanations (not fixed here)
+## Simulator inaccuracies found while writing explanations, and the fixes (December 2026)
 
-The explanation writers compared each simulator's output with the real tool. Where the output differs, the explanation either covers both forms or says so. These are listed for a later simulator pass.
+The explanation writers compared each simulator's output with the real tool. A later pass fixed the list below. Then the corpora were re-captured, and the explanations were rewritten for the real formats. Notes saying "real X differs" were removed where X no longer differs.
 
 ### Helm, Terraform and CI
-- `helm template` output is truncated and has no `# Source:` headers.
-- `helm list` and `helm history` are missing columns, and the history cells run together.
-- The Helm 4 rollback description is wrong.
-- The `helm version` format is wrong.
-- The Terraform plan layout isn't the real format.
-- The `terraform state show` and `state list` messages differ from real Terraform.
-- `gh run list` has the wrong columns.
-- `git commit` prints no hash in the CI/CD lab.
-- `argocd app get` is sparse.
+| Was | Now |
+|---|---|
+| `helm template` truncated, no `# Source:` headers | Full output, with `---` and `# Source: pizza-chart/templates/…` before each file |
+| `helm list` / `helm history` missing columns | Real columns: NAME, NAMESPACE, REVISION, UPDATED, STATUS, CHART, APP VERSION; and REVISION … DESCRIPTION, with "Rollback to N", "Upgrade "pizza" failed: …" |
+| Helm 4 rollback and install text | "Rollback was a success! Happy Helming!"; install and upgrade print NAME, LAST DEPLOYED, NAMESPACE, STATUS, REVISION, TEST SUITE, NOTES; `--dry-run` shows `pending-install` and the MANIFEST |
+| `helm version` | `version.BuildInfo{Version:"v4.0.0", GitCommit:…, GitTreeState:"clean", GoVersion:…}`, or `v4.0.0+g4d1ab4e` with `--short` |
+| Helm 2 unknown command | `Error: unknown command "x" for "helm"` + `Run 'helm --help' for usage.`, checked before Tiller (as cobra does) |
+| Terraform plan layout | Real layout: symbols legend, `# pretend_x.y will be created` with a `resource "…" "…" {` block, sorted attributes, `(known after apply)`, `# forces replacement`, `# (N unchanged attributes hidden)`, the drift note, `Saved the plan to:` or the `-out` note |
+| Terraform apply, init, destroy | `Creating...` / `Modifying... [id=…]` / `Destroying... [id=…]` progress (a replacement is destroy then create), the real prompts, `Destroy complete!`, the real init and lock-file text |
+| `terraform state` | Addresses are `pretend_server.web`; real "No instance found for the given address!" and "No state file was found!" errors. Lessons, quiz and chips updated |
+| `gh run list` | STATUS, TITLE, WORKFLOW, BRANCH, EVENT, ID, ELAPSED, AGE with `✓`/`X`/`*`; `gh run view` with JOBS. The lesson check now looks for `✓` |
+| `git commit` / `git revert` in the CI/CD lab | `[main a1f3c9e] Update menu` + ` 1 file changed, 1 insertion(+), 1 deletion(-)` |
+| `argocd app get` sparse | Argo CD 2.9+ layout (Name, Project, Server, Namespace, URL, Source/Repo/Target/Path, SyncWindow, Sync Policy, Sync Status, Health Status) and the resource table. `app sync` adds Operation, Sync Revision, Phase, Duration and Message |
 
 ### Linux and Git
-- The `ls -lh` total line isn't humanised.
-- `ls -lt` isn't sorted by time.
-- The `ps` TIME column can show `00:62:03`.
-- NUL separators in `/proc/1/cmdline` are handled inconsistently.
-- `stat` lacks the Access, Change and Birth lines.
-- `git commit --no-edit` exits 0 where real Git exits 1.
-- The wording of "fatal: No rebase in progress?" differs from real Git.
+| Was | Now |
+|---|---|
+| `ls -lh` total not humanised; `ls -t` not sorted | Fixed |
+| `ps` TIME could show `00:62:03` | HH:MM:SS |
+| `/proc/1/cmdline` NUL handling | NUL-joined with a trailing NUL, like the kernel |
+| `stat` lacked Access/Modify/Change/Birth | Added |
+| `git commit --no-edit` exit code; "No rebase in progress" | Checked against real git 2.56: the simulator was already right (the report came from a capture artifact). The pathspec errors of commit and restore were made exact |
 
 ### Kubernetes and Docker
-- The `docker ps` CREATED column has the wrong format.
-- The `Digest:` line is missing from pulls.
-- `docker image inspect` prints a table instead of JSON.
-- Many docker subcommands aren't simulated.
-- `kubectl get endpointslices` and `get sc` fail.
-- `kubectl label -l` errors.
-- `kubectl run --requests` is accepted; real kubectl rejects it.
-- `kubectl exec -it` prints the attach message.
-- The describe layout is wrong for ReplicaSets, quotas, RoleBindings and crash-looping pods.
-- `kind load` prints different shas per node.
-- The `kubectl explain` layout is simplified.
-- multipass and k9s aren't simulated.
+| Was | Now |
+|---|---|
+| `docker ps` CREATED / STATUS format | go-units HumanDuration ("About a minute ago", "Up 3 hours") |
+| No `Digest:` on pulls | `Using default tag: latest`, Digest, Status, and the full `docker.io/library/…` name. Unknown tags give `manifest unknown` (rc 1, or 125 from `docker run`) |
+| `docker image inspect` printed a table | JSON with the full id. `docker image …` / `docker container …` management forms work |
+| compose output | `[+] Running N/N`; Stopping, Restarting; "Network … Created" only when the network is new |
+| `kubectl get endpointslices` / `get sc` failed | Both work, with the real columns; GKE, k3d and kind get their own classes and the default mark |
+| PVCs bound at once | A `WaitForFirstConsumer` class keeps the claim Pending, with its event, until a pod uses it |
+| `kubectl label -l` errors | `label`/`annotate` take TYPE NAME…, TYPE/NAME, `-l`, `--all`, with the real errors |
+| `kubectl run --requests` accepted | Removed flags (`--requests`, `--limits`, `--serviceaccount`, `--replicas`, `--generator`, …) give `error: unknown flag` |
+| `exec -it` attach message | Removed (kubectl prints it only for `attach`/`run -it`) |
+| describe for ReplicaSets, quotas, RoleBindings, PVCs, ConfigMaps, Secrets, crash-looping pods | Real layouts; a crashing container shows `Error` with its real exit code |
+| `kind load` shas | One stable image id |
+| `kubectl explain` | GROUP line, `FIELD: containers <[]Container>`, and `error: field "x" does not exist` |
+| Pulls of a tag that does not exist | `ErrImagePull` with the containerd `not found` message |
+| Not done | multipass and k9s, and the many unsimulated docker subcommands (out of scope) |
 
 ### Studio courses
-- Placeholder commands in some PostgreSQL and RAG lessons cause syntax errors.
-- The psql continuation message isn't real.
-- EXPLAIN output in ai-engineering is simplified.
-- `promtool` lint output goes to stdout instead of stderr.
-- `claude -c` is rejected, and `-w` closes.
-- The n8n lab's `docker ps` columns are wrong.
+| Was | Now |
+|---|---|
+| Placeholder commands (`CREATE TABLE accounts (…);  (again)`, `… USING hnsw (embedding);`) | Full statements; "run it a second time" moved to the explanation column |
+| psql continuation message | Real psql: no output, and the prompt changes to `lab-#` / `rag-#` until the semicolon. The next line joins the statement |
+| ai-engineering EXPLAIN simplified | Real layout: `QUERY PLAN` header, cost and actual pairs, Sort Key and Sort Method, Planning/Execution Time, `(N rows)` |
+| promtool lint on stdout | Rechecked: the lab already printed problems on stderr with exit 3, like promtool |
+| `claude -c` rejected, `-w` "closes" | `-c` is accepted. Both now say plainly that the lab does not draw the interactive screen, instead of printing invented output |
+| n8n `docker ps` columns | CONTAINER ID, IMAGE, COMMAND, CREATED, STATUS, PORTS, NAMES; exited containers only with `-a`. `docker run -d` prints the container id |
 
 ### Go teaching runtime
-- A deadlock shows `goroutine 1 [running]:` where real Go shows the blocked state, such as `[chan send]`.
-- There's no `[signal SIGSEGV …]` line on a nil dereference.
-- The slice-bounds panic lacks real Go's `runtime error:` prefix and the bounds.
-- A nil function or nil interface call gets its own message; real Go reports a nil pointer dereference.
-- Stack frame lines can point at the function's start instead of the call.
+| Was | Now |
+|---|---|
+| Deadlock showed `[running]` | Every goroutine is listed with its real wait reason: `chan send`, `chan receive`, `(nil chan)`, `select`, `select (no cases)`, `sync.WaitGroup.Wait`, `sync.Mutex.Lock`, `sync.Cond.Wait`, plus `created by main.main in goroutine 1` |
+| No SIGSEGV line | `[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=…]` |
+| Slice-bounds panic | `panic: runtime error: slice bounds out of range [:5] with capacity 3` (`length` for strings), `[2:1]`, and the 3-index forms |
+| Nil function / nil interface call | `invalid memory address or nil pointer dereference`, as real Go |
+| Caller frames pointed at the function start | Each caller's line is its call site |
+| Still different | Frames have no absolute path, `+0x` offset or argument values |
 
 ## Bugs found while testing, and fixed
 

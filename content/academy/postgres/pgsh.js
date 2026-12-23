@@ -355,7 +355,8 @@ function PQS_run(s, line, sid) {
 function PQS_shell(s, line, sid) {
   const r = PQS_run(s, line, sid); s.exit = r.exit;
   let pre = ''; const sess = s.sess[sid || 1]; if (sess.inbox.length) { pre = sess.inbox.join('\n') + '\n'; sess.inbox = []; }
-  if (r.hint) return pre + '-- (the statement is not finished yet: end it with a semicolon)';
+  s.promptCont = !!r.hint; // psql prints nothing and switches to the lab-# prompt until the semicolon
+  if (r.hint) return pre;
   if (r.err) { const errs = r.errParts.filter(p => p.err).map(p => p.t); const oks = r.errParts.filter(p => !p.err).map(p => p.t); if (!r.out || !oks.length) return { err: pre + r.out }; return { out: pre + oks.join('\n'), err: errs.join('\n') }; }
   return pre + r.out;
 }

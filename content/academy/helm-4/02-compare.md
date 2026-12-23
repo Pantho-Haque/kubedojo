@@ -29,7 +29,7 @@ quiz:
 tasks:
   - text: Check which Helm this playground runs.
     cmd: helm version
-    check: { ran: '^helm version$', out: '^v4\.' }
+    check: { ran: '^helm version$', out: 'Version:"v4\.' }
 ---
 <p class="lead">The same job, three Helms. Use this page as your map whenever a blog post, a CI script or a colleague says "helm" without saying which one.</p>
 <div class="box idea"><div class="tag">The big idea</div>Helm 3 removed a server (Tiller) and moved permissions to you. Helm 4 changed how objects reach the cluster (server-side apply) and how Helm decides they are ready (kstatus). Everything else is mostly renames.</div>

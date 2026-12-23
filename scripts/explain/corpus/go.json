@@ -1534,7 +1534,7 @@
     "cls": "err"
    },
    {
-    "text": "goroutine 1 [running]:",
+    "text": "goroutine 1 [chan send]:",
     "cls": "err"
    },
    {
@@ -1590,7 +1590,7 @@
   "cmd": "go run main.go",
   "out": [
    {
-    "text": "panic: slice bounds out of range",
+    "text": "panic: runtime error: slice bounds out of range [:5] with capacity 3",
     "cls": "err"
    },
    {
@@ -1655,6 +1655,10 @@
   "out": [
    {
     "text": "panic: runtime error: invalid memory address or nil pointer dereference",
+    "cls": "err"
+   },
+   {
+    "text": "[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x47e2c5]",
     "cls": "err"
    },
    {
@@ -1726,7 +1730,7 @@
     "cls": "err"
    },
    {
-    "text": "goroutine 1 [running]:",
+    "text": "goroutine 1 [chan send]:",
     "cls": "err"
    },
    {
@@ -1970,7 +1974,7 @@
     "cls": "err"
    },
    {
-    "text": "\tmain.go:9",
+    "text": "\tmain.go:11",
     "cls": "err"
    },
    {

@@ -1237,11 +1237,12 @@ const RV4_describe = (s, name) => { if (name.toLowerCase() !== 'chunks' || !s.tb
   const ix = ['    "chunks_pkey" PRIMARY KEY, btree (id)'].concat(s.idx.slice().sort((a, b) => a.name < b.name ? -1 : 1).map(i => '    "' + i.name + '" ' + i.am + ' (embedding' + (i.am === 'ivfflat' && i.opclass === 'vector_l2_ops' ? '' : ' ' + i.opclass) + ')' + (Object.keys(i.opts).length ? " WITH (" + Object.entries(i.opts).map(([k, v]) => k + "='" + v + "'").join(', ') + ')' : '')));
   return { out: t + '\nIndexes:\n' + ix.join('\n') }; };
 // One line typed at the prompt → { out } or { err }, the way psql would print it.
-const RV4_sql = (s, raw) => { const r = RV4_run(s, raw.trim()); if (r.err) { s.exit = 1; s.sawErr = true; } else s.exit = 0; return r; };
+const RV4_sql = (s, raw) => { // psql keeps an unfinished statement in its buffer and shows rag-#
+  const line = ((s.buf ? s.buf + ' ' : '') + raw.trim()).trim(); s.buf = line && line[0] !== '\\' && !/;$/.test(line) ? line : ''; s.promptCont = !!s.buf; if (s.buf) { s.exit = 0; return { out: '' }; }
+  const r = RV4_run(s, line); if (r.err) { s.exit = 1; s.sawErr = true; } else s.exit = 0; return r; };
 const RV4_run = (s, line) => { let m;
   if ((m = /^\\d\s+(\S+)$/.exec(line))) return RV4_describe(s, m[1]);
   if (line[0] === '\\') return RV4_LAB('the psql command ' + line.split(/\s/)[0]);
-  if (!/;$/.test(line)) return { out: '(psql waits for more input until the statement ends with a semicolon: add ; )' };
   const body = line.replace(/;$/, '').trim(), first = (/^\w+/.exec(body) || [''])[0].toLowerCase();
   if (first === 'create') {
     if ((m = /^create\s+extension\s+(if\s+not\s+exists\s+)?"?(\w+)"?$/i.exec(body))) { if (m[2] !== 'vector') return { err: 'ERROR:  extension "' + m[2] + '" is not available\nHINT:  The extension must first be installed on the system where PostgreSQL is running.' };
@@ -1264,7 +1265,7 @@ const RV4_run = (s, line) => { let m;
 
 const RV4_SEED = "INSERT INTO chunks (body, embedding) VALUES ('refund policy', '[9,1,0]'), ('return a damaged item', '[8,2,1]'), ('reset password', '[0,9,1]'), ('two-factor sign in', '[1,8,2]'), ('shipping times', '[0,1,9]'), ('cancel an order', '[2,0,8]');";
 const RV4_MKTABLE = 'CREATE TABLE chunks (id bigserial PRIMARY KEY, body text, embedding vector(3));';
-const RV4_cmd = (re, help, desc) => ({ re: new RegExp(re.source + '[\\s\\S]*', re.flags), help, desc, run: (m, s) => RV4_sql(s, m[0]) });
+const RV4_cmd = (re, help, desc) => ({ re: new RegExp(re.source + '[\\s\\S]*', re.flags), help, desc, cont: true, run: (m, s) => RV4_sql(s, m[0]) });
 const RV4_pgview = s => { const n = s.tbl ? s.tbl.rows.length : 0, ix = s.idx[0];
   return { nodes: { ext: { x: 110, y: 70, label: 'vector extension', w: 170, sub: s.ext ? 'types and operators on' : 'not created', kind: 'b', state: s.ext ? 'ok' : 'off' }, tbl: { x: 340, y: 70, label: 'chunks', w: 150, sub: s.tbl ? 'vector(' + s.tbl.dim + ') · ' + n + ' rows' : 'no table', shape: 'db', kind: 'a', state: s.tbl ? 'ok' : 'off' }, idx: { x: 570, y: 70, label: ix ? ix.am + ' index' : 'no index', w: 170, sub: ix ? ix.opclass : 'exact scan', kind: 'd', state: ix ? 'ok' : 'off' }, plan: { x: 340, y: 200, label: s.sawIdxScan ? 'Index Scan seen' : 'Seq Scan', w: 190, sub: s.g.seq ? 'enable_seqscan on' : 'enable_seqscan off', kind: 'c', state: s.sawIdxScan ? 'ok' : undefined }, g: { x: 600, y: 200, label: 'ef_search ' + s.g.ef, w: 190, sub: 'iterative: ' + s.g.iter, kind: 'n' } }, edges: [['ext', 'tbl'], ['tbl', 'idx', { dash: !ix }], ['tbl', 'plan', { dash: true }]] }; };
 const RV4_pg = {
@@ -1417,7 +1418,7 @@ const COMMANDS = {
     name: 'Postgres ships optional packages of types, functions and index methods called extensions. This statement switches one on in the current database.',
     what: 'Installs the extension into this database. For pgvector it adds the `vector` type (and `halfvec`, `bit` helpers, `sparsevec`), the distance operators and the `hnsw` and `ivfflat` index methods.',
     use: 'CREATE EXTENSION [IF NOT EXISTS] vector;',
-    ex: [['CREATE EXTENSION vector;', 'CREATE EXTENSION'], ['CREATE EXTENSION vector;   (again)', 'ERROR:  extension "vector" already exists'], ['CREATE EXTENSION IF NOT EXISTS vector;', 'NOTICE:  extension "vector" already exists, skipping']],
+    ex: [['CREATE EXTENSION vector;', 'CREATE EXTENSION'], ['CREATE EXTENSION vector;', 'run it a second time: ERROR:  extension "vector" already exists'], ['CREATE EXTENSION IF NOT EXISTS vector;', 'NOTICE:  extension "vector" already exists, skipping']],
     trap: 'The package is called pgvector but the extension is named `vector`. It must be installed on the server first (a pgvector Docker image has it); `CREATE EXTENSION` only enables it per database.',
     also: ['CREATE TABLE', 'SHOW'] },
   'CREATE TABLE': { kind: 'SQL',
@@ -1473,7 +1474,7 @@ const COMMANDS = {
     name: 'Builds an index on a column. pgvector adds two index methods, named after their algorithms.',
     what: 'Builds an approximate nearest-neighbour index: `USING hnsw` or `USING ivfflat`, with an operator class that matches your distance operator, and optional build settings in WITH.',
     use: 'CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) [WITH (m = 16, ef_construction = 64)];',
-    ex: [['CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);', 'CREATE INDEX'], ['… USING hnsw (embedding);', 'ERROR:  data type vector has no default operator class for access method "hnsw"'], ['… hnsw … WITH (m = 16, ef_construction = 10);', 'ERROR:  ef_construction must be greater than or equal to 2 * m']],
+    ex: [['CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);', 'CREATE INDEX'], ['CREATE INDEX ON chunks USING hnsw (embedding);', 'ERROR:  data type vector has no default operator class for access method "hnsw"'], ['CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 10);', 'ERROR:  ef_construction must be greater than or equal to 2 * m']],
     trap: 'Without a matching operator class the index is never used. IVFFlat must be built after the data is loaded.',
     also: ['hnsw', 'ivfflat', 'vector_cosine_ops', 'DROP INDEX'] },
   'hnsw': { kind: 'Index method',

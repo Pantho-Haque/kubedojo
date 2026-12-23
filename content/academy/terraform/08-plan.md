@@ -35,7 +35,7 @@ tasks:
   - text: Apply the in-place update.
     cmd: terraform apply tfplan
     check: { ran: '^terraform apply tfplan$', out: 'complete', ok: true }
-  - text: Plan a region change to `us-east` and notice `-/+` replacement on `server.web`.
+  - text: Plan a region change to `us-east` and notice `-/+` replacement on `pretend_server.web`.
     cmd: terraform plan -var region=us-east -out=tfplan
     check: { ran: '^terraform plan -var region=us-east -out=tfplan$', out: '-/\+' }
   - text: Apply the replacement plan.
@@ -44,7 +44,7 @@ tasks:
   - text: Put the defaults back. Plan without any `-var`, and see the server move back to `eu-west`.
     cmd: terraform plan -out=tfplan
     hint: '`-var` lasts for one command only. Without it, Terraform plans from the defaults in your code again.'
-    check: { ran: '^terraform plan -out=tfplan$', out: 'us-east → eu-west' }
+    check: { ran: '^terraform plan -out=tfplan$', out: '"us-east" -> "eu-west"' }
   - text: Apply it, so the next lesson starts from the defaults.
     cmd: terraform apply tfplan
     check: { ran: '^terraform apply tfplan$', out: 'complete', ok: true }
@@ -56,7 +56,7 @@ tasks:
 <tr><td><code>-/+</code></td><td>Replace: destroy the old object, create a new one</td><td>A setting the platform cannot change on an existing object, such as the region</td></tr>
 <tr><td><code>-</code></td><td>Destroy</td><td>You removed the block from the code</td></tr></table>
 <div class="box idea"><div class="tag">The big idea</div>Look for -/+ and - first. Replacing a database or a disk can mean losing its data. Terraform marks the setting that causes it with “# forces replacement”.</div>
-<pre tabindex="0">  # server.web must be replaced
+<pre tabindex="0">  # pretend_server.web must be replaced
 -/+ resource "pretend_server" "web" {
       ~ region = "eu-west" -> "us-east" # forces replacement
         size   = "large"

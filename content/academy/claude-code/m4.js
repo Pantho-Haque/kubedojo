@@ -195,13 +195,14 @@ function CC4_cli(m, s) {
     b.status = 'stopped'; s.stopped = true;
     return 'Stopped ' + b.id + '. Its conversation is kept: claude attach ' + b.id + ' resumes it.';
   }
-  let bg = false, wt = null, tmux = false, prompt = null;
+  let bg = false, wt = null, tmux = false, prompt = null, cont = false;
   for (let i = 0; i < a.length; i++) {
     const t = a[i];
     if (t === '--bg' || t === '--background') bg = true;
     else if (t === '-w' || t === '--worktree') { wt = a[i + 1] && !/^-/.test(a[i + 1]) && !/\s/.test(a[i + 1]) ? a[++i] : 'swift-otter'; }
     else if (t === '--tmux') tmux = true;
-    else if (/^-/.test(t)) return { err: 'error: unknown option \'' + t + '\' (this lab supports --bg, -w/--worktree and --tmux)' };
+    else if (t === '-c' || t === '--continue') cont = true;
+    else if (/^-/.test(t)) return { err: 'error: unknown option \'' + t + '\' (this lab supports -c, --bg, -w/--worktree and --tmux)' };
     else if (prompt === null) prompt = t;
     else return { err: 'error: too many arguments. Quote the prompt.' };
   }
@@ -215,8 +216,10 @@ function CC4_cli(m, s) {
   }
   if (wt) {
     const fresh = !s.wts.includes(wt); if (fresh) s.wts.push(wt);
-    return (fresh ? 'Created worktree .claude/worktrees/' + wt + ' on a new branch.' : 'Opening existing worktree .claude/worktrees/' + wt + '.') + ' Session started there' + (tmux ? ' in a tmux session' : '') + '.\n(Lab: the session is closed; you are back in ~/shop.)';
+    // The real command opens the full-screen session inside the worktree; the lab narrates that instead of drawing it
+    return '(Lab: Claude Code ' + (fresh ? 'creates the worktree .claude/worktrees/' + wt + ' on a new branch' : 'reuses the worktree .claude/worktrees/' + wt) + ' and opens the interactive session there' + (tmux ? ', inside a tmux session' : '') + '. This lab does not draw that screen: imagine you typed /exit, and you are back in ~/shop.)';
   }
+  if (cont) return '(Lab: claude -c reopens the most recent conversation in this folder, with its history, in the interactive screen. This lab does not draw that screen.)';
   return '(Starts an interactive session here. In this lab, try --bg "task" or -w <name>.)';
 }
 function CC4_git(m, s) {

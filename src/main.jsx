@@ -5,6 +5,7 @@ import App, { loadAcademy, loadGo } from './App.jsx';
 import { loadPost } from './blog/data.js';
 import { init } from '@pantho075/trackima';
 import { startSync } from './account/sync.js';
+import { registerOffline } from './site/offline.js';
 import './styles/base.css';
 import './styles/home.css';
 import './styles/blog.css';
@@ -30,3 +31,4 @@ async function start() {
   if (!hash) startSync(); // signed-in people: one sync now, then only when something changed (src/account/sync.js)
 }
 start();
+registerOffline(); // the offline worker: pages you open keep working without a connection (src/sw/sw.js)

@@ -46,7 +46,7 @@ const PQL_sawOk = (s, lineRe, outRe) => (s.log || []).some(e => e.ok && lineRe.t
 // The commands every lab accepts: any SQL statement and any psql backslash command. Specific labs add nothing: help lists these.
 const PQL_cmds = () => [
   { re: /^\\[\s\S]*$/, help: '\\d <table>  \\dt  \\di  \\x  \\timing', desc: 'a psql meta-command (backslash command)', run: PQL_run },
-  { re: /^(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|TRUNCATE|VACUUM|ANALYZE|ANALYSE|EXPLAIN|BEGIN|START|COMMIT|END|ROLLBACK|SET|RESET|SHOW|LOCK|CHECKPOINT|REPACK|SAVEPOINT|RELEASE|TABLE|VALUES)\b[\s\S]*$/i, help: 'any SQL statement; end it with a semicolon', desc: 'run SQL on the lab server', run: PQL_run }
+  { re: /^(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|TRUNCATE|VACUUM|ANALYZE|ANALYSE|EXPLAIN|BEGIN|START|COMMIT|END|ROLLBACK|SET|RESET|SHOW|LOCK|CHECKPOINT|REPACK|SAVEPOINT|RELEASE|TABLE|VALUES)\b[\s\S]*$/i, help: 'any SQL statement; end it with a semicolon', desc: 'run SQL on the lab server', cont: true, run: PQL_run }
 ];
 const PQL_cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 const PQL_T = (s, n) => s.tables[n] || null;

@@ -1565,7 +1565,7 @@ C.ls = x => {
     else if (f['1'] || x.notty) rows.forEach(r => x.o((f.i ? r.ino + ' ' : '') + r.name + '\n'));
     else x.o(cols(rows.map(r => (f.i ? r.ino + ' ' : '') + r.name)));
   };
-  const sortRows = (arr) => { if (f.S) arr.sort((a, b) => sizeOf(b.n) - sizeOf(a.n)); else if (f.t) arr.sort((a, b) => (a.n.d || 0) - (b.n.d || 0)); if (f.r) arr.reverse(); return arr; };
+  const sortRows = (arr) => { if (f.S) arr.sort((a, b) => sizeOf(b.n) - sizeOf(a.n)); else if (f.t) arr.sort((a, b) => (b.n.d || 0) - (a.n.d || 0)); /* -t: newest first */ if (f.r) arr.reverse(); return arr; };
   emit(sortRows(files.map(([t, p, n]) => ({ n, r: fmt(t, p, getNode(x.w, x.h, p), (getNode(x.w, x.h, p, false) || {}).t === 'l' && long ? getNode(x.w, x.h, p, false) : null) }))).map(e => e.r));
   const listDir = (t, p, first) => {
     const n = getNode(x.w, x.h, p);
@@ -1573,7 +1573,7 @@ C.ls = x => {
     if (dirs.length + files.length > 1 || f.R) x.o((first ? '' : '\n') + t + ':\n');
     let names = children(x.w, x.h, p); if (!f.a && !f.A) names = names.filter(c => !c.startsWith('.')); if (f.a) names = ['.', '..'].concat(names);
     const ents = names.map(c => { const cp = c === '.' ? p : c === '..' ? parentOf(p) : norm(c, p); const ln = getNode(x.w, x.h, cp, false); const cn = getNode(x.w, x.h, cp) || ln; return { n: cn || { t: 'f', m: '000', u: '?', g: '?', d: 0 }, r: fmt(c, cp, cn || ln, ln && ln.t === 'l' && long ? ln : null), cp, c }; });
-    if (long) x.o(`total ${Math.round(ents.reduce((a, e) => a + Math.ceil(sizeOf(e.n) / 4096) * 4, 0))}\n`);
+    if (long) { const kb = Math.round(ents.reduce((a, e) => a + Math.ceil(sizeOf(e.n) / 4096) * 4, 0)); x.o(`total ${f.h ? human(kb * 1024) : kb}\n`); } // -h humanises the total too (total 12K)
     emit(sortRows(ents).map(e => e.r));
     if (f.R) for (const e of ents) if (e.n.t === 'd' && !['.', '..'].includes(e.c)) listDir((t === '.' ? '.' : t.replace(/\/$/, '')) + '/' + e.c, e.cp, false);
   };
@@ -1795,7 +1795,7 @@ C.stat = x => {
     const fmt = o.v.c || (x.argv.find(v => v.startsWith('--format=')) || '').slice(9);
     if (fmt) { x.o(fmt.replace(/%([aAUGsnFyi])/g, (m, c) => ({ a: n.m.replace(/^0/, ''), A: modeStr(n), U: n.u, G: n.g, s: sizeOf(n), n: t, F: n.t === 'd' ? 'directory' : n.t === 'l' ? 'symbolic link' : 'regular file', y: mtime(n, true), i: 1000 + p.length * 97 % 9000 })[c]) + '\n'); x.w._viz = { kind: 'perm', path: real(x.h, p) }; continue; }
     const u = uinfo(x.h, n.u), g = (x.h.users[n.g] || u);
-    x.o(`  File: ${t}${n.t === 'l' ? ' -> ' + n.to : ''}\n  Size: ${String(sizeOf(n)).padEnd(15)} Blocks: ${String(Math.ceil(sizeOf(n) / 512)).padEnd(10)} IO Block: 4096   ${n.t === 'd' ? 'directory' : n.t === 'l' ? 'symbolic link' : n.t === 'c' ? 'character special file' : sizeOf(n) ? 'regular file' : 'regular empty file'}\nDevice: 8,1     Inode: ${1000 + p.length * 97 % 9000}       Links: 1\nAccess: (${n.m.padStart(4, '0')}/${modeStr(n)})  Uid: (${String(u.uid).padStart(5)}/${n.u.padStart(8)})   Gid: (${String(g.gid ?? 0).padStart(5)}/${n.g.padStart(8)})\nModify: ${mtime(n, true)}\n`);
+    x.o(`  File: ${t}${n.t === 'l' ? ' -> ' + n.to : ''}\n  Size: ${String(sizeOf(n)).padEnd(15)} Blocks: ${String(Math.ceil(sizeOf(n) / 512)).padEnd(10)} IO Block: 4096   ${n.t === 'd' ? 'directory' : n.t === 'l' ? 'symbolic link' : n.t === 'c' ? 'character special file' : sizeOf(n) ? 'regular file' : 'regular empty file'}\nDevice: 8,1     Inode: ${1000 + p.length * 97 % 9000}       Links: 1\nAccess: (${n.m.padStart(4, '0')}/${modeStr(n)})  Uid: (${String(u.uid).padStart(5)}/${n.u.padStart(8)})   Gid: (${String(g.gid ?? 0).padStart(5)}/${n.g.padStart(8)})\nAccess: ${mtime(n, true)}\nModify: ${mtime(n, true)}\nChange: ${mtime(n, true)}\n Birth: ${mtime(n, true)}\n`);
     x.w._viz = { kind: 'perm', path: real(x.h, p) };
   }
   return code;
@@ -2571,7 +2571,7 @@ function psCols(x, q, cols, h) {
   return cols.map(c => { switch (c) {
     case 'pid': return String(q.pid); case 'ppid': return String(q.ppid); case 'user': case 'uname': case 'euser': return q.u.length > 8 ? q.u.slice(0, 7) + '+' : q.u; case 'uid': return String(uinfo(h, q.u).uid);
     case 'c': return String(Math.round(q.cpu)); case 'fuid': return q.u.length > 8 ? q.u.slice(0, 7) + '+' : q.u; case '%cpu': case 'pcpu': return q.cpu.toFixed(1); case '%mem': case 'pmem': return (q.rss * 1048576 / m.total * 100).toFixed(1); case 'rss': return String(q.rss * 1024); case 'vsz': return String(q.rss * 1024 * 3 + 7000);
-    case 'stat': case 's': return q.st + (q.pid === 1 || /master|sshd: \/|systemd/.test(q.cmd) ? 's' : '') + (q.cpu > 50 ? '' : ''); case 'tty': return q.tty || '?'; case 'start': case 'started': case 'stime': return q.start; case 'time': return procTime(q); case 'ftime': return '00:' + procTime(q).padStart(5, '0');
+    case 'stat': case 's': return q.st + (q.pid === 1 || /master|sshd: \/|systemd/.test(q.cmd) ? 's' : '') + (q.cpu > 50 ? '' : ''); case 'tty': return q.tty || '?'; case 'start': case 'started': case 'stime': return q.start; case 'time': return procTime(q); case 'ftime': { const t = Math.round(q.cpu * 37 + q.rss / 20); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(v => String(v).padStart(2, '0')).join(':'); } // ps -f TIME: [DD-]HH:MM:SS
     case 'etime': return '1-03:04:11'; case 'comm': case 'ccmd': return commOf(q); case 'cmd': case 'args': case 'command': return q.cmd; case 'ni': return '0';
   } return '-'; });
 }

@@ -104,6 +104,8 @@ const TABLES = [
       NAME, REFERENCE: 'The workload it scales.', TARGETS: { what: 'Current usage / target, e.g. `150%/70%`.', values: [[/^<unknown>/, 'The autoscaler cannot read the metric: metrics-server is missing, or the pods have no CPU request to measure against.'], [/^(\d+)%\/(\d+)%$/, 'Usage is $1% against a target of $2% of the requested CPU. Above the target it adds pods.']] },
       MINPODS: 'The floor: never fewer pods than this.', MAXPODS: 'The ceiling.', REPLICAS: 'How many pods the target has right now.', AGE } },
     { head: ['NAME', 'CLASS', 'HOSTS', 'ADDRESS', 'PORTS'], title: 'An Ingress', cols: { NAME, CLASS: 'The IngressClass: which controller handles it.', HOSTS: 'The host names it routes.', ADDRESS: 'Where the controller listens; empty until one is running.', PORTS: '`80` is HTTP, `443` is TLS.', AGE } },
+    { head: ['NAME', 'ADDRESSTYPE', 'PORTS', 'ENDPOINTS'], title: 'An EndpointSlice', cols: { NAME: 'The slice\'s name: the Service name plus a random suffix (one Service can have several slices).', ADDRESSTYPE: '`IPv4`, `IPv6` or `FQDN`: the kind of addresses in this slice.', PORTS: 'The target ports the endpoints listen on.', ENDPOINTS: { what: 'The addresses of the pods behind the Service (ready or not; each endpoint has its own conditions).', values: [[/^<unset>$/, 'No endpoints: no pod matches the Service selector.'], [/more\.\.\.$/, 'The list is cut after 3 entries.']] }, AGE } },
+    { head: ['NAME', 'PROVISIONER', 'RECLAIMPOLICY', 'VOLUMEBINDINGMODE'], title: 'A StorageClass', cols: { NAME: { what: 'The class\'s name: what a PVC puts in `storageClassName`.', values: [[/\(default\)$/, 'The default class: a PVC without `storageClassName` gets this one.']] }, PROVISIONER: 'The CSI driver or plugin that creates the disks.', RECLAIMPOLICY: '`Delete` removes the disk when the PVC is deleted; `Retain` keeps it.', VOLUMEBINDINGMODE: { what: 'When a PVC gets its volume.', values: [[/^WaitForFirstConsumer$/, 'Only when a pod using the PVC is scheduled, so the disk is made in that pod\'s zone. Until then the PVC is `Pending`.'], [/^Immediate$/, 'As soon as the PVC is created.']] }, ALLOWVOLUMEEXPANSION: '`true`: you can grow a PVC by editing its size.', AGE } },
     { head: ['NAME', 'ENDPOINTS', 'AGE'], title: 'An Endpoints object', cols: { NAME: 'The same name as its Service.', ENDPOINTS: { what: 'The `IP:port` pairs of the ready pods behind the Service.', values: [[/^<none>/, 'No ready pod matches the Service selector: check the selector and the pods\' READY.'], [/more\.\.\.$/, 'The list is cut after 3 entries.']] }, AGE } },
     { head: ['NAME', 'DATA', 'AGE'], title: 'A ConfigMap', cols: { NAME, DATA: 'How many keys it holds.', AGE } },
     { head: ['NAME', 'TYPE', 'DATA', 'AGE'], title: 'A Secret', cols: { NAME, TYPE: { what: 'The kind of secret.', values: [[/^Opaque$/, 'Arbitrary key/value data.'], [/dockerconfigjson/, 'Registry credentials (`imagePullSecrets`).'], [/tls/, 'A TLS certificate and key.'], [/service-account-token/, 'A ServiceAccount token.']] }, DATA: 'How many keys it holds.', AGE } },
@@ -126,6 +128,7 @@ const TABLES = [
 ].sort((a, b) => b.head.length - a.head.length);
 
 const LINES = [
+  [/^See 'kubectl ([\w -]+) --help' for usage\.$/, 'The second line of a usage error: `kubectl $1 --help` lists every flag the command accepts.'],
     // results of a command that changed something
     [/^((?:deployment|replicaset|statefulset|daemonset)\.apps|pod|job\.batch|cronjob\.batch)\/(\S+) created$/, 'Kubernetes accepted and stored the new `$1` named `$2`. Created is not the same as running: pods still have to be scheduled, pulled and started (`kubectl get pods`).'],
     [/^(\S+)\/(\S+) created$/, 'Kubernetes accepted and stored the new `$1` named `$2`. See it with `kubectl get` or `kubectl describe`.'],
@@ -323,6 +326,12 @@ function describeLine(c, out, i) {
     if (/^\s*Not affecting (?:ingress|egress) traffic/.test(t)) return { title: 'Not affecting traffic', body: 'This policy does not restrict that direction: it is not listed in `policyTypes`, so that traffic is unchanged.' };
     if (key === 'Policy Types') return { title: key, body: 'Which directions the policy restricts: `Ingress`, `Egress` or both.' };
   }
+  // describe rolebinding / clusterrolebinding: the Role block and the Subjects table
+  if (/^Subjects:$/.test(t)) return { title: 'Subjects', body: 'Who the binding grants the role to: users, groups or ServiceAccounts, one per row below.' };
+  if (/^\s+Kind\s+Name\s+Namespace\s*$/.test(t)) return { title: 'The subjects table', body: 'Columns: the subject\'s kind (`User`, `Group`, `ServiceAccount`), its name, and for a ServiceAccount its namespace.' };
+  if (/^\s+-{4}\s+-{4}\s+-{9}\s*$/.test(t)) return { title: 'Table rule', body: 'The line under the column names of the subjects table.' };
+  if ((m = /^\s+(User|Group|ServiceAccount)\s+(\S+)(?:\s+(\S+))?\s*$/.exec(t))) return { title: 'Subject: ' + m[1], body: `The role is granted to the ${m[1] === 'ServiceAccount' ? 'ServiceAccount' : m[1].toLowerCase()} \`${m[2]}\`${m[3] ? ' in namespace `' + m[3] + '`' : ''}. ${m[1] === 'User' || m[1] === 'Group' ? 'Kubernetes has no user objects: the name comes from the client certificate or token the person signs in with.' : 'Pods running as this ServiceAccount get the permissions.'}` };
+  if ((m = /^\s+Kind:\s+(Role|ClusterRole)$/.exec(t))) return { title: 'Role kind', body: m[1] === 'Role' ? 'The binding points at a `Role`: permissions inside one namespace.' : 'The binding points at a `ClusterRole`: a reusable set of permissions (a RoleBinding still limits it to its own namespace).' };
   // an event row: Normal Pulling 12s kubelet message
   if ((m = /^\s+(Normal|Warning)\s+(\w+)\s+(.+?)\s{2,}([\w\-./]+)\s{2,}(.+)$/.exec(t))) {
     const r = REASONS[m[2]], hint = msgHint(m[5]);

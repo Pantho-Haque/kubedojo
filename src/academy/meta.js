@@ -12,12 +12,15 @@ export function academyMeta(path) {
   if (p === '/academy/quiz') return { ...base, title: `Quiz arena · ${NAME} Academy`, description: `Pick any of the ${courses.length} courses and take a 20-question quiz on what you finished or the full syllabus, with the lessons' own simulators beside each question to check your answer.` };
   if (p === '/academy/paths') return { ...base, title: `Learning paths · ${NAME} Academy`, description: `${paths.length} ordered routes through the courses: ${paths.map(x => x.title).join(', ')}. Your progress in each course counts toward the path.` };
   const lp = /^\/academy\/paths\/([\w-]+)$/.exec(p); const pa = lp && paths.find(x => x.id === lp[1]);
+  const pc = /^\/academy\/paths\/([\w-]+)\/certificate$/.exec(p), pac = pc && paths.find(x => x.id === pc[1]);
+  if (pac) return { ...base, title: `Certificate · ${pac.title} learning path · ${NAME} Academy`, description: `A certificate of completion for the ${pac.title} learning path.`, noindex: true };
   if (pa) return { ...base, title: `${pa.title} learning path · ${NAME} Academy`, description: `${pa.blurb} ${pa.courses.length} courses, in order.` };
   if (p === '/academy/search') return { ...base, title: `Search · ${NAME} Academy`, description: `Search every lesson, command, glossary term and learning path across the ${courses.length} courses.`, noindex: true };
   if (p === '/academy/progress') return { ...base, title: `Your profile · ${NAME}`, description: 'Moved to your profile page.', noindex: true };
   const [, slug, rest] = /^\/academy\/([\w-]+)(?:\/([\w-]+))?$/.exec(p) || [];
   const c = slug && courseBySlug(slug);
   if (c && !rest) return { ...base, title: `${c.title} · Academy · ${NAME}`, description: `${c.subtitle}. ${c.description}` };
+  if (c && rest === 'certificate') return { ...base, title: `Certificate · ${c.title} · ${NAME} Academy`, description: `Your certificate of completion for ${c.title}, once every lesson is done.`, noindex: true };
   if (c?.simulate && rest === 'simulate') return { ...base, title: `Simulate ${c.title} · Academy · ${NAME}`, description: `Click-through ${c.title} experiments with a live picture and a practice terminal. Nothing runs on your computer.` };
   if (c?.engine === 'studio' && TOOLS[rest]) return { ...base, title: `${TOOLS[rest][0]} · ${c.title} · ${NAME} Academy`, description: TOOLS[rest][1], noindex: ['review', 'certificate', 'project'].includes(rest) };
   const l = c && c.lessons.find(x => x.slug === rest);

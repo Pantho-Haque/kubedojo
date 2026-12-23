@@ -11,6 +11,10 @@ PG.parseImage = ref => {
 };
 PG.normImage = ref => { const p = PG.parseImage(ref); const host = p.host || 'docker.io'; const repo = (host === 'docker.io' && !p.repo.includes('/')) ? 'library/' + p.repo : p.repo; return `${host}/${repo}:${p.tag}`; };
 const NGINX_PAGE = '<!DOCTYPE html>\n<html>\n<head>\n<title>Welcome to nginx!</title>\n<style>\nhtml { color-scheme: light dark; }\nbody { width: 35em; margin: 0 auto;\nfont-family: Tahoma, Verdana, Arial, sans-serif; }\n</style>\n</head>\n<body>\n<h1>Welcome to nginx!</h1>\n<p>If you see this page, the nginx web server is successfully installed and\nworking. Further configuration is required.</p>\n</body>\n</html>';
+// Does this tag exist for a public image? Version tags (1, 1.27, v2.1.0, 1.27-alpine3.20) and the usual word tags do;
+// anything else (nginx:does-not-exist, redis:lates) is a missing tag, as on Docker Hub.
+PG.TAG_WORDS = new Set(['latest', 'stable', 'mainline', 'alpine', 'slim', 'edge', 'lts', 'current', 'bookworm', 'bullseye', 'buster', 'trixie', 'jammy', 'noble', 'focal', 'perl', 'otel', 'musl', 'glibc', 'uclibc', 'management', 'jre', 'jdk', 'debian', 'ubuntu', 'distroless', 'nonroot', 'debug', 'rootless', 'unprivileged', 'fpm', 'apache', 'cli', 'zts', 'windowsservercore', 'nanoserver']);
+PG.tagExists = tag => !tag || String(tag).split(/[-_]/).every(w => PG.TAG_WORDS.has(w) || /^v?\d+(\.\d+)*[a-z]?\d*$/.test(w) || /^(alpine|bookworm|bullseye|jammy|noble|focal|debian|ubuntu|jdk|jre)\d+(\.\d+)*$/.test(w));
 PG.CATALOG = { // public images the playground "can pull"
   nginx: { type: 'web', port: 80, page: NGINX_PAGE, size: 192 }, httpd: { type: 'web', port: 80, page: '<html><body><h1>It works!</h1></body></html>', size: 148 },
   caddy: { type: 'web', port: 80, page: '<!DOCTYPE html><title>Caddy works!</title>', size: 50 },

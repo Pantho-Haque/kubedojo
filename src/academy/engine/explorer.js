@@ -2,9 +2,13 @@
 // Helm 4 (subject 'helm4') is the Helm world plus what Helm 4 changed: server-side apply for new releases (an existing release keeps its
 // apply method), --atomic/--force renamed with a deprecation warning, the kstatus watcher behind --wait, install by digest, domain-only registry login.
 // Framework-free: it owns `el`. host: {name, storageKey, onCommand({line, ok, out})}. Returns {setValue, focus, reset, stop}.
-import { HelmSim, PipelineSim, TerraformSim, esc } from './sims.js';
+import { HelmSim, PipelineSim, SHAS, TerraformSim, esc } from './sims.js';
 import { CMDS } from './explorerCmds.js';
-import { helmArgs } from './files.js';
+import { helmArgs, helmTemplate, HELM_APP_VERSION } from './files.js';
+// Helm prints dates in Go's time.ANSIC layout ("Mon Dec 22 09:00:00 2026") and helm list in Go's default time format.
+const ANSIC=t=>{const d=new Date(t||Date.now()),p=n=>String(n).padStart(2,'0');return `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[d.getUTCDay()]} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} ${d.getUTCFullYear()}`};
+const GOTIME=t=>{const d=new Date(t||Date.now());return d.toISOString().replace('T',' ').replace(/\.(\d{3})Z$/,'.$1000 +0000 UTC')};
+const cols=(rows,sep='\t')=>{const w=rows[0].map((_,i)=>Math.max(...rows.map(r=>String(r[i]).length)));return rows.map(r=>r.map((c,i)=>i===r.length-1?String(c):String(c).padEnd(w[i])).join(sep).trimEnd()).join('\n')};
 import '../product.css';
 import { Terminal } from '../../terminal/terminal.js';
 export function Explorer(el,subject,host){
@@ -117,14 +121,15 @@ export function Explorer(el,subject,host){
               ctx.rest=[good?`helm rollback pizza ${good.rev}`:'helm uninstall pizza -n helm-practice',...(ctx.rest||[])]; // runs right after this step, as part of the same command
             }
             else if(r.status==='failed')print(ctx,`Error: ${r.op==='install'?'INSTALLATION':'UPGRADE'} FAILED: context deadline exceeded (resource Deployment/helm-practice/pizza not ready)`,'bad');
-            else print(ctx,`NAME: pizza\nNAMESPACE: helm-practice\nSTATUS: deployed\nREVISION: ${r.rev}\nNOTES: ${r.replicas} cop${r.replicas===1?'y':'ies'} of nginx:${r.tag} ready.`,'ok');
+            else if(r.op==='rollback')print(ctx,'Rollback was a success! Happy Helming!','ok');
+            else print(ctx,`NAME: pizza\nLAST DEPLOYED: ${ANSIC(r.at)}\nNAMESPACE: helm-practice\nSTATUS: deployed\nREVISION: ${r.rev}\nTEST SUITE: None\nNOTES:\n${r.replicas} cop${r.replicas===1?'y':'ies'} of nginx:${r.tag} ready.`,'ok');
             note(ctx)}]
         ]);
       }
       if(V4){ // what Helm 4 changed at the command line
         if(/ --atomic\b/.test(cmd)){say('Flag --atomic has been deprecated, use --rollback-on-failure instead','warn');cmd=cmd.replace(/ --atomic\b/,' --rollback-on-failure')}
         if(/ --force(?![-\w])/.test(cmd)){say('Flag --force has been deprecated, use --force-replace instead','warn');cmd=cmd.replace(/ --force(?![-\w])/,' --force-replace')}
-        if(/^helm version\b/.test(cmd))return say('v4.0.0');
+        if(/^helm version\b/.test(cmd))return say(/--short\b/.test(cmd)?'v4.0.0+g4d1ab4e':'version.BuildInfo{Version:"v4.0.0", GitCommit:"4d1ab4ef5b6b1e3d53dd6d8c4c9d0c2f8e3a9b71", GitTreeState:"clean", GoVersion:"go1.25.4"}'); // the GitCommit here is a stand-in
         if(/^helm registry login\b/.test(cmd)){
           const reg=cmd.split(' ')[3]||'';
           if(!reg)return fail('Error: helm registry login needs the registry: helm registry login registry.example.com');
@@ -148,7 +153,9 @@ export function Explorer(el,subject,host){
       }
       if(/^helm template\b/.test(cmd)||/^helm install\b/.test(cmd)&&helmArgs(cmd).dry){
         const set=args(true);if(!set)return false;press(ctx,'preview',set);flow(ctx,'render',true);hit(ctx,'yaml',true,.9);
-        const lines=ctx.sim.snapshot().preview.split('\n');return say(lines.slice(0,34).join('\n')+(lines.length>34?'\n… ('+(lines.length-34)+' more lines)':''));
+        const pv=ctx.sim.snapshot().preview,v={name:(/name: (\S+)/.exec(pv)||[])[1],replicas:(/replicas: (\d+)/.exec(pv)||[])[1],tag:(/image: "nginx:([^"]+)"/.exec(pv)||[])[1]},out=helmTemplate(v);
+        if(/^helm template\b/.test(cmd))return say(out);
+        return say(`NAME: ${v.name}\nLAST DEPLOYED: ${ANSIC()}\nNAMESPACE: helm-practice\nSTATUS: pending-install\nREVISION: 1\nTEST SUITE: None\nHOOKS:\nMANIFEST:\n${out}`); // install --dry-run: the release it would make, and its manifests
       }
       if(/^helm (install|upgrade)\b/.test(cmd)){
         const op=/^helm upgrade --install\b/.test(cmd)?(installed?'upgrade':'install'):cmd.split(' ')[1];
@@ -170,9 +177,9 @@ export function Explorer(el,subject,host){
       }
       if(/^helm history\b/.test(cmd)){
         if(!installed)return fail('Error: release: not found');
-        return say('REVISION  STATUS            CHART              APP VERSION  DESCRIPTION\n'+s.history.map(r=>String(r.rev).padEnd(10)+r.status.padEnd(18)+'pizza-chart-0.1.0  '+r.tag.padEnd(13)+({install:'Install complete',upgrade:r.status==='failed'?'Upgrade failed: context deadline exceeded':'Upgrade complete',rollback:'Rollback to '+r.rev}[r.op]||r.op)).join('\n'));
+        return say(cols([['REVISION','UPDATED','STATUS','CHART','APP VERSION','DESCRIPTION'],...s.history.map(r=>[String(r.rev),ANSIC(r.at),r.status,'pizza-chart-0.1.0',HELM_APP_VERSION,({install:r.status==='failed'?'Release "pizza" failed: context deadline exceeded':'Install complete',upgrade:r.status==='failed'?'Upgrade "pizza" failed: context deadline exceeded':'Upgrade complete',rollback:'Rollback to '+(r.from||r.rev-1)}[r.op]||r.op)])]));
       }
-      if(/^helm (list|ls)\b/.test(cmd))return say('NAME   NAMESPACE      REVISION  STATUS     CHART\n'+(installed?`pizza  helm-practice  ${String(last.rev).padEnd(10)}${last.status.padEnd(11)}pizza-chart-0.1.0`:''));
+      if(/^helm (list|ls)\b/.test(cmd))return say(cols([['NAME','NAMESPACE','REVISION','UPDATED','STATUS','CHART','APP VERSION'],...(installed?[['pizza','helm-practice',String(last.rev),GOTIME(last.at),last.status,'pizza-chart-0.1.0',HELM_APP_VERSION]]:[])]));
       if(/^helm uninstall\b/.test(cmd)){if(!installed)return fail('Error: uninstall: Release not loaded: pizza: release: not found');press(ctx,'uninstall');hit(ctx,'release',false);ctx.apply=null;return say('release "pizza" uninstalled')}
       if(/^kubectl get (pods?|po)\b/.test(cmd)){
         const bad=s.desired?.tag==='does-not-exist'&&s.phase!==1&&s.phase!==2;
@@ -193,56 +200,68 @@ export function Explorer(el,subject,host){
         if(!['eu-west','us-east'].includes(v.region))return fail('│ Error: this practice cloud has two regions: eu-west and us-east.')&&null;
         return v;
       }
-      function showPlan(){
+      function showPlan(tail){
         const a=ctx.sim.snapshot();
-        if(/^Error/.test(a.message)){flow(ctx,'plan',false);hit(ctx,'plan',false,.7);hit(ctx,'provider',false,1);fail('│ Error: Inconsistent dependency lock file\n│ The provider pretend/cloud is not installed. Run "terraform init".');return false}
+        if(/^Error/.test(a.message)){flow(ctx,'plan',false);hit(ctx,'plan',false,.7);hit(ctx,'provider',false,1);fail('╷\n│ Error: Inconsistent dependency lock file\n│ \n│ The following dependency selections recorded in the lock file are inconsistent with the current configuration:\n│   - provider registry.terraform.io/pretend/cloud: required by this configuration but no version is selected\n│ \n│ To make the initial dependency selections that will initialize the dependency lock file, run:\n│   terraform init\n╵');return false}
         flow(ctx,'plan',true);hit(ctx,'plan',true,.9);
-        if(!a.plan.length){say('No changes. Your infrastructure matches the configuration.','ok');return true}
-        a.planLines.forEach(l=>say(l,/^\s*\+/.test(l)?'ok':/^\s*~/.test(l)?'warn':'bad'));say(a.planSummary);return true;
+        if(!a.plan.length){say('No changes. Your infrastructure matches the configuration.\n\nTerraform has compared your real infrastructure against your configuration and found no differences, so no changes are needed.','ok');return true}
+        a.planText.forEach(l=>say(l,/^\s*(\+|-\/\+)\s/.test(l)?'ok':/^\s*~\s/.test(l)?'warn':/^\s*-\s/.test(l)?'bad':undefined));
+        if(tail==='out')say('\n─────────────────────────────────────────────────────────────────────────────\n\nSaved the plan to: tfplan\n\nTo perform exactly these actions, run the following command to apply:\n    terraform apply "tfplan"');
+        else if(tail==='note')say('\n─────────────────────────────────────────────────────────────────────────────\n\nNote: You didn\'t use the -out option to save this plan, so Terraform can\'t guarantee to take exactly these actions if you run "terraform apply" now.');
+        return true;
       }
       // Apply the saved plan one resource at a time, the way Terraform reports it.
-      function apply(){
+      function apply(destroying){
         const a=ctx.sim.snapshot();
         if(!a.plan||!a.plan.length){press(ctx,'apply');const m=ctx.sim.snapshot().message;return /^Error/.test(m)?fail('│ '+m):say('No changes to apply.','ok')}
         const ops=[...a.plan.filter(x=>x.op!=='delete'),...a.plan.filter(x=>x.op==='delete').reverse()];
-        const doing={create:'Creating...',update:'Modifying...',replace:'Destroying and recreating...',delete:'Destroying...'},done={create:'Creation complete after 1s',update:'Modifications complete after 1s',replace:'Replacement complete after 2s',delete:'Destruction complete after 0s'};
-        seq(ctx,[...ops.map(x=>[650,()=>{change(ctx,()=>{ctx.fx.work=BOX[x.a]});print(ctx,`${x.a}: ${doing[x.op]}`)}]),
-          [700,()=>{change(ctx,()=>{press(ctx,'apply');ops.forEach((x,i)=>hit(ctx,BOX[x.a],x.op!=='delete',i*.3));hit(ctx,'state',true,ops.length*.3)});print(ctx,ops.map(x=>`${x.a}: ${done[x.op]}`).join('\n'),'ok');note(ctx)}]]);
+        // Terraform's own progress lines; a replacement is destroy-then-create (the default without create_before_destroy)
+        const id=x=>{const o=(s.real||{})[x.a]||{};return o.ip||o.name||x.a.split('.')[1]},A=x=>'pretend_'+x.a;
+        const steps=ops.flatMap(x=>x.op==='replace'?[[x,'delete'],[x,'create']]:[[x,x.op]]);
+        const doing={create:x=>`${A(x)}: Creating...`,update:x=>`${A(x)}: Modifying... [id=${id(x)}]`,delete:x=>`${A(x)}: Destroying... [id=${id(x)}]`},done={create:x=>`${A(x)}: Creation complete after 1s`,update:x=>`${A(x)}: Modifications complete after 1s [id=${id(x)}]`,delete:x=>`${A(x)}: Destruction complete after 0s`};
+        const c={add:ops.filter(x=>x.op==='create'||x.op==='replace').length,change:ops.filter(x=>x.op==='update').length,destroy:ops.filter(x=>x.op==='delete'||x.op==='replace').length};
+        seq(ctx,[...steps.map(([x,op])=>[650,()=>{change(ctx,()=>{ctx.fx.work=BOX[x.a]});print(ctx,doing[op](x));print(ctx,done[op](x),'ok')}]),
+          [700,()=>{change(ctx,()=>{press(ctx,'apply');ops.forEach((x,i)=>hit(ctx,BOX[x.a],x.op!=='delete',i*.3));hit(ctx,'state',true,ops.length*.3)});print(ctx,destroying?`\nDestroy complete! Resources: ${c.destroy} destroyed.`:`\nApply complete! Resources: ${c.add} added, ${c.change} changed, ${c.destroy} destroyed.`,'ok');note(ctx)}]]);
       }
       if(cmd==='terraform init'){
-        if(s.init)return say('Terraform has been successfully initialized! (The provider was already installed.)','ok');
+        if(s.init)return say('Initializing the backend...\nInitializing provider plugins...\n- Reusing previous version of pretend/cloud from the dependency lock file\n- Using previously-installed pretend/cloud v1.4.0\n\nTerraform has been successfully initialized!','ok');
         say('Initializing the backend...\nInitializing provider plugins...\n- Finding pretend/cloud versions matching "~> 1.4"...');
-        seq(ctx,[[600,()=>print(ctx,'- Installing pretend/cloud v1.4.0...')],[700,()=>{change(ctx,()=>{press(ctx,'init');hit(ctx,'provider',true)});print(ctx,'- Installed pretend/cloud v1.4.0 (signed)\nTerraform has created a lock file .terraform.lock.hcl\n\nTerraform has been successfully initialized!','ok');note(ctx)}]]);
+        seq(ctx,[[600,()=>print(ctx,'- Installing pretend/cloud v1.4.0...')],[700,()=>{change(ctx,()=>{press(ctx,'init');hit(ctx,'provider',true)});print(ctx,'- Installed pretend/cloud v1.4.0 (self-signed, key ID 7A3C91E2B04D5F68)\nPartner and community providers are signed by their developers.\nIf you\'d like to know more about provider signing, you can read about it here:\nhttps://developer.hashicorp.com/terraform/cli/plugins/signing\nTerraform has created a lock file .terraform.lock.hcl to record the provider\nselections it made above. Include this file in your version control repository\nso that Terraform can guarantee to make the same selections by default when\nyou run "terraform init" in the future.\n\nTerraform has been successfully initialized!\n\nYou may now begin working with Terraform. Try running "terraform plan" to see\nany changes that are required for your infrastructure. All Terraform commands\nshould now work.','ok');note(ctx)}]]);
         return;
       }
       if(/^terraform plan\b/.test(cmd)){
-        if(/-destroy\b/.test(cmd)){press(ctx,'destroy');return showPlan()||false}
-        const v=vars();if(!v)return false;press(ctx,'plan',v);return showPlan()||false;
+        const tail=/-out[= ]/.test(cmd)?'out':'note';
+        if(/-destroy\b/.test(cmd)){press(ctx,'destroy');return showPlan(tail)||false}
+        const v=vars();if(!v)return false;press(ctx,'plan',v);return showPlan(tail)||false;
       }
       if(/^terraform apply\b/.test(cmd)){
         if(!/\btfplan\b/.test(cmd)){
           const v=vars();if(!v)return false;press(ctx,'plan',v);if(!showPlan())return false;
           if(!ctx.sim.snapshot().plan.length)return;
-          say('Do you want to perform these actions? Only "yes" will be accepted.\n  Enter a value: yes   (typed for you in this practice)','note');
+          say('\nDo you want to perform these actions?\n  Terraform will perform the actions described above.\n  Only \'yes\' will be accepted to approve.\n\n  Enter a value: yes   (typed for you in this practice)','note');
         }
         return apply();
       }
       if(cmd==='terraform destroy'){
         press(ctx,'destroy');if(!showPlan())return false;
         if(!ctx.sim.snapshot().plan.length)return;
-        say('Do you really want to destroy all resources?\n  Enter a value: yes   (typed for you in this practice)','note');return apply();
+        say('\nDo you really want to destroy all resources?\n  Terraform will destroy all your managed infrastructure, as shown above.\n  There is no undo. Only \'yes\' will be accepted to confirm.\n\n  Enter a value: yes   (typed for you in this practice)','note');return apply(true);
       }
       if(cmd==='edit main.tf'){const dns=s.settings.dns==='yes'?'no':'yes';press(ctx,null,{dns});hit(ctx,'code',true);return say(dns==='no'?'✎ saved main.tf:\n- resource "pretend_dns" "pizza" {\n-   name   = "pizza.example.com"\n-   target = pretend_server.web.ip\n- }':'✎ saved main.tf:\n+ resource "pretend_dns" "pizza" {\n+   name   = "pizza.example.com"\n+   target = pretend_server.web.ip\n+ }','ok')}
-      if(cmd==='simulate console-edit'){if(!s.real['server.web'])return fail('There is no real server yet for a teammate to change. Apply first.');say('# simulated: a teammate resizes server.web in the cloud website','note');hit(ctx,'server',false);return press(ctx,'console')}
-      if(cmd==='terraform state list'){const k=Object.keys(s.state);return k.length?say(k.join('\n')):say('No state. Nothing has been applied yet.','note')}
+      if(cmd==='simulate console-edit'){if(!s.real['server.web'])return fail('There is no real server yet for a teammate to change. Apply first.');say('# simulated: a teammate resizes pretend_server.web in the cloud website','note');hit(ctx,'server',false);return press(ctx,'console')}
+      const NOSTATE='No state file was found!\n\nState management commands require a state file. Run this command\nin a directory where Terraform has been run or use the -state flag\nto point the command to a specific state location.';
+      if(cmd==='terraform state list'){const k=Object.keys(s.state);return k.length?say(k.map(a=>'pretend_'+a).join('\n')):(s.serial?say(''):fail(NOSTATE))} // after a destroy the state file exists but is empty
       const show=cmd.match(/^terraform state show (\S+)/);
-      if(show){const o=s.state[show[1]];return o?say(`# ${show[1]}:\nresource "${show[1].split('.')[0]}" "${show[1].split('.')[1]}" {\n`+Object.entries(o).map(([k,v])=>`    ${k.padEnd(7)}= "${v}"`).join('\n')+'\n}'):fail(`No instance found for the given address: ${show[1]}`)}
+      if(show){if(!s.serial)return fail(NOSTATE);const key=show[1].replace(/^pretend_/,''),o=/^pretend_/.test(show[1])&&s.state[key];if(!o)return fail('No instance found for the given address!\n\nThis command requires that the address references one specific instance.\nTo view the available instances, use "terraform state list". Please modify\nthe address to reference a specific instance.');
+        const ks=Object.keys(o).sort(),w=Math.max(...ks.map(k=>k.length));return say(`# ${show[1]}:\nresource "pretend_${key.split('.')[0]}" "${key.split('.')[1]}" {\n`+ks.map(k=>`    ${k.padEnd(w)} = "${o[k]}"`).join('\n')+'\n}')}
       return unknown(cmd,fail);
     },
     gitops(ctx,cmd,s){
       const say=(t,tone)=>print(ctx,t,tone),fail=t=>{say(t,'bad');return false};
       if(common(ctx,cmd,say,fail))return;
       const JOBS=['test','build','scan','push','promote'];
+      // The header argocd app get/sync print (Argo CD 2.9+ layout)
+      const argoApp=(st,sync)=>`Name:               argocd/pizza\nProject:            default\nServer:             https://kubernetes.default.svc\nNamespace:          pizza\nURL:                https://argocd.example.com/applications/pizza\nSource:\n- Repo:             https://github.com/you/pizza.git\n  Target:           main\n  Path:             deploy\nSyncWindow:         Sync Allowed\nSync Policy:        Manual\nSync Status:        ${sync} from main${st.tag?' ('+st.tag+')':''}\nHealth Status:      ${st.live?'Healthy':'Missing'}`;
       // The pipeline starts by itself after a push. Its jobs light up one after another.
       function pipeline(sha){
         seq(ctx,[[900,()=>{change(ctx,()=>{press(ctx,'ci');const jobs=ctx.sim.snapshot().run.jobs;flow(ctx,'ci',true);if(!Object.values(jobs).includes('failed')){flow(ctx,'artifact',true,1.9);hit(ctx,'registry',true,1.9);hit(ctx,'config',true,2.8)}});print(ctx,`GitHub Actions · run for ${sha}`,'note')}],
@@ -251,10 +270,10 @@ export function Explorer(el,subject,host){
       }
       if(cmd==='edit app.py'||cmd==='edit app/app.py'){const tests=s.settings.tests==='pass'?'fail':'pass';press(ctx,null,{tests});hit(ctx,'commit',tests==='pass');return say(tests==='fail'?'✎ saved app/app.py:\n-    return {"menu": MENU, "version": VERSION}\n+    return {"menu": MENU[:1], "version": VERSION}   # oops: drops two pizzas. A test will catch it.':'✎ saved app/app.py: the menu bug is fixed\n+    return {"menu": MENU, "version": VERSION}','ok')}
       if(cmd==='edit Dockerfile'||cmd==='edit app/Dockerfile'){const base=s.settings.base==='clean'?'vulnerable':'clean';press(ctx,null,{base});hit(ctx,'commit',base==='clean');return say(base==='vulnerable'?'✎ saved app/Dockerfile:\n- FROM python:3.13-slim\n+ FROM python:3.13.0-slim   # an old patch release with a fixable HIGH vulnerability':'✎ saved app/Dockerfile:\n+ FROM python:3.13-slim   # back on the current base image','ok')}
-      if(/^git commit\b/.test(cmd)){ctx.staged=true;return say(`[main] ${(cmd.match(/-a?m ?["']([^"']+)/)||[])[1]||'Update'}\n 1 file changed`)}
+      if(/^git commit\b/.test(cmd)){ctx.staged=true;ctx.msg=(cmd.match(/-a?m ?["']([^"']+)/)||[])[1]||'Update';return say(`[main ${SHAS[s.n%SHAS.length]}] ${ctx.msg}\n 1 file changed, 1 insertion(+), 1 deletion(-)`)}
       if(/^git revert\b/.test(cmd)){
         if(s.config.length<2)return fail('Nothing to roll back to yet. Ship two versions first, so the previous image exists.');
-        const gone=s.config.at(-1);press(ctx,'revert');ctx.reverted=true;hit(ctx,'config',true);return say(`[main] Revert "deploy: pizza ${gone}"\n deploy/kustomization.yaml: newTag back to ${ctx.sim.snapshot().tag}`);
+        const gone=s.config.at(-1);press(ctx,'revert');ctx.reverted=true;hit(ctx,'config',true);return say(`[main 3e8d0c4] Revert "deploy: pizza ${gone}"\n 1 file changed, 1 insertion(+), 1 deletion(-)\n# deploy/kustomization.yaml: newTag back to ${ctx.sim.snapshot().tag}`);
       }
       if(/^git push\b/.test(cmd)){
         if(ctx.reverted){ctx.reverted=false;return say('To github.com:you/pizza.git\n   main -> main\n# CI ignores commits that only change deploy/, so nothing is rebuilt. Argo CD will pick up the old tag.','note')}
@@ -264,15 +283,19 @@ export function Explorer(el,subject,host){
       }
       if(/^gh run (list|view)\b/.test(cmd)){
         if(!s.run)return say('No runs yet. Push a commit to start one.','note');
-        const failed=Object.entries(s.run.jobs).find(([,v])=>v==='failed');
-        return say(`STATUS     COMMIT   JOBS\n${!s.run.done?'queued   ':failed?'✗ failed ':'✓ success'}  ${s.run.commit.sha}  `+JOBS.map(j=>`${j}:${s.run.jobs[j]}`).join(' '),failed?'bad':'');
+        // gh's terminal layout: ✓ success, X failure, * in progress; - for a skipped job
+        const failed=Object.values(s.run.jobs).includes('failed'),mark=!s.run.done?'*':failed?'X':'✓',id=String(12840031200+s.n),title=ctx.msg||'Update menu';
+        if(/^gh run view\b/.test(cmd))return say(`\n${mark} main CI · ${id}\nTriggered via push less than a minute ago\n\nJOBS\n`+JOBS.map((j,i)=>{const v=s.run.jobs[j];return `${{passed:'✓',failed:'X',skipped:'-',waiting:'*'}[v]||'*'} ${j} in ${v==='skipped'?0:8+i*3}s (ID ${+id*10+i})`}).join('\n')+`\n\n${failed?'X Run CI ('+id+') completed with \'failure\'':'✓ Run CI ('+id+') completed with \'success\''}\nView this run on GitHub: https://github.com/you/pizza/actions/runs/${id}`,failed?'bad':'');
+        return say(cols([['STATUS','TITLE','WORKFLOW','BRANCH','EVENT','ID','ELAPSED','AGE'],[mark,title,'CI','main','push',id,s.run.done?'34s':'5s','less than a minute ago']],'  '),failed?'bad':'');
       }
       if(/^argocd app sync\b/.test(cmd)){
         const before=JSON.stringify(s.live);press(ctx,'sync');const a=ctx.sim.snapshot(),moved=before!==JSON.stringify(a.live);
         hit(ctx,'argo',!!a.tag);if(moved){flow(ctx,'cluster',true,.3);hit(ctx,'pods',true,1.2)}
-        return say(moved?`Name:          pizza\nSync Status:   Synced to main (${a.tag})\nHealth Status: Healthy\napps  Deployment  pizza  Synced  deployment.apps/pizza ${a.live.replicas===2?'configured':'scaled'}`:a.tag?'Sync Status: Synced. The cluster already matches git.':'Sync Status: Unknown. deploy/ has no image tag yet: ship a commit first.',moved?'ok':'note');
+        if(!a.tag)return say(argoApp(a,'Unknown')+'\n# deploy/ has no image tag yet: ship a commit first.','note');
+        return say(argoApp(a,'Synced')+`\n\nOperation:          Sync\nSync Revision:      ${a.tag}\nPhase:              Succeeded\nDuration:           1s\nMessage:            successfully synced (all tasks run)\n\n`+cols([['GROUP','KIND','NAMESPACE','NAME','STATUS','HEALTH','HOOK','MESSAGE'],['','Service','pizza','pizza','Synced','Healthy','','service/pizza unchanged'],['apps','Deployment','pizza','pizza','Synced','Healthy','',`deployment.apps/pizza ${moved?'configured':'unchanged'}`]],'  '),moved?'ok':'note');
       }
-      if(/^argocd app get\b/.test(cmd)){const sync=!s.tag?'Unknown':s.live&&s.live.tag===s.tag&&!s.drift?'Synced':'OutOfSync';return say(`Name:          pizza\nSync Status:   ${sync}${s.tag?' (git says '+s.tag+')':''}\nHealth Status: ${s.live?'Healthy':'Missing'}${s.drift?'\nDiff:          replicas: 2 in git, '+s.live.replicas+' in the cluster':''}`,sync==='Synced'?'ok':sync==='OutOfSync'?'warn':'')}
+      if(/^argocd app get\b/.test(cmd)){const sync=!s.tag?'Unknown':s.live&&s.live.tag===s.tag&&!s.drift?'Synced':'OutOfSync',dep=sync==='Synced'?'Synced':'OutOfSync',h=s.live?'Healthy':'Missing';
+        return say(argoApp(s,sync)+'\n\n'+cols([['GROUP','KIND','NAMESPACE','NAME','STATUS','HEALTH','HOOK','MESSAGE'],['','Service','pizza','pizza',s.live?'Synced':'OutOfSync',h,'',''],['apps','Deployment','pizza','pizza',dep,h,'','']],'  ')+(s.drift?`\n# argocd app diff pizza would show it: replicas 2 in git, ${s.live.replicas} in the cluster`:''),sync==='Synced'?'ok':sync==='OutOfSync'?'warn':'')}
       if(/^kubectl (-n pizza )?get (pods?|po)\b/.test(cmd))return s.live?say('NAME                 READY  STATUS   IMAGE\n'+Array.from({length:s.live.replicas},(_,i)=>`pizza-${s.live.tag.slice(0,5)}-${'abcdefgh'[i]}k2`.padEnd(21)+'1/1    Running  ghcr.io/you/pizza:'+s.live.tag).join('\n')):say('No resources found in pizza namespace.');
       const scale=cmd.match(/^kubectl (?:-n pizza )?scale (?:deploy|deployment)\/pizza --replicas=(\d+)/);
       if(scale){

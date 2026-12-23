@@ -26,6 +26,8 @@ PG.KINDS = {
   clusterroles: { kind: 'ClusterRole', api: 'rbac.authorization.k8s.io/v1', group: 'rbac.authorization.k8s.io', ns: false, names: ['clusterrole', 'clusterroles'] },
   clusterrolebindings: { kind: 'ClusterRoleBinding', api: 'rbac.authorization.k8s.io/v1', group: 'rbac.authorization.k8s.io', ns: false, names: ['clusterrolebinding', 'clusterrolebindings'] },
   certificatesigningrequests: { kind: 'CertificateSigningRequest', api: 'certificates.k8s.io/v1', group: 'certificates.k8s.io', ns: false, names: ['certificatesigningrequest', 'certificatesigningrequests', 'csr'] },
+  endpointslices: { kind: 'EndpointSlice', api: 'discovery.k8s.io/v1', group: 'discovery.k8s.io', ns: true, names: ['endpointslice', 'endpointslices'], virtual: true },
+  storageclasses: { kind: 'StorageClass', api: 'storage.k8s.io/v1', group: 'storage.k8s.io', ns: false, names: ['storageclass', 'storageclasses', 'sc'], virtual: true },
   leases: { kind: 'Lease', api: 'coordination.k8s.io/v1', group: 'coordination.k8s.io', ns: true, names: ['lease', 'leases'], virtual: true },
 };
 PG.KIND_BY_NAME = {}; for (const [plural, k] of Object.entries(PG.KINDS)) for (const n of k.names) PG.KIND_BY_NAME[n] = plural;
@@ -145,6 +147,7 @@ PG.Cluster = class {
       }
       const info = PG.CATALOG[p.repo] && (!PG.CATALOG[p.repo].host || PG.CATALOG[p.repo].host === (hostKey || 'docker.io'));
       if (!info) return fail('ErrImagePull', `rpc error: code = Unknown desc = failed to pull and unpack image "${full}": failed to resolve reference "${full}": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed`);
+      if (!PG.tagExists(p.tag)) return fail('ErrImagePull', `rpc error: code = NotFound desc = failed to pull and unpack image "${full}": failed to resolve reference "${full}": ${full}: not found`);
       delay = Math.max(delay, 1 + Math.min(5, (PG.CATALOG[p.repo].size || 50) / 150));
     }
     return { ok: true, delay };
@@ -166,7 +169,7 @@ PG.Cluster = class {
     }
     return null;
   }
-  runsCommand(c, info) { let argv = [...(c.command || []), ...(c.args || [])]; if (!argv.length && info && info.cmdArgv) argv = info.cmdArgv; else if (!c.command && c.args && c.args.length && info && info.cmdArgv && info.cmdArgv.length) argv = [...(info.cmdArgv.slice(0, info.cmdArgv.length)), ...c.args]; if (!argv.length) return null; if (info && info.built) return PG.classifyArgv(argv); const joined = argv.join(' '); if (/(^|\s)sleep\s+\d{3,}/.test(joined) || /\bsleep\s+infinity\b/.test(joined) || /tail -f/.test(joined)) return { long: true }; const m = /echo\s+(.*?)(?:\s*$|;|\|)/.exec(joined.replace(/^sh -c\s+/, '')); return { long: false, out: m ? m[1].replace(/^["']|["']$/g, '') : '' }; }
+  runsCommand(c, info) { let argv = [...(c.command || []), ...(c.args || [])]; if (!argv.length && info && info.cmdArgv) argv = info.cmdArgv; else if (!c.command && c.args && c.args.length && info && info.cmdArgv && info.cmdArgv.length) argv = [...(info.cmdArgv.slice(0, info.cmdArgv.length)), ...c.args]; if (!argv.length) return null; if (info && info.built) return PG.classifyArgv(argv); const joined = argv.join(' '); if (/(^|\s)sleep\s+\d{3,}/.test(joined) || /\bsleep\s+infinity\b/.test(joined) || /tail -f/.test(joined)) return { long: true }; const m = /echo\s+(.*?)(?:\s*$|;|\|)/.exec(joined.replace(/^sh -c\s+/, '')); const x = /\bexit\s+(\d+)\s*['"]?\s*$/.exec(joined); return { long: false, out: m ? m[1].replace(/^["']|["']$/g, '') : '', code: x ? Number(x[1]) % 256 : /(^|\s)false['"]?$/.test(joined) ? 1 : 0 }; }
   stepPod(p, dt) {
     const sm = p._sim; const clock = this.clock;
     if (p.metadata.deletionTimestamp) { if (clock >= sm.deleteAt) this.del('pods', p); return; }
@@ -231,8 +234,12 @@ PG.Cluster = class {
     for (const p of [...this.res.pods]) this.stepPod(p, dt);
     // PVCs bind immediately (local-path): dynamic provisioning creates a PV "pvc-<uid>" for each claim, and (reclaimPolicy Delete) removes it with the claim
     for (const c of this.res.persistentvolumeclaims) if (!c.status || c.status.phase !== 'Bound') {
+      if (c.spec.storageClassName === undefined) c.spec.storageClassName = PG.defaultSC(this); // the DefaultStorageClass admission plugin fills it in
+      const sc = PG.storageClasses(this).find(x => x[0] === c.spec.storageClassName); // WaitForFirstConsumer (kind, k3d, GKE): no PV until a pod uses the claim
+      if (sc && sc[2] === 'WaitForFirstConsumer' && !this.res.pods.some(p => p.metadata.namespace === c.metadata.namespace && (p.spec.volumes || []).some(v => v.persistentVolumeClaim && v.persistentVolumeClaim.claimName === c.metadata.name))) {
+        c.status = { phase: 'Pending' }; if (!c._waitEv || this.clock - c._waitEv >= 15) { c._waitEv = this.clock; this.emit(c, 'Normal', 'WaitForFirstConsumer', 'waiting for first consumer to be created before binding'); } continue; }
       c.status = { phase: 'Bound' }; const req = ((c.spec.resources || {}).requests || {}).storage || '1Gi'; const pvn = 'pvc-' + c.metadata.uid; c.spec.volumeName = pvn;
-      this.mk('persistentvolumes', pvn, null, { spec: { capacity: { storage: req }, accessModes: c.spec.accessModes || ['ReadWriteOnce'], claimRef: { kind: 'PersistentVolumeClaim', namespace: c.metadata.namespace, name: c.metadata.name, uid: c.metadata.uid }, persistentVolumeReclaimPolicy: 'Delete', storageClassName: c.spec.storageClassName || 'standard', volumeMode: 'Filesystem' }, status: { phase: 'Bound' }, _dyn: true });
+      this.mk('persistentvolumes', pvn, null, { spec: { capacity: { storage: req }, accessModes: c.spec.accessModes || ['ReadWriteOnce'], claimRef: { kind: 'PersistentVolumeClaim', namespace: c.metadata.namespace, name: c.metadata.name, uid: c.metadata.uid }, persistentVolumeReclaimPolicy: 'Delete', storageClassName: c.spec.storageClassName, volumeMode: 'Filesystem' }, status: { phase: 'Bound' }, _dyn: true });
     }
     this.res.persistentvolumes = this.res.persistentvolumes.filter(v => !v._dyn || this.res.persistentvolumeclaims.some(c => c.metadata.uid === v.spec.claimRef.uid));
   }
@@ -280,7 +287,7 @@ PG.Cluster = class {
       // replicaset controller
       for (const r of rss) {
         const mine = podsOf(r);
-        if (mine.length < r.spec.replicas) { for (let i = mine.length; i < r.spec.replicas; i++) { const pn = r.metadata.name + '-' + PG.rnd(5); const adm = this.admitPod(ns, r._template.spec, pn); if (adm) { if (!r._admWarn || this.clock - r._admWarn > 10) { this.emit(r, 'Warning', 'FailedCreate', 'Error creating: ' + adm); r._admWarn = this.clock; } break; } this.newPod(ns, pn, r.spec.template.metadata.labels, r._template.spec, { kind: 'ReplicaSet', name: r.metadata.name }, { annotations: r._template.metadata.annotations }); } }
+        if (mine.length < r.spec.replicas) { for (let i = mine.length; i < r.spec.replicas; i++) { const pn = r.metadata.name + '-' + PG.rnd(5); const adm = this.admitPod(ns, r._template.spec, pn); if (adm) { if (!r._admWarn || this.clock - r._admWarn > 10) { this.emit(r, 'Warning', 'FailedCreate', 'Error creating: ' + adm); r._admWarn = this.clock; } break; } this.newPod(ns, pn, r.spec.template.metadata.labels, r._template.spec, { kind: 'ReplicaSet', name: r.metadata.name }, { annotations: r._template.metadata.annotations }); this.emit(r, 'Normal', 'SuccessfulCreate', 'Created pod: ' + pn); } }
         else if (mine.length > r.spec.replicas) { const sorted = [...mine].sort((a, b) => (a._sim.ready - b._sim.ready) || (b.metadata._t - a.metadata._t)); for (const p of sorted.slice(0, mine.length - r.spec.replicas)) this.killPod(p); }
         const rp = podsOf(r); r.status = { replicas: r.spec.replicas, readyReplicas: rp.filter(p => p._sim.ready).length, availableReplicas: rp.filter(p => p._sim.ready).length };
       }

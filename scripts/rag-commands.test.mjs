@@ -299,3 +299,9 @@ test('psql lab state survives structuredClone (the engine snapshots it for undo)
   deq(structuredClone(s), JSON.parse(JSON.stringify(s)));
   for (const { c } of plays) { const st = c.kind === 'controls' ? controlsState(c) : c.init ? c.init() : {}; assert.doesNotThrow(() => structuredClone(st)); }
 });
+
+test('psql lab: a statement without its semicolon waits on the rag-# prompt, like psql', () => {
+  const s = X.RV4_init(); sql(s, 'CREATE EXTENSION vector;');
+  assert.equal(sql(s, 'CREATE TABLE chunks (id bigserial PRIMARY KEY,').out, ''); assert.equal(s.promptCont, true);
+  assert.equal(sql(s, 'body text, embedding vector(3));').out, 'CREATE TABLE'); assert.equal(s.promptCont, false);
+});

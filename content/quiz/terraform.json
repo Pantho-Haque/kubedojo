@@ -266,8 +266,8 @@
   },
   {
     "l": "tf-plan",
-    "q": "In a plan, `server.web` is marked `-/+` and `dns.pizza` is marked `~`, though nobody edited the DNS code. Why is DNS changing?",
-    "code": "-/+ server.web must be replaced (region eu-west → us-east)\n ~  dns.pizza will be updated in-place (new server address)\nPlan: 1 to add, 1 to change, 1 to destroy.",
+    "q": "In a plan, `pretend_server.web` is marked `-/+` and `pretend_dns.pizza` is marked `~`, though nobody edited the DNS code. Why is DNS changing?",
+    "code": "  # pretend_server.web must be replaced\n-/+ resource \"pretend_server\" \"web\" {\n      ~ region = \"eu-west\" -> \"us-east\" # forces replacement\n\n  # pretend_dns.pizza will be updated in-place\n  ~ resource \"pretend_dns\" \"pizza\" {\n      ~ target = \"10.0.1.5\" -> (known after apply)\nPlan: 1 to add, 1 to change, 1 to destroy.",
     "options": [
       "The DNS record points at the server's address, and the replaced server gets a new one",
       "DNS always changes when any server changes",

@@ -378,7 +378,8 @@ function GS_commitNow(s, g, msg, opts = {}) {
   const st = GS_stat(g, before, GS_tree(g, c)), label = g.detached ? 'detached HEAD' : g.head;
   return '[' + label + (!parents.length ? ' (root-commit)' : '') + ' ' + GS_short(c) + '] ' + msg.split('\n')[0] + (opts.amend || opts.dated ? '\n Date: ' + GS_DATESTR : '') + (st.summary && parents.length < 2 ? '\n' + st.summary : '') + (st.modes.length && parents.length < 2 ? '\n' + st.modes.join('\n') : '');
 }
-const GS_pathspec = p => 'fatal: pathspec \'' + p + '\' did not match any files';
+const GS_pathspec = p => 'fatal: pathspec \'' + p + '\' did not match any files'; // git add, git rm
+const GS_pathspecKnown = p => 'error: pathspec \'' + p + '\' did not match any file(s) known to git'; // git commit, restore, checkout -- (real git 2.56)
 const GS_NOTREPO = 'fatal: not a git repository (or any of the parent directories): .git';
 const GS_NOREPO = ['hash-object', 'config']; // the commands that also work outside a repository
 const GS_badRev = r => 'fatal: ambiguous argument \'' + r + '\': unknown revision or path not in the working tree.\nUse \'--\' to separate paths from revisions, like this:\n\'git <command> [<revision>...] -- [<file>...]\'';
@@ -616,7 +617,7 @@ const GS_CMDS = {
     if (Object.keys(g.conflicts).length) return GS_fail(s, GS_UNMERGED + '\n' + Object.keys(g.conflicts).sort().map(x => 'U\t' + x).join('\n'), 128);
     if (p.o['--amend'] && !H) return GS_fail(s, 'fatal: You have nothing to amend.', 128);
     if (p.o['-a'] || p.o['--all']) for (const x of Object.keys(g.index)) { if (x in g.work) g.index[x] = GS_putBlob(g, g.work[x]); else delete g.index[x]; }
-    if (p.pos.length) { for (const x of p.pos) if (!(x in g.work) && !(x in g.index)) return GS_fail(s, 'error: ' + GS_pathspec(x).replace('fatal: ', ''), 1); }
+    if (p.pos.length) { for (const x of p.pos) if (!(x in g.work) && !(x in g.index)) return GS_fail(s, GS_pathspecKnown(x), 1); }
     let msg = ms.length ? ms.join('\n\n') : undefined;
     if (msg === undefined && p.o['--amend'] && p.o['--no-edit']) msg = g.objs[H].msg;
     if (msg === undefined && g.op && g.op.kind !== 'rebase') msg = g.op.msg;
@@ -789,7 +790,7 @@ const GS_CMDS = {
     const staged = p.o['--staged'] || p.o['-S'], work = p.o['--worktree'] || p.o['-W'] || !staged, src = p.o['--source'] || p.o['-s'];
     const S = src ? GS_commitish(g, src) : null; if (src && !S) return GS_fail(s, 'fatal: could not resolve ' + src, 128);
     const H = GS_tree(g, GS_head(g));
-    for (const x of p.pos) if (!(x in g.work) && !(x in g.index) && !(x in H) && !(S && x in GS_tree(g, S))) return GS_fail(s, 'error: ' + GS_pathspec(x).replace('fatal: ', ''), 1);
+    for (const x of p.pos) if (!(x in g.work) && !(x in g.index) && !(x in H) && !(S && x in GS_tree(g, S))) return GS_fail(s, GS_pathspecKnown(x), 1);
     for (const x of p.pos) {
       if (staged) { const from = S ? GS_tree(g, S) : H; if (x in from) g.index[x] = from[x]; else delete g.index[x]; delete g.conflicts[x]; }
       if (work) { const from = S ? GS_tree(g, S) : staged ? H : g.index; if (x in from) g.work[x] = GS_text(g, from[x]); else if (!(x in g.index)) { /* untracked: left alone */ } }

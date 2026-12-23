@@ -62,7 +62,7 @@ function PathPage({ p, done }) {
         <div className="ac-progress-line"><span className="ac-bar" aria-hidden="true"><i style={{ width: `${pct(w.n, w.total)}%` }} /></span><span>{w.n} of {w.total} lessons done · {w.steps.filter(s => s.n === s.total).length} of {w.steps.length} courses finished</span></div>
         <p className="ac-actions">
           {finished
-            ? <span className="lp-finished">Path finished. Well done.</span>
+            ? <><span className="lp-finished">Path finished. Well done.</span><Link className="btn btn-primary" to={`/academy/paths/${p.id}/certificate`}>🎓 Get your certificate</Link></>
             : <Link className="btn btn-primary" to={`/academy/${w.at.c.slug}/${w.at.next.slug}`}>{w.n ? 'Continue' : 'Start'}: {w.at.next.title} →</Link>}
           <Link className="btn" to={`/academy/quiz?course=${p.courses.join(',')}`}>Quiz on this path</Link>
         </p>

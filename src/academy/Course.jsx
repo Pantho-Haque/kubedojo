@@ -61,7 +61,9 @@ export default function Course() {
         <p className="lede">{c.subtitle}. {c.description}</p>
         <div className="ac-progress-line"><span className="ac-bar" aria-hidden="true"><i style={{ width: `${(100 * done) / c.lessons.length}%` }} /></span><span>{done} of {c.lessons.length} lessons done</span></div>
         <p className="ac-actions">
-          <Link className="btn btn-primary" to={`/academy/${c.slug}/${next.slug}`}>{done ? 'Continue' : 'Start'}: {next.title} →</Link>
+          {done === c.lessons.length
+            ? <Link className="btn btn-primary" to={`/academy/${c.slug}/certificate`}>🎓 Get your certificate</Link>
+            : <Link className="btn btn-primary" to={`/academy/${c.slug}/${next.slug}`}>{done ? 'Continue' : 'Start'}: {next.title} →</Link>}
         </p>
       </header>
       <div className="ac-topic">

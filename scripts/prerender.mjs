@@ -3,7 +3,7 @@
 //   dist/index.html, blog/index.html, blog/<slug>/index.html, privacy/index.html, app/index.html, 404.html
 //   dist/sitemap.xml + feed.xml (only with VITE_SITE_URL), robots.txt, _headers, _deploy/{nginx.conf,vercel.json}
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -63,3 +63,18 @@ write('_deploy/vercel.json', JSON.stringify({ cleanUrls: true, trailingSlash: fa
 const sec = Object.entries(SEC).map(([k, v]) => `    add_header ${k} "${v.replace(/"/g, '\\"')}" always;`).join('\n');
 write('_deploy/nginx.conf', `# Static hosting for KubeDojo. Every route is a prerendered file; unknown paths get the 404 page.\nserver {\n  listen 80;\n  server_name _;\n  root /usr/share/nginx/html;\n  index index.html;\n  gzip on; gzip_types text/css application/javascript application/json image/svg+xml;\n${sec}\n  location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; ${Object.entries(SEC).map(([k, v]) => `add_header ${k} "${v.replace(/"/g, '\\"')}" always;`).join(' ')} }\n  location = ${EVAL} { add_header Content-Security-Policy "${EVAL_CSP}" always; add_header X-Content-Type-Options "nosniff" always; }\n${REDIRECTS.map(r => `  location ~ ^${r}/?$ { return 301 /; }\n`).join('')}  location / { try_files $uri $uri/index.html =404; }\n  error_page 404 /404.html;\n}\n`);
 console.log('prerender: wrote SEO + deployment files (CSP hash ' + hash.slice(0, 18) + '…)');
+
+// ---- offline: dist/sw.js (src/sw/sw.js plus this build's file list). Pages are listed by their URL (blog/x/index.html → /blog/x),
+// the deploy-only files are left out. The id changes whenever any listed file does, which makes browsers install the new worker.
+const BASE = (process.env.VITE_BASE || '/').replace(/\/?$/, '/');
+const files = []; (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else files.push(p.slice(dist.length + 1).split('\\').join('/')); } })(dist);
+const SKIP = /^(?:_deploy\/|_headers$|_redirects$|robots\.txt$|sitemap\.xml$|feed\.xml$|sw\.js$)|\.map$/;
+const urlOf = f => BASE + (f === 'index.html' ? '' : f.endsWith('/index.html') ? f.slice(0, -'/index.html'.length) : f);
+const kept = files.filter(f => !SKIP.test(f)).sort();
+const all = kept.map(urlOf), sum = createHash('sha256'); let bytes = 0;
+for (const f of kept) { const b = readFileSync(join(dist, f)); bytes += b.length; sum.update(f).update(b); }
+// the shell every page needs: the home page and what it links (entry script, preloads, styles), the icons and the 404 page
+const core = [BASE, BASE + '404.html', BASE + 'manifest.webmanifest', BASE + 'favicon.svg', ...[...template.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m => m[1])];
+const build = { id: sum.digest('hex').slice(0, 12), core: [...new Set(core)], all, bytes };
+write('sw.js', `self.__KD_BUILD__ = ${JSON.stringify(build)};\n` + readFileSync(join(root, 'src/sw/sw.js'), 'utf8'));
+console.log(`prerender: sw.js for offline use (${all.length} files, ${(bytes / 1048576).toFixed(1)} MB, build ${build.id})`);

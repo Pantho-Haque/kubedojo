@@ -2670,7 +2670,8 @@ function PQS_run(s, line, sid) {
 function PQS_shell(s, line, sid) {
   const r = PQS_run(s, line, sid); s.exit = r.exit;
   let pre = ''; const sess = s.sess[sid || 1]; if (sess.inbox.length) { pre = sess.inbox.join('\n') + '\n'; sess.inbox = []; }
-  if (r.hint) return pre + '-- (the statement is not finished yet: end it with a semicolon)';
+  s.promptCont = !!r.hint; // psql prints nothing and switches to the lab-# prompt until the semicolon
+  if (r.hint) return pre;
   if (r.err) { const errs = r.errParts.filter(p => p.err).map(p => p.t); const oks = r.errParts.filter(p => !p.err).map(p => p.t); if (!r.out || !oks.length) return { err: pre + r.out }; return { out: pre + oks.join('\n'), err: errs.join('\n') }; }
   return pre + r.out;
 }
@@ -2726,7 +2727,7 @@ const PQL_sawOk = (s, lineRe, outRe) => (s.log || []).some(e => e.ok && lineRe.t
 // The commands every lab accepts: any SQL statement and any psql backslash command. Specific labs add nothing: help lists these.
 const PQL_cmds = () => [
   { re: /^\\[\s\S]*$/, help: '\\d <table>  \\dt  \\di  \\x  \\timing', desc: 'a psql meta-command (backslash command)', run: PQL_run },
-  { re: /^(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|TRUNCATE|VACUUM|ANALYZE|ANALYSE|EXPLAIN|BEGIN|START|COMMIT|END|ROLLBACK|SET|RESET|SHOW|LOCK|CHECKPOINT|REPACK|SAVEPOINT|RELEASE|TABLE|VALUES)\b[\s\S]*$/i, help: 'any SQL statement; end it with a semicolon', desc: 'run SQL on the lab server', run: PQL_run }
+  { re: /^(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|TRUNCATE|VACUUM|ANALYZE|ANALYSE|EXPLAIN|BEGIN|START|COMMIT|END|ROLLBACK|SET|RESET|SHOW|LOCK|CHECKPOINT|REPACK|SAVEPOINT|RELEASE|TABLE|VALUES)\b[\s\S]*$/i, help: 'any SQL statement; end it with a semicolon', desc: 'run SQL on the lab server', cont: true, run: PQL_run }
 ];
 const PQL_cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 const PQL_T = (s, n) => s.tables[n] || null;
@@ -3777,7 +3778,7 @@ const COMMANDS = {
     what: 'Creates a table. Postgres makes the heap file (empty, 0 bytes until the first row), a TOAST table when a column can be large, and one index for each PRIMARY KEY or UNIQUE constraint.',
     use: 'CREATE TABLE [IF NOT EXISTS] name (column type [constraints], …) [WITH (storage_parameter = value)]',
     flags: [['PRIMARY KEY', 'unique, not null, and creates a B-tree index'], ['NOT NULL / DEFAULT expr', 'column constraints'], ['WITH (fillfactor = 90)', 'leave 10% of each page free for same-page updates'], ['UNLOGGED', 'skip the WAL: faster, emptied after a crash']],
-    ex: [['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'CREATE TABLE'], ['CREATE TABLE accounts (…);  (again)', 'ERROR:  relation "accounts" already exists']],
+    ex: [['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'CREATE TABLE'], ['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'run it a second time: ERROR:  relation "accounts" already exists']],
     trap: 'A table with a PRIMARY KEY already owns an index (accounts_pkey). Use \\d to see it, and do not create a second one on the same column.',
     also: ['INSERT INTO', '\\d'] },
   'INSERT INTO': { kind: 'SQL · DML',

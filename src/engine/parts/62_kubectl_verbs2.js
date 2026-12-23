@@ -36,6 +36,8 @@ KV.create = async (ctx, K, P) => {
 /* ---- run ---- */
 PG.makeRunSpec = (P, name) => { const c = { name, image: P.f.image }; if (P.dd && P.dd.length) { if (P.has('command')) c.command = P.dd; else c.args = P.dd; } if (P.f.port) c.ports = [{ containerPort: Number(P.f.port) }]; for (const e of [].concat(P.f.env || [])) { const i = e.indexOf('='); (c.env = c.env || []).push({ name: e.slice(0, i), value: e.slice(i + 1) }); } return { containers: [c], restartPolicy: P.f.restart || 'Always' }; };
 KV.run = async (ctx, K, P) => {
+  const gone = ['requests', 'limits', 'serviceaccount', 'replicas', 'generator', 'schedule', 'hostport', 'service-generator', 'service-overrides'].find(f => f in P.f || P.has(f)); // removed from kubectl run (1.24 and earlier)
+  if (gone) { ctx.eprintln(`error: unknown flag: --${gone}\nSee 'kubectl run --help' for usage.`); return 1; }
   const cl = K.cl; const name = P.pos[1]; const ns = K.ns; if (!name) { ctx.eprintln('error: NAME is required for run'); return 1; } if (!P.f.image) { ctx.eprintln('error: required flag(s) "image" not set'); return 1; }
   if (!PG.needNs(ctx, K, ns)) return 1; if (!PG.kcCan(K, 'create', 'pods', ns)) return PG.kcForbid(ctx, K, 'pods', 'create', name, ns);
   if (cl.find('pods', name, ns)) { ctx.eprintln(`Error from server (AlreadyExists): pods "${name}" already exists`); return 1; }
@@ -67,7 +69,7 @@ KV.exec = async (ctx, K, P) => {
   if (!argv.length) { ctx.eprintln('error: you must specify at least one command for the container'); return 1; }
   if (tty && argv.length === 1 && /^(\/bin\/)?(ba|a|z)?sh$/.test(argv[0])) {
     if (ctx.sh.isPodShell) { ctx.eprintln('(already inside a pod shell — type "exit" first)'); return 1; }
-    ctx.sh.session = PG.makePodShell(ctx.sim, { cl, pod, term: ctx.sh.term, interactive: true, container: cname }); ctx.eprintln("If you don't see a command prompt, try pressing enter."); return 0; }
+    ctx.sh.session = PG.makePodShell(ctx.sim, { cl, pod, term: ctx.sh.term, interactive: true, container: cname }); return 0; } // exec opens the shell straight away (only run/attach/debug print "If you don't see a command prompt…")
   const r = await PG.execInPod(ctx, cl, pod, argv, cname); if (r.out) ctx.out(r.out.endsWith('\n') ? r.out : r.out + '\n'); if (r.err) ctx.eprintln(r.err); if (r.code) { ctx.eprintln(`command terminated with exit code ${r.code}`); return r.code; } return 0;
 };
 /* ---- expose / scale / autoscale / set ---- */
@@ -100,13 +102,34 @@ KV.set = async (ctx, K, P) => {
   ctx.eprintln('error: supported: set image | resources | env'); return 1;
 };
 /* ---- label / annotate / taint ---- */
-KV.label = async (ctx, K, P) => {
-  const cl = K.cl; const ann = P.pos[0] === 'annotate'; const field = ann ? 'annotations' : 'labels'; const t = PG.parseTargets(P.pos.slice(1, 3))[0]; const pairs = P.pos.slice(3); if (!t || !t.plural || !t.name || !pairs.length) { ctx.eprintln(`error: ${P.pos[0]} requires a resource and at least one key=value`); return 1; }
-  if (!PG.kcCan(K, 'patch', t.plural, K.ns)) return PG.kcForbid(ctx, K, t.plural, 'patch', t.name, K.ns);
-  let target; if (t.plural === 'nodes') { const n = cl.nodeByName(t.name); if (!n) { ctx.eprintln(`Error from server (NotFound): nodes "${t.name}" not found`); return 1; } target = ann ? (n.annotations = n.annotations || {}) : n.labels; } else { const o = cl.find(t.plural, t.name, K.ns); if (!o) { ctx.eprintln(`Error from server (NotFound): ${t.plural} "${t.name}" not found`); return 1; } o.metadata[field] = o.metadata[field] || {}; target = o.metadata[field]; }
-  for (const p of pairs) { if (p.endsWith('-') && !p.includes('=')) { delete target[p.slice(0, -1)]; continue; } const i = p.indexOf('='); if (i < 0) { ctx.eprintln(`error: invalid ${field.slice(0, -1)} format '${p}'`); return 1; } const k = p.slice(0, i), v = p.slice(i + 1); if (k in target && target[k] !== v && !P.has('overwrite')) { ctx.eprintln(`error: '${k}' already has a value (${target[k]}), and --overwrite is false`); return 1; } target[k] = v; }
-  const o2 = t.plural !== 'nodes' ? cl.find(t.plural, t.name, K.ns) : null; if (o2 && !Object.keys(o2.metadata[field]).length) delete o2.metadata[field];
-  ctx.println(`${PG.fqName(t.plural, t.name)} ${ann ? 'annotated' : 'labeled'}`); return 0;
+KV.label = async (ctx, K, P) => { // kubectl label|annotate TYPE NAME… | TYPE/NAME… | TYPE -l SEL | TYPE --all   KEY=VAL… KEY-…
+  const cl = K.cl; const verb = P.pos[0]; const ann = verb === 'annotate'; const field = ann ? 'annotations' : 'labels';
+  const args = P.pos.slice(1); const isPair = x => x.includes('=') || (x.endsWith('-') && !x.includes('/')); const k0 = args.findIndex(isPair);
+  const res = k0 < 0 ? args : args.slice(0, k0), pairs = k0 < 0 ? [] : args.slice(k0);
+  if (!res.length) { ctx.eprintln('error: one or more resources must be specified as <resource> <name> or <resource>/<name>'); return 1; }
+  if (!pairs.length) { ctx.eprintln(`error: at least one ${ann ? 'annotation' : 'label'} update is required`); return 1; }
+  const tg = PG.parseTargets(res); const bad = tg.find(t => !t.plural); if (bad) { ctx.eprintln(`error: the server doesn't have a resource type "${bad.type}"`); return 1; }
+  const list = []; // [plural, object-or-node]
+  for (const t of tg) {
+    if (!PG.kcCan(K, 'patch', t.plural, K.ns)) return PG.kcForbid(ctx, K, t.plural, 'patch', t.name, K.ns);
+    if (t.name) { const o = t.plural === 'nodes' ? cl.nodeByName(t.name) : cl.find(t.plural, t.name, K.ns); if (!o) { ctx.eprintln(`Error from server (NotFound): ${t.plural} "${t.name}" not found`); return 1; } list.push([t.plural, o]); continue; }
+    if (!P.f.l && !P.has('all')) { ctx.eprintln('error: resource(s) were provided, but no name was specified'); return 1; }
+    const objs = t.plural === 'nodes' ? cl.nodes.filter(n => !P.f.l || PG.sel(P.f.l, n.labels)) : PG.listObjs(cl, t.plural, K.ns, false).filter(x => !P.f.l || PG.sel(P.f.l, x.metadata.labels || {}));
+    for (const o of objs) list.push([t.plural, o]);
+  }
+  if (!list.length) { ctx.eprintln(`No resources found in ${K.ns} namespace.`); return 0; }
+  for (const p of pairs) if (!p.endsWith('-') && p.indexOf('=') < 1) { ctx.eprintln(`error: invalid ${ann ? 'annotation' : 'label'} format: ${p}`); return 1; }
+  for (const [plural, o] of list) {
+    const node = plural === 'nodes'; const meta = node ? o : (o.metadata[field] = o.metadata[field] || {}, o.metadata); const target = node ? (ann ? (o.annotations = o.annotations || {}) : o.labels) : meta[field];
+    const name = node ? o.name : o.metadata.name; let changed = false;
+    for (const p of pairs) { if (p.endsWith('-') && !p.includes('=')) { const k = p.slice(0, -1); if (k in target) { delete target[k]; changed = true; } continue; }
+      const i = p.indexOf('='); const k = p.slice(0, i), v = p.slice(i + 1);
+      if (k in target && target[k] !== v && !P.has('overwrite')) { ctx.eprintln(`error: '${k}' already has a value (${target[k]}), and --overwrite is false`); return 1; }
+      if (target[k] !== v) { target[k] = v; changed = true; } }
+    if (!node && !Object.keys(o.metadata[field]).length) delete o.metadata[field];
+    ctx.println(`${PG.fqName(plural, name)} ${changed ? '' : 'not '}${ann ? 'annotated' : 'labeled'}`);
+  }
+  return 0;
 };
 KV.annotate = KV.label;
 KV.taint = async (ctx, K, P) => {

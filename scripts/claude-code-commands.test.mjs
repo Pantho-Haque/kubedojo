@@ -231,6 +231,7 @@ test('skills, plugins and background sessions: edge cases', () => {
   r = term('cc-parallel', 'claude --bg "x"', 'claude stop a1b2c3', 'claude agents --json --all'); assert.match(r.last.out, /stopped/);
   r = term('cc-parallel', 'claude agents --yaml'); assert.match(r.last.err, /unknown option/);
   r = term('cc-parallel', 'claude agents'); assert.match(r.last.out, /agent view/);
-  r = term('cc-parallel', 'claude -w auth', 'claude -w auth'); assert.match(r.last.out, /existing worktree/); assert.equal(r.s.wts.length, 1);
+  r = term('cc-parallel', 'claude -w auth', 'claude -w auth'); assert.match(r.last.out, /reuses the worktree/); assert.equal(r.s.wts.length, 1);
   r = term('cc-parallel', 'claude -w'); assert.match(r.last.out, /swift-otter/);
+  r = term('cc-parallel', 'claude -c'); assert.match(r.last.out, /most recent conversation/); assert.ok(!r.last.err);
 });

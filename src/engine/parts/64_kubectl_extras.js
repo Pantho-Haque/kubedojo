@@ -88,8 +88,11 @@ KV2.explain = async (ctx, K, P) => {
   const [base, ...path] = (P.pos[1] || '').split('.'); const key = (PG.resolveKind(base) ? PG.KINDS[PG.resolveKind(base)].kind.toLowerCase() : base.toLowerCase()); const e = PG.EXPLAIN[key]; if (!e) { ctx.eprintln(`error: the server doesn't have a resource type "${base}" (the playground documents: ${Object.keys(PG.EXPLAIN).join(', ')})`); return 1; }
   const row = ([n, t, d]) => `  ${n}\t<${t}>${d ? '\n    ' + d : ''}`;
   if (!path.length) { ctx.println(`${e.group ? 'GROUP:      ' + e.group + '\n' : ''}KIND:       ${e.kind}\nVERSION:    ${e.version}\n\nDESCRIPTION:\n    ${e.desc}\n\nFIELDS:\n${e.top.map(row).join('\n')}`); return 0; }
-  if (path[0] === 'spec' && e.spec.length) { ctx.println(`KIND:       ${e.kind}\nVERSION:    ${e.version}\n\nFIELD: spec <${(e.top.find(x => x[0] === 'spec') || [])[1]}>\n\nFIELDS:\n${e.spec.map(row).join('\n')}`); return 0; }
-  ctx.eprintln(`error: field "${path.join('.')}" does not exist in the playground's short docs (try: kubectl explain ${key}.spec)`); return 1;
+  const head = `${e.group ? 'GROUP:      ' + e.group + '\n' : ''}KIND:       ${e.kind}\nVERSION:    ${e.version}\n\n`;
+  if (path.length === 1 && path[0] === 'spec' && e.spec.length) { ctx.println(`${head}FIELD: spec <${(e.top.find(x => x[0] === 'spec') || [])[1]}>\n\nFIELDS:\n${e.spec.map(row).join('\n')}`); return 0; }
+  const f = path.length === 2 && path[0] === 'spec' && e.spec.find(x => x[0] === path[1]); // kubectl explain pod.spec.containers: that field (its own sub-fields are not in the short docs)
+  if (f) { ctx.println(`${head}FIELD: ${f[0]} <${f[1]}>\n\nDESCRIPTION:\n    ${f[2]}`); return 0; }
+  ctx.eprintln(`error: field "${path[path.length - 1]}" does not exist`); return 1;
 };
 /* ---- get: --sort-by for every kind, -L label columns, -o custom-columns, --raw ---- */
 PG.pathTokens = path => { const toks = []; let i = 0; while (i < path.length) { const c = path[i]; if (c === '.') { if (path[i + 1] === '[') { i++; continue; } let j = i + 1, name = ''; while (j < path.length && !('.['.includes(path[j]) && path[j - 1] !== '\\')) { name += path[j] === '\\' ? '' : path[j]; j++; } toks.push({ f: name }); i = j; } else if (c === '[') { let d = 0, j = i; for (; j < path.length; j++) { if (path[j] === '[') d++; else if (path[j] === ']') { d--; if (d === 0) break; } } toks.push({ b: path.slice(i + 1, j) }); i = j + 1; } else i++; } return toks; };

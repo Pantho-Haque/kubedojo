@@ -202,9 +202,20 @@ const C_pgvector = {
           if (useIdx) { io.send('pg', 'idx', 'graph walk'); io.send('idx', 'tbl', k + ' ids', 'ok'); } else io.send('pg', 'tbl', 'read all', s.rows >= 100000 ? 'bad' : undefined);
           const mis = s.idx && !useIdx && s.rows ? '\n-- index skipped: it was built with ' + s.idx.ops + ', but ' + op + ' needs ' + C_OPS[op] : '';
           if (!m[1]) return '  id\n-------\n' + C_IDS.slice(0, rows).map(i => ' ' + i).join('\n') + (rows ? '\n' : '') + '(' + rows + ' rows)\n\nTime: ' + ms + ' ms' + mis;
-          return useIdx
-            ? ' Limit (actual time=' + (ms - 0.2).toFixed(2) + '..' + ms.toFixed(2) + ' rows=' + rows + ' loops=1)\n   ->  Index Scan using chunks_embedding_idx on chunks\n         Order By: (embedding ' + op + " '[...]'::vector)\n Execution Time: " + ms.toFixed(3) + ' ms'
-            : ' Limit (actual time=' + ms.toFixed(1) + '..' + ms.toFixed(1) + ' rows=' + rows + ' loops=1)\n   ->  Sort (Sort Key: embedding ' + op + " '[...]'::vector)\n         ->  Seq Scan on chunks (rows=" + s.rows + ' loops=1)\n Execution Time: ' + ms.toFixed(3) + ' ms' + mis;
+          // psql's layout for EXPLAIN ANALYZE: QUERY PLAN header, cost and actual pairs per node, planning and execution time, row count
+          const n = s.rows, f = x => x.toFixed(2), qv = "'[...]'::vector", tm = ms.toFixed(3);
+          const plan = useIdx
+            ? [' Limit  (cost=' + f(8) + '..' + f(8 + rows * 1.9) + ' rows=' + rows + ' width=12) (actual time=' + f(ms - 0.2) + '..' + f(ms - 0.05) + ' rows=' + rows + ' loops=1)',
+              '   ->  Index Scan using chunks_embedding_idx on chunks  (cost=' + f(8) + '..' + f(n * 3.8) + ' rows=' + n + ' width=12) (actual time=' + f(ms - 0.2) + '..' + f(ms - 0.06) + ' rows=' + rows + ' loops=1)',
+              '         Order By: (embedding ' + op + ' ' + qv + ')']
+            : [' Limit  (cost=' + f(n * 0.26) + '..' + f(n * 0.26 + 0.01) + ' rows=' + rows + ' width=12) (actual time=' + f(ms - 0.1) + '..' + f(ms - 0.05) + ' rows=' + rows + ' loops=1)',
+              '   ->  Sort  (cost=' + f(n * 0.26) + '..' + f(n * 0.27) + ' rows=' + n + ' width=12) (actual time=' + f(ms - 0.1) + '..' + f(ms - 0.08) + ' rows=' + rows + ' loops=1)',
+              '         Sort Key: ((embedding ' + op + ' ' + qv + '))',
+              '         Sort Method: top-N heapsort  Memory: 25kB',
+              '         ->  Seq Scan on chunks  (cost=0.00..' + f(n * 0.25) + ' rows=' + n + ' width=12) (actual time=0.01..' + f(ms * 0.8) + ' rows=' + n + ' loops=1)'];
+          plan.push(' Planning Time: 0.112 ms', ' Execution Time: ' + tm + ' ms');
+          const wd = Math.max(...plan.map(x => x.length)) + 1;
+          return ' '.repeat(Math.floor((wd - 10) / 2)) + 'QUERY PLAN\n' + '-'.repeat(wd) + '\n' + plan.join('\n') + '\n(' + plan.length + ' rows)' + mis;
         } }
       ],
       view: s => ({

@@ -12,7 +12,7 @@ import { goMeta, goRoutes, goShells } from './go/meta.ts';
 export { REDIRECTS };
 export const routes = () => [...goRoutes().filter(r => !REDIRECTS.includes(r)), '/', '/blog', ...posts.map(p => '/blog/' + p.slug), '/privacy', '/profile', '/academy/progress', '/academy/quiz', '/academy/paths', ...paths.map(p => '/academy/paths/' + p.id), '/academy/search', ...courses.flatMap(c => ['/academy/' + c.slug, ...c.lessons.map(l => `/academy/${c.slug}/${l.slug}`), ...(c.engine === 'studio' ? ['glossary', 'cheatsheet'].map(t => `/academy/${c.slug}/${t}`) : [])])];
 // client-only pages: written as empty shells with the right title (like /app)
-export const shells = () => ['/app', ...goShells(), ...courses.filter(c => c.simulate).map(c => `/academy/${c.slug}/simulate`), ...courses.filter(c => c.engine === 'studio').flatMap(c => ['review', 'certificate', ...(c.project ? ['project'] : [])].map(t => `/academy/${c.slug}/${t}`))] // a project board only where the course has one (the page redirects otherwise);
+export const shells = () => ['/app', ...goShells(), ...courses.filter(c => c.simulate).map(c => `/academy/${c.slug}/simulate`), ...courses.filter(c => c.engine === 'studio').flatMap(c => ['review', ...(c.project ? ['project'] : [])].map(t => `/academy/${c.slug}/${t}`)), ...courses.map(c => `/academy/${c.slug}/certificate`), ...paths.map(p => `/academy/paths/${p.id}/certificate`)] // a project board only where the course has one (the page redirects otherwise);
 export const metaFor = path => (/^\/academy(\/|$)/.test(path) ? academyMeta(path) : /^\/go(\/|$)/.test(path) ? goMeta(path) : siteMeta(path));
 // react-dom/static waits for lazy chunks (the Academy, the playground loader) before printing, unlike renderToString
 export async function render(url) {

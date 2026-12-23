@@ -80,11 +80,12 @@ Object.assign(PG.Cluster.prototype, {
     if (i === 0 && sm.forceCrash) crashMsg = 'panic: simulated crash (sim crash)';
     const lim = PG.memMi(((c.resources || {}).limits || {}).memory); if (!crashMsg && lim !== null && lim < PG.baseMemOf(c.image, info) && clock - st.startedAt >= 3) oom = true;
     if (!crashMsg && !oom) { if (cmd && !cmd.long) exits = true; else if (!cmd && info.type === 'tool') exits = true; }
+    const fail = exits && cmd && cmd.code ? cmd.code : 0; // `sh -c 'exit 1'`: it exits, but with an error
     if (crashMsg || exits || oom) {
-      if (exits && p.spec.restartPolicy === 'Never') { if (!st.done && cmd && cmd.out) st.logs.push(cmd.out); st.done = true; st.ok = true; st.status = 'Completed'; st.ready = false; return; }
+      if (exits && p.spec.restartPolicy === 'Never') { if (!st.done && cmd && cmd.out) st.logs.push(cmd.out); st.done = true; st.ok = !fail; st.status = fail ? 'Error' : 'Completed'; st.ready = false; if (fail) st.last = { reason: 'Error', exitCode: fail }; return; }
       if ((crashMsg || oom) && p.spec.restartPolicy === 'Never') { st.done = true; st.ok = false; st.status = oom ? 'OOMKilled' : 'Error'; st.ready = false; if (crashMsg) st.logs.push(...crashMsg.split('\n')); st.last = oom ? { reason: 'OOMKilled', exitCode: 137 } : { reason: 'Error', exitCode: 1 }; return; }
       if (clock - st.startedAt >= (oom ? 3 : 1.5) && !st.crashNow) {
-        st.crashNow = true; st.restarts++; st.status = oom ? 'OOMKilled' : exits ? 'Completed' : 'Error'; st.ready = false; st.last = oom ? { reason: 'OOMKilled', exitCode: 137 } : exits ? { reason: 'Completed', exitCode: 0 } : { reason: 'Error', exitCode: 1 };
+        st.crashNow = true; st.restarts++; st.status = oom ? 'OOMKilled' : exits && !fail ? 'Completed' : 'Error'; st.ready = false; st.last = oom ? { reason: 'OOMKilled', exitCode: 137 } : exits && !fail ? { reason: 'Completed', exitCode: 0 } : { reason: 'Error', exitCode: fail || 1 };
         if (crashMsg) st.logs.push(...crashMsg.split('\n')); else if (cmd && cmd.out) st.logs.push(cmd.out); st.backoff = Math.min(300, 10 * Math.pow(2, Math.min(5, st.restarts - 1))); st.restartAt = clock + 1.5;
         this.emit(p, 'Warning', 'BackOff', `Back-off restarting failed container ${c.name} in pod ${p.metadata.name}`);
       } else if (st.crashNow) { st.status = (clock - (st.restartAt - 1.5) > 1.2) ? 'CrashLoopBackOff' : st.status; if (clock >= st.restartAt + st.backoff) { st.crashNow = false; st.startedAt = clock; st.status = 'Running'; st.probes = {}; if (i === 0 && sm.forceCrash) sm.forceCrash = false; } }

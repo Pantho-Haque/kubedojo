@@ -552,7 +552,7 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
     const names = () => c.cmds.map(x => x.help).concat(['help', 'clear'], CMD_KEYS.length ? ['man <command>'] : []);
     const lit = x => x.split(/\s*[<\[]/)[0]; // "kubectl scale <name>" -> "kubectl scale"
     term = new Terminal({
-      shell: { prompt: () => (c.prompt || '$') + ' ', run: cmd => run(cmd.trim()), complete: left => { const m = [...new Set(names().filter(x => x.startsWith(left)).map(lit))]; return { word: left, matches: m }; } },
+      shell: { prompt: () => (s && s.promptCont ? (c.prompt || '$').replace(/=([#>])$/, '-$1') : (c.prompt || '$')) + ' ', run: cmd => run(cmd.trim()), complete: left => { const m = [...new Set(names().filter(x => x.startsWith(left)).map(lit))]; return { word: left, matches: m }; } },
       label: 'Type a command', placeholder: 'type a command, or "help"', suggestions: () => (c.try || []).concat(names().map(lit)),
     });
     function run(cmd) {
@@ -568,9 +568,9 @@ function Playground(host, c, l, onAll, onTick) { // onTick(doneSet) when a goal 
       }
       if (cmd === 'clear') return term.clear();
       for (const x of c.cmds) {
-        const m = cmd.match(x.re); if (!m) continue;
+        const m = s && s.promptCont && x.cont ? [cmd] : cmd.match(x.re); if (!m) continue; // an unfinished statement takes any next line (psql's -# prompt)
         push(); let r; try { r = x.run(m, s, io); } catch (err) { r = { err: 'Simulator error: ' + err.message }; }
-        if (typeof r === 'string') print(r, 'ok'); else if (r) { if (r.out) print(r.out, 'ok'); if (r.err) print(r.err, 'e'); }
+        if (typeof r === 'string') { if (r) print(r, 'ok'); } else if (r) { if (r.out) print(r.out, 'ok'); if (r.err) print(r.err, 'e'); }
         refresh(); practiced(); return;
       }
       const best = names().map(n => [lev(cmd.split(' ').slice(0, 2).join(' '), n.split(' ').slice(0, 2).join(' ')), n]).sort((a, b) => a[0] - b[0])[0];
@@ -1037,28 +1037,6 @@ function openContents() {
   d.addEventListener('click', e => { if (e.target.closest('a[href]')) d.close(); }); // close on jump, even if the hash does not change
   setTimeout(() => { const c = $('.drs.cur', d) || $('.drl.cur', d); if (c) { if (!c.classList.contains('drs')) c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } }, 30); // in a lesson, its steps sit at the top
 }
-function viewCert() {
-  const w = h('div', { class: 'wrap view-in' }); $('#main').append(w);
-  if (!L.every(isDone)) {
-    const rest = L.filter(l => !isDone(l)), n = L.length - rest.length;
-    w.append(h('div', { class: 'ph' }, h('h1', { text: 'Certificate' }), h('p', { text: 'Finish every lesson to unlock your certificate of completion.' })),
-      h('div', { class: 'cert-lock' }, h('div', { class: 'drw-p' }, progBar(Math.round(n / L.length * 100), 'Course progress'), h('span', { text: n + ' / ' + L.length + ' done' })),
-        h('p', { text: 'Still to go (' + fmtMins(minsOf(rest)) + '):' }), h('ul', null, rest.map(l => h('li', null, h('a', { href: '#/l/' + l.id + '/0', text: l.title }), ' · ' + (l.mins || 5) + ' min')))));
-    return;
-  }
-  const last = Math.max(...L.map(l => S.les[l.id].done || 0)), acc = accuracy();
-  const date = new Date(last || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const nameEl = h('div', { class: 'cert-name', text: S.name || 'Your name' });
-  const inp = h('input', { id: 'cert-name', autocomplete: 'name', placeholder: 'Type your name', maxlength: 60, value: S.name || '' });
-  inp.addEventListener('input', () => { S.name = inp.value.slice(0, 60); save(); nameEl.textContent = S.name || 'Your name'; });
-  w.append(h('div', { class: 'ph noprint' }, h('h1', { text: 'Your certificate' }), h('p', { text: 'Add your name, then print it or save it as a PDF.' })),
-    h('div', { class: 'cert-ctl noprint' }, h('label', { class: 'field', for: 'cert-name' }, h('span', { class: 'sr', text: 'Name on certificate' }), icon('star'), inp), h('button', { class: 'btn pri', type: 'button', onclick: () => print() }, icon('print'), 'Print or save as PDF')),
-    h('article', { class: 'cert', 'aria-label': 'Certificate of completion' }, h('div', { class: 'cert-in' },
-      h('div', { class: 'cert-logo', 'aria-hidden': 'true' }, logoMark()), h('p', { class: 'cert-k', text: 'Certificate of completion' }),
-      h('p', { class: 'cert-s', text: 'This certifies that' }), nameEl, h('p', { class: 'cert-s', text: 'has completed all ' + L.length + ' lessons of' }),
-      h('h2', { class: 'cert-t', text: C.title }), C.subtitle ? h('p', { class: 'cert-s', text: C.subtitle }) : null, h('p', { class: 'cert-m', text: fmtMins(totalMins) + ' of guided lessons, simulations and practice · ' + date }),
-      h('div', { class: 'cert-f' }, h('span', null, h('b', { text: acc == null ? '–' : acc + '%' }), ' first-try accuracy'), h('span', null, h('b', { text: String(S.xp) }), ' XP'), h('span', null, h('b', { text: String(S.days.length) }), S.days.length === 1 ? ' day of practice' : ' days of practice')))));
-}
 function viewDone(l) {
   const nx = L[l.i + 1], recap = l.cards.find(c => c.t === 'recap'), due = dueList().length, all = L.every(isDone);
   let pd = null; const pk = projSteps(l.mod).indexOf(l);
@@ -1168,7 +1146,6 @@ function route() {
   else if (p[0] === 'review') cleanup = viewReview();
   else if (p[0] === 'glossary') cleanup = viewGlossary(p[1]);
   else if (p[0] === 'cheat') viewCheat();
-  else if (p[0] === 'certificate') viewCert();
   else if (p[0] === 'panel') viewPanel();
   else { lastLoc = null; }
   updateHeader(p[0]);

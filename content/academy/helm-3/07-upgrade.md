@@ -25,7 +25,7 @@ tasks:
     check: { ran: '^helm history pizza$', out: 'failed', ok: true }
   - text: Roll `pizza` back to revision 2.
     cmd: helm rollback pizza 2
-    check: { ran: '^helm rollback pizza 2$', out: 'STATUS: deployed', ok: true }
+    check: { ran: '^helm rollback pizza 2$', out: 'Rollback was a success', ok: true }
   - text: Uninstall `pizza` to leave the practice namespace clean.
     cmd: helm uninstall pizza -n helm-practice
     check: { ran: '^helm uninstall pizza -n helm-practice$', ok: true }

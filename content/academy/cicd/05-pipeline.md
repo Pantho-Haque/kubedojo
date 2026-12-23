@@ -24,9 +24,9 @@ tasks:
     cmd: 'git commit -am "Update menu" && git push'
     hint: 'If `app.py` was left broken earlier, run `edit app.py` first to fix the test.'
     check: { ran: 'git push$', out: 'promote', ok: true }
-  - text: Check the latest workflow run with `gh run list`.
+  - text: Check the latest workflow run with `gh run list`. A ✓ in the STATUS column means it succeeded; X means it failed.
     cmd: gh run list
-    check: { ran: '^gh run list$', out: 'success', ok: true }
+    check: { ran: '^gh run list$', out: '✓', ok: true }
   - text: Break a test in `app.py` with `edit app.py`.
     cmd: edit app.py
     check: { ran: '^edit app\.py$', out: 'drops two pizzas', ok: true }

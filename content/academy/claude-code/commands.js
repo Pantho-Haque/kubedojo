@@ -29,7 +29,7 @@ const COMMANDS = {
       ['--allowedTools, --disallowedTools <rules…>', 'pre-approve or remove tools for this session'],
       ['--dangerously-skip-permissions', 'same as --permission-mode bypassPermissions: containers and VMs only'],
       ['-v, --version', 'print the version']],
-    ex: [['claude', 'an interactive session in this repo'], ['claude -c', 'pick up where you left off'], ['claude -w auth', 'Created worktree .claude/worktrees/auth …'], ['claude --bg "update the README badges"', 'Started background session a1b2c3']],
+    ex: [['claude', 'an interactive session in this repo'], ['claude -c', 'pick up where you left off'], ['claude -w auth', 'a session in its own worktree, .claude/worktrees/auth'], ['claude --bg "update the README badges"', 'Started background session a1b2c3']],
     trap: 'Options that take several values (`--allowedTools`, `--add-dir`) swallow the words after them. Put the prompt first, or end the list with another flag.',
     also: ['claude -p', 'claude agents', 'Shift+Tab'] },
   'claude -p': { kind: 'Claude Code',

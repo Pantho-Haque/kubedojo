@@ -11,7 +11,7 @@ const COMMANDS = {
     what: 'Creates a table. Postgres makes the heap file (empty, 0 bytes until the first row), a TOAST table when a column can be large, and one index for each PRIMARY KEY or UNIQUE constraint.',
     use: 'CREATE TABLE [IF NOT EXISTS] name (column type [constraints], …) [WITH (storage_parameter = value)]',
     flags: [['PRIMARY KEY', 'unique, not null, and creates a B-tree index'], ['NOT NULL / DEFAULT expr', 'column constraints'], ['WITH (fillfactor = 90)', 'leave 10% of each page free for same-page updates'], ['UNLOGGED', 'skip the WAL: faster, emptied after a crash']],
-    ex: [['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'CREATE TABLE'], ['CREATE TABLE accounts (…);  (again)', 'ERROR:  relation "accounts" already exists']],
+    ex: [['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'CREATE TABLE'], ['CREATE TABLE accounts (id int PRIMARY KEY, owner text, balance int);', 'run it a second time: ERROR:  relation "accounts" already exists']],
     trap: 'A table with a PRIMARY KEY already owns an index (accounts_pkey). Use \\d to see it, and do not create a second one on the same column.',
     also: ['INSERT INTO', '\\d'] },
   'INSERT INTO': { kind: 'SQL · DML',

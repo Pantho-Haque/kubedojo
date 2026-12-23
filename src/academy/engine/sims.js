@@ -184,7 +184,7 @@ export function HelmSim(el,mission,onWin=()=>{}){
   }
   function begin(op,v,revision){
     const previousFailed=s.history.at(-1)?.status==='failed';
-    const r={rev:s.history.length+1,op,replicas:v.replicas,tag:v.tag,status:'pending'};
+    const r={rev:s.history.length+1,op,replicas:v.replicas,tag:v.tag,status:'pending',...(op==='rollback'?{from:Number(revision)}:{}),at:Date.now()};
     s.history.push(r);s.pending={r,recovery:op==='rollback'&&previousFailed};s.phase=1;s.preview=helmRender(v);
     find('.h-yaml').textContent=s.preview;
     find('.h-command').textContent=op==='rollback'?`helm rollback pizza ${revision} -n helm-practice --wait --timeout 2m`:`helm ${op} pizza ./pizza-chart -n helm-practice ${op==='install'?'--create-namespace ':''}${valueArgs()} --wait --timeout 2m`;
@@ -270,6 +270,29 @@ export function TerraformSim(el,mission,onWin=()=>{}){
   const summary=p=>{const c=count(p);return `Plan: ${c.add} to add, ${c.change} to change, ${c.destroy} to destroy.`};
   const lines=p=>p.map(x=>`${sym[x.op].padStart(3)} ${x.a} ${verb[x.op]}${x.why?' ('+x.why+')':''}`);
   const drifted=()=>order.filter(a=>s.state[a]&&!same(s.state[a],s.real[a]));
+  // What terraform plan prints in the terminal: the real layout (# address header, resource block, attribute lines, the drift note).
+  const ADDR=a=>'pretend_'+a,TYPE=a=>a.split('.'),ATTRS={'bucket.menu':['name'],'server.web':['ip','region','size'],'dns.pizza':['name','target']} // sorted, as terraform prints them;
+  const q=v=>v===undefined?'(known after apply)':`"${v}"`;
+  function block(sign,a,rows,hidden,head){
+    const [t,n]=TYPE(a),w=Math.max(...rows.map(r=>r[1].length),0);
+    return [`  # ${ADDR(a)} ${head}`,`${sign.padStart(3)} resource "pretend_${t}" "${n}" {`,...rows.map(([s2,k,v])=>`      ${s2} ${k.padEnd(w)} = ${v}`),...(hidden?[`        # (${hidden} unchanged attribute${hidden===1?'':'s'} hidden)`]:[]),'    }'];
+  }
+  function planText(p){
+    const w=s.planWant||{},out=[],d=drifted(),srvNew=p.some(x=>x.a==='server.web'&&(x.op==='create'||x.op==='replace'));
+    if(d.length){out.push('','Note: Objects have changed outside of Terraform','','Terraform detected the following changes made outside of Terraform since the last "terraform apply" which may have affected this plan:','');
+      for(const a of d){const was=s.state[a],now=s.real[a],ch=ATTRS[a].filter(k=>was[k]!==now[k]);out.push(...block('~',a,ch.map(k=>['~',k,`${q(was[k])} -> ${q(now[k])}`]),ATTRS[a].length-ch.length,'has changed'),'')}
+      out.push('','Unless you have made equivalent changes to your configuration, or ignored the relevant attributes using ignore_changes, the following plan may include actions to undo or respond to these changes.','','─────────────────────────────────────────────────────────────────────────────')}
+    const ops=[...new Set(p.map(x=>x.op))];
+    out.push('','Terraform used the selected providers to generate the following execution plan. Resource actions are indicated with the following symbols:',...['create','update','replace','delete'].filter(o=>ops.includes(o)).map(o=>`${sym[o].padStart(3)} ${{create:'create',update:'update in-place',replace:'destroy and then create replacement',delete:'destroy'}[o]}`),'','Terraform will perform the following actions:','');
+    for(const x of p){const have=s.real[x.a]||{},need={...(w[x.a]||{})};
+      if(x.a==='server.web')need.ip=x.op==='update'?have.ip:undefined; if(x.a==='dns.pizza')need.target=srvNew?undefined:(s.real['server.web']||{}).ip;
+      let rows,hid=0;
+      if(x.op==='create')rows=ATTRS[x.a].map(k=>['+',k,q(need[k])]);
+      else if(x.op==='delete')rows=ATTRS[x.a].map(k=>['-',k,`${q(have[k])} -> null`]);
+      else{const ch=ATTRS[x.a].filter(k=>have[k]!==need[k]);hid=ATTRS[x.a].length-ch.length;rows=ch.map(k=>['~',k,`${q(have[k])} -> ${q(need[k])}${x.op==='replace'&&k==='region'?' # forces replacement':''}`])}
+      out.push(...block(sym[x.op],x.a,rows,hid,verb[x.op]),'')}
+    out.push(summary(p));return out;
+  }
   function applyPlan(){
     const w=s.planWant,ops=[...s.plan.filter(x=>x.op!=='delete'),...s.plan.filter(x=>x.op==='delete').reverse()];
     for(const {a,op} of ops){
@@ -298,7 +321,7 @@ export function TerraformSim(el,mission,onWin=()=>{}){
     const b=e.target.closest('[data-t]');if(!b||b.disabled||stopped)return;const a=b.dataset.t;
     if(a==='reset'){reset();find('[data-t=reset]').focus();return}
     if(a==='init'){s.init=true;s.command='terraform init';s.message='Terraform downloaded the provider plugin and wrote .terraform.lock.hcl. Nothing exists in the cloud yet.'}
-    if(a==='console'){const sv=s.real['server.web'];sv.size=sv.size==='small'?'large':'small';s.command='# A teammate changes server.web in the cloud website';s.message=`The real server is now ${sv.size}, but the state file still says ${s.state['server.web'].size}. Terraform will notice on the next plan.`}
+    if(a==='console'){const sv=s.real['server.web'];sv.size=sv.size==='small'?'large':'small';s.command='# A teammate changes pretend_server.web in the cloud website';s.message=`The real server is now ${sv.size}, but the state file still says ${s.state['server.web'].size}. Terraform will notice on the next plan.`}
     if(a==='plan'||a==='destroy'){
       s.command=a==='plan'?'terraform plan -out=tfplan':'terraform plan -destroy -out=tfplan';
       if(!s.init){s.flags.early=true;s.plan=null;s.message='Error: required provider is not installed. Run terraform init first.'}
@@ -325,14 +348,14 @@ export function TerraformSim(el,mission,onWin=()=>{}){
     draw();
   };
   reset();
-  return {save(){return {s:JSON.parse(JSON.stringify(s)),settings:Object.fromEntries([...el.querySelectorAll('select')].map(x=>[x.name,x.value]))}},load(d){reset();s=d.s;for(const [k,v] of Object.entries(d.settings||{})){const i=el.querySelector(`[name=${k}]`);if(i)i.value=v}draw()},stop(){stopped=true},pause(){},snapshot(){const d=drifted();return {...s,drift:d.length>0,drifted:d,planLines:s.plan?lines(s.plan):null,planSummary:s.plan?(s.plan.length?summary(s.plan):'No changes'):'',settings:{size:val('size'),region:val('region'),dns:val('dns')}}}};
+  return {save(){return {s:JSON.parse(JSON.stringify(s)),settings:Object.fromEntries([...el.querySelectorAll('select')].map(x=>[x.name,x.value]))}},load(d){reset();s=d.s;for(const [k,v] of Object.entries(d.settings||{})){const i=el.querySelector(`[name=${k}]`);if(i)i.value=v}draw()},stop(){stopped=true},pause(){},snapshot(){const d=drifted();return {...s,drift:d.length>0,drifted:d,planLines:s.plan?lines(s.plan):null,planText:s.plan&&s.plan.length?planText(s.plan):null,planSummary:s.plan?(s.plan.length?summary(s.plan):'No changes'):'',settings:{size:val('size'),region:val('region'),dns:val('dns')}}}};
 }
 
 /* A pretend delivery line: commit → CI jobs → registry → deploy/ in git → Argo CD → pods. */
+export const SHAS=['a1f3c9e','b7e2041','c93d1a8','d4402fb','e8b7c60','f2c19d3','0a7e5b2','19d6c4f'];
 export function PipelineSim(el,mission,onWin=()=>{}){
   let stopped=false,s;
   const find=q=>el.querySelector(q),val=n=>find(`[name=${n}]`).value;
-  const SHAS=['a1f3c9e','b7e2041','c93d1a8','d4402fb','e8b7c60','f2c19d3','0a7e5b2','19d6c4f'];
   const JOBS=['test','build','scan','push','promote'],icon={passed:'✓',failed:'✗',skipped:'–',waiting:'·'};
   const goals={pipeline:'Push a good commit and run the pipeline. Then push one that breaks a test and see that nothing ships.',gitops:'Ship a commit all the way: pipeline, then let Argo CD deploy the new tag from git.',drift:'Deploy the app, change the cluster by hand, then let Argo CD put it back.',sandbox:'Try it all: ship, break a test, change the cluster by hand, and roll back with git revert.'};
   const option=(name,title,items)=>`<label>${title}<select name="${name}">${items.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`;

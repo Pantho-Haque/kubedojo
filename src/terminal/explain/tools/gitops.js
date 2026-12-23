@@ -1,6 +1,5 @@
 // Output knowledge for the "click a line to explain it" terminal feature: see ../core.js for the shape.
-// Argo CD, the GitHub CLI, git as the CI/CD course's lab prints it, and the lab's pipeline. Real columns and values are documented for argocd and gh;
-// the lab prints shorter versions of them.
+// Argo CD, the GitHub CLI, git as the CI/CD course's lab prints it, and the lab's pipeline. The lab prints argocd and gh in their real layouts.
 const LAB = ' (Commentary of the practice terminal, not real tool output.)';
 
 const SYNC = [
@@ -41,6 +40,7 @@ export default {
     return { title: d[1] === '-' ? 'A removed line' : 'An added line', body: `The practice editor ${d[1] === '-' ? 'removed' : 'added'} this line in the file, shown like a diff. Commit and push the change to start the pipeline.` };
   },
   lines: [
+    [/^\[(\S+) ([0-9a-f]{7,})\] (.+)$/, 'git made the commit `$2` on branch `$1` with the message "$3". Nothing has left your machine yet: `git push` sends it to GitHub, and the push starts the pipeline.'],
     // ---- the pipeline the lab prints after a push ----
     [/^GitHub Actions · run for (\S+)$/, 'The pipeline that GitHub Actions started for commit `$1`: a workflow of jobs that run one after another (`needs:`), each only if the one before passed.'],
     [/^✓ test\s*$/, 'The `test` job passed: the unit tests ran against the new code. It is the first gate; every other job needs it.'],
@@ -69,8 +69,8 @@ export default {
     [/^✎ saved (\S+?):(?: (.+))?$/, 'The practice editor changed `$1` ($2). In real life you edit the file in your editor, then commit it.'],
 
     // ---- git, as printed here ----
-    [/^\s+(\S+): newTag back to (\S+)$/, 'The revert commit changed `$1`: its image tag goes back to `$2`. In this repository, that file is what Argo CD deploys from.'],
-    [/^\[(\S+)\] (.+)$/, '`git commit` made a new commit on branch `$1` with the message "$2". (Real git also prints the short commit hash after the branch.)'],
+    [/^(?:\s+|# )(\S+): newTag back to (\S+)$/, 'The revert commit changed `$1`: its image tag goes back to `$2`. In this repository, that file is what Argo CD deploys from.'],
+    [/^\[(\S+)\] (.+)$/, '`git commit` made a new commit on branch `$1` with the message "$2".'],
     [/^\s*(\d+) files? changed\b/, 'How many files this commit changed.'],
     [/^To (\S+)$/, '`git push` is sending the commits to the remote `$1`.'],
     [/^\s+(?:([0-9a-f]{7,})\.\.([0-9a-f]{7,})\s+)?(\S+) -> (\S+)$/, 'The remote branch `$4` moved forward from `$1` to `$2`: the commits in that range arrived. This push is what triggers CI.'],
@@ -81,9 +81,18 @@ export default {
     [/^Project:\s+(\S+)$/, 'The Argo CD project `$1` the application belongs to: it limits which repositories and clusters it may use.'],
     [/^Server:\s+(\S+)$/, 'The cluster the application deploys to: `$1`.'],
     [/^Namespace:\s+(\S+)$/, 'The namespace the objects are deployed into: `$1`.'],
-    [/^Repo:\s+(\S+)$/, 'The git repository Argo CD reads the desired state from: `$1`.'],
-    [/^Target:\s+(\S+)$/, 'The branch, tag or commit it follows: `$1`.'],
-    [/^Path:\s+(\S+)$/, 'The folder in the repository that holds the manifests: `$1`.'],
+    [/^URL:\s+(\S+)$/, 'The application\'s page in the Argo CD web UI: `$1`.'],
+    [/^Source:$/, 'Where the desired state comes from: the repository, revision and folder listed below.'],
+    [/^SyncWindow:\s+(.+)$/, 'Whether a sync window (a time rule that blocks or allows syncs) lets it sync now: `$1`.'],
+    [/^Operation:\s+Sync$/, 'The last operation Argo CD ran on the app: a sync.'],
+    [/^Sync Revision:\s+(\S+)$/, 'The git revision that sync applied: `$1`.'],
+    [/^Phase:\s+(Succeeded|Failed|Error|Running|Terminating)$/, 'How the operation ended: `$1`.'],
+    [/^Duration:\s+(\S+)$/, 'How long the sync took: $1.'],
+    [/^Message:\s+successfully synced \(all tasks run\)$/, 'Argo CD applied every manifest (task) of the sync without an error.'],
+    [/^# deploy\/ has no image tag yet: ship a commit first\.$/, 'The lab\'s note: the deploy folder in git names no image yet, so there is nothing to sync. Push a commit and let the pipeline promote it.'],
+    [/^(?:- )?Repo:\s+(\S+)$/, 'The git repository Argo CD reads the desired state from: `$1`.'],
+    [/^\s*Target:\s+(\S+)$/, 'The branch, tag or commit it follows: `$1`.'],
+    [/^\s*Path:\s+(\S+)$/, 'The folder in the repository that holds the manifests: `$1`.'],
     [/^Sync Policy:\s+(.+)$/, 'How syncing is triggered: `$1`. `Automated` means Argo CD applies git changes by itself (add `prune` and `selfHeal` to also delete extras and undo manual edits); `<none>` means you run `argocd app sync`.'],
     [/^Sync Status:\s+Synced to (\S+) \((\S+)\)$/, '`Synced`: the cluster matches commit `$2` of `$1` in git: nothing to do. (After `argocd app sync`, it also means the sync just finished.)'],
     [/^Sync Status:\s+Synced \(git says (\S+)\)$/, '`Synced`: the cluster matches what git says (commit `$1`): nothing to do.'],

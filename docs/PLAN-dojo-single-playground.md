@@ -67,7 +67,7 @@ Intro / "team" / "grad" lessons may stay task-free. The bold ones are worth a tr
   AI/ML courses (`engine: studio`, `src/academy/studio/`), `worker/`, deploy scripts, blog, landing.
 - No new dependencies. No commits, stashes or deploys. Leave the work uncommitted.
 - Smallest diff, reuse what exists, no new abstractions. Keep a11y basics: `<button type="button">`, keyboard-operable resizer, live region for ticks.
-- **`npm run build` rewrites the tracked `dist-ssr/`.** Restore it afterwards with `git checkout -- dist-ssr && git clean -fdq dist-ssr`. Regenerated
+- **`dist-ssr/` is a build output** (git-ignored since December 2026); `npm run build` rewrites it.
   `src/academy/generated/*.json` files are expected changes; keep them.
 - One phase at a time. At the end of each, report: files changed (one line each), output tails of `npm run lint`, `npm test`, `npm run build`, and anything skipped or guessed.
 

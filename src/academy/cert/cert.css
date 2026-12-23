@@ -1,0 +1,21 @@
+/* Certificate page: the controls, then the certificate itself (one SVG that scales to the column; print shows only it). */
+.cf-page { padding-top: 32px; padding-bottom: 56px; max-width: 1000px; }
+.cf-head h2, .cf-lock h2 { font: 600 clamp(1.4rem, 2.6vw, 1.9rem)/1.15 var(--display); letter-spacing: -.02em; margin: 6px 0 8px; }
+.cf-mut { color: var(--ink-2); }
+.cf-ctl { display: grid; gap: 12px; margin: 18px 0 22px; }
+.cf-field { display: grid; gap: 6px; font-weight: 600; max-width: 420px; }
+.cf-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.cf-link { max-width: 100%; font: .85rem/1.4 var(--mono); color: var(--ink-2); }
+.cf-msg { min-height: 1.4em; margin: 0; color: var(--ink-2); font-size: .92rem; }
+.cf-fig { background: #fbf8f1; border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 30px rgba(15, 17, 21, .08); overflow: hidden; }
+.cf-fig svg { display: block; width: 100%; height: auto; }
+.cf-note { background: var(--accent-soft); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; margin: 0 0 18px; }
+.cf-lock { background: var(--paper); border: 1px solid var(--rule); border-radius: 16px; padding: 22px 24px; max-width: 680px; }
+.cf-lock ul { padding-left: 20px; margin: 8px 0 0; }
+.cf-lock li { margin: 4px 0; }
+@media print {
+  .site-header, .site-footer, .noprint, .skip-link { display: none !important; }
+  .cf-page { padding: 0; max-width: none; }
+  .cf-fig { border: 0; box-shadow: none; border-radius: 0; }
+  @page { size: landscape; margin: 10mm; }
+}

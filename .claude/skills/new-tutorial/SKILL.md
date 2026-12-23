@@ -10,7 +10,7 @@ Follow every phase in order. The MCP course (`content/academy/mcp/`, December 20
 Hard rules:
 - **Layout:** the page and the visualisations never scroll on desktop, but lesson text may. Never paginate lesson text. Phones stack and scroll.
 - **Accuracy:** never invent CLI flags, API fields or error codes. Everything a lab accepts must exist in the real tool, at the current version.
-- **Commits:** ask before committing. Leave `dist-ssr/` clean.
+- **Commits:** ask before committing. (`dist-ssr/` is a git-ignored build output.)
 - **Plan docs:** if the user wants their Antigravity agent ("agy") to do the implementation, write a plan doc in `docs/` instead and stop.
 
 ## Phase 0: judge the project (15 minutes, before writing)
@@ -129,5 +129,5 @@ Rules for running them:
    - a table of bugs found and fixed (where, bug, fix);
    - final results for each suite, with check counts.
 2. Run `npm test`, `npm run lint` and `npm run typecheck` one last time.
-3. Clean up: `git checkout -- dist-ssr && git clean -fdq dist-ssr` and `rm -f qa-report.json e2e-*-report.json`.
+3. Clean up: `rm -f qa-report.json e2e-*-report.json`.
 4. Tell the user what changed, the results, and any known false alarms, then ask whether to commit (on `main` or a branch).

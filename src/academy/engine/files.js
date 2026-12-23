@@ -66,6 +66,13 @@ export function helmRender(values){
   return ['templates/deployment.yaml','templates/service.yaml'].map(name=>HELM_FILES[name].replace(/{{\s*(.*?)\s*}}/g,(_,key)=>replacements[key])).join('---\n');
 }
 
+// What `helm template` prints: every manifest under "---" and a "# Source:" comment, in Helm's install order (Service before Deployment).
+export function helmTemplate(values){
+  const replacements={'.Release.Name':values.name||'pizza','.Values.replicaCount':String(values.replicas),'.Values.image.repository':'nginx','.Values.image.tag':values.tag};
+  return ['templates/service.yaml','templates/deployment.yaml'].map(name=>`---\n# Source: pizza-chart/${name}\n`+HELM_FILES[name].replace(/{{\s*(.*?)\s*}}/g,(_,key)=>replacements[key])).join('').trimEnd();
+}
+export const HELM_APP_VERSION=(/appVersion:\s*"?([^"\n]+)/.exec(HELM_FILES['Chart.yaml'])||[])[1];
+
 // Reads a `helm template|install|upgrade` line the way Helm does (pkg/cli/values MergeValues, Install.NameAndChart, ValidateReleaseName).
 // Returns {error} or {name, settings:{profile,override,tag}}. Values merge in this order, the later one winning:
 // every -f/--values file left to right, then every --set, then every --set-string (so --set-string beats --set whatever the order typed).

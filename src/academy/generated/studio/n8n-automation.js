@@ -1075,16 +1075,25 @@ const N3_sub = {
 const N3_KEY = 'Xq3vT8pL2mN9rK4w';
 const N3_IMG = /^(docker\.n8n\.io\/)?n8nio\/n8n(:[\w.-]+)?$/;
 function N3_inst(s, name) { return s.cons[name]; }
+// docker ps: the real columns. The n8n image's entrypoint is tini -- /docker-entrypoint.sh; docker cuts COMMAND to 20 characters.
+const N3_hex = (t, n) => { let h = 2166136261, o = ''; while (o.length < n) { for (const ch of t + o.length) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; o += h.toString(16).padStart(8, '0'); } return o.slice(0, n); };
+function N3_ps(s, all) {
+  const rows = [['CONTAINER ID', 'IMAGE', 'COMMAND', 'CREATED', 'STATUS', 'PORTS', 'NAMES']];
+  for (const [n, c] of Object.entries(s.cons)) { if (!c.up && !all) continue; const old = !c.at;
+    rows.push([(c.id || N3_hex(n, 64)).slice(0, 12), c.image || 'docker.n8n.io/n8nio/n8n:3.6.8', '"tini -- /docker-ent…"', old ? '3 weeks ago' : 'About a minute ago', c.up ? (old ? 'Up 3 weeks' : 'Up About a minute') : 'Exited (1) About a minute ago', c.up && (old || c.port) ? '0.0.0.0:' + (c.port || '5678->5678') + '/tcp' : '', n]); }
+  const wd = rows[0].map((_, i) => Math.max(...rows.map(r => r[i].length)));
+  return rows.map(r => r.map((x, i) => i === r.length - 1 ? x : x.padEnd(wd[i])).join('   ')).join('\n');
+}
 function N3_data(s, c) { return c.vol ? s.vols[c.vol] : c.own; }
 function N3_run(m, s) {
-  const w = N2_words(m[0]).slice(2); let name = null, vol = null, image = null; const env = {};
+  const w = N2_words(m[0]).slice(2); let name = null, vol = null, image = null, port = null; const env = {};
   for (let i = 0; i < w.length; i++) {
     const a = w[i];
     if (a === '--name') name = w[++i];
     else if (a.startsWith('--name=')) name = a.slice(7);
     else if (a === '-v' || a === '--volume') { const v = (w[++i] || '').split(':'); if (v[1] === '/home/node/.n8n') vol = v[0]; }
     else if (a === '-e' || a === '--env') { const e = w[++i] || ''; const k = e.indexOf('='); if (k > 0) env[e.slice(0, k)] = e.slice(k + 1); }
-    else if (a === '-p') i++;
+    else if (a === '-p' || a === '--publish') { const pp = (w[++i] || '').split(':'); if (pp.length === 2) port = pp[0] + '->' + pp[1]; }
     else if (/^-/.test(a)) continue;
     else if (!image) image = a;
   }
@@ -1092,7 +1101,7 @@ function N3_run(m, s) {
   name = name || 'n8n_' + (Object.keys(s.cons).length + 1);
   if (s.cons[name]) return { err: 'docker: Error response from daemon: Conflict. The container name "/' + name + '" is already in use. Remove it with: docker rm -f ' + name };
   if (vol && !s.vols[vol]) s.vols[vol] = { workflows: 0, creds: 0, key: null, credKey: null };
-  const c = { vol, env, own: vol ? null : { workflows: 0, creds: 0, key: 'k' + Math.random().toString(36).slice(2, 12), credKey: null }, up: true, log: '' };
+  const c = { id: N3_hex(name + Object.keys(s.cons).length, 64), image, port, at: (s.clock = (s.clock || 0) + 1), vol, env, own: vol ? null : { workflows: 0, creds: 0, key: 'k' + Math.random().toString(36).slice(2, 12), credKey: null }, up: true, log: '' };
   const d = N3_data(s, c);
   if (env.N8N_ENCRYPTION_KEY && d.key && env.N8N_ENCRYPTION_KEY !== d.key) { c.up = false; c.log = 'Error: Mismatching encryption keys. The encryption key in the settings file /home/node/.n8n/config does not match the N8N_ENCRYPTION_KEY env var. Please make sure both keys match.'; }
   else if (!d.key) d.key = env.N8N_ENCRYPTION_KEY || 'k' + Math.random().toString(36).slice(2, 12);
@@ -1100,7 +1109,8 @@ function N3_run(m, s) {
   if (c.up && env.DB_TYPE === 'postgresdb') { s.pg = true; c.log = 'DB: postgresdb at ' + (env.DB_POSTGRESDB_HOST || 'localhost') + '\n' + c.log; }
   s.cons[name] = c;
   if (c.up && vol && env.N8N_ENCRYPTION_KEY === N3_KEY) s.newOk = name;
-  return c.up ? 'Started container ' + name + (vol ? ' (volume ' + vol + ' → /home/node/.n8n)' : ' (no volume: data lives only in this container)') : { err: name + ' exited (1). Run: docker logs ' + name };
+  // docker run -d prints the new container's full ID, even when the process inside dies a moment later
+  return c.id + (c.up ? '' : '\n(Lab: the container exited right away. docker ps -a shows it as Exited (1); docker logs ' + name + ' says why.)');
 }
 function N3_exec(m, s) {
   const name = m[1], rest = m[2].trim(), c = s.cons[name];
@@ -1184,7 +1194,7 @@ const N3_self = {
       welcome: 'docker ps → n8n (docker.n8n.io/n8nio/n8n:3.6.8) Up 3 weeks, no volume mounted.',
       init: () => ({ cons: { n8n: { vol: null, env: {}, own: { workflows: 3, creds: 2, key: N3_KEY, credKey: N3_KEY }, up: true, log: 'n8n ready on ::, port 5678' } }, vols: {}, host: null, newOk: null, sawKey: false, pg: false }),
       cmds: [
-        { re: /^docker\s+ps(\s+-a)?$/i, help: 'docker ps', desc: 'list containers', run: (m, s) => 'NAME      STATUS     VOLUME\n' + (Object.entries(s.cons).map(([n, c]) => n.padEnd(10) + (c.up ? 'Up' : 'Exited (1)').padEnd(11) + (c.vol || '(none)')).join('\n') || '(no containers)') },
+        { re: /^docker\s+ps(\s+-a)?$/i, help: 'docker ps', desc: 'list containers', run: (m, s) => N3_ps(s, !!m[1]) },
         { re: /^docker\s+exec\s+(?:(?:-it|-ti|-i|-t|-u\s+node|--user(?:=|\s+)node)\s+)*([\w-]+)\s+(.+)$/i, help: 'docker exec n8n n8n export:workflow --backup --output=/home/node/backup/workflows/', desc: 'run a command (n8n CLI, cat) inside a container', run(m, s) { const r = N3_exec(m, s); if (/cat\s+\/home\/node\/\.n8n\/config/.test(m[2])) s.sawKey = true; return r; } },
         { re: /^docker\s+cp\s+(\S+)\s+(\S+)$/i, help: 'docker cp n8n:/home/node/backup ./backup', desc: 'copy files between a container and the host', run: N3_cp },
         { re: /^docker\s+rm\s+(?:-f\s+)?([\w-]+)$/i, help: 'docker rm -f n8n', desc: 'remove a container (its insides too)', run(m, s) { const c = s.cons[m[1]]; if (!c) return { err: 'Error: No such container: ' + m[1] }; delete s.cons[m[1]]; if (s.newOk === m[1]) s.newOk = null; return m[1] + (c.vol ? '\n(volume ' + c.vol + ' kept)' : '\n(no volume: its workflows and key are gone)'); } },

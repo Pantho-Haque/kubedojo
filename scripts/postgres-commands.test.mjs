@@ -247,8 +247,8 @@ test('deadlock: the second waiter is cancelled with 40P01 and the first proceeds
 
 test('terminal wrapper: partial statements are buffered, exit status follows the last statement', () => {
   const { s } = sim();
-  assert.match(X.PQS_shell(s, 'SELECT 1'), /not finished yet/); assert.equal(s.exit, 0);
-  assert.match(X.PQS_shell(s, ';'), /\(1 row\)/);
+  assert.equal(X.PQS_shell(s, 'SELECT 1'), ''); assert.equal(s.exit, 0); assert.equal(s.promptCont, true); // psql: no output, lab-# prompt
+  assert.match(X.PQS_shell(s, ';'), /\(1 row\)/); assert.equal(s.promptCont, false);
   const e = X.PQS_shell(s, 'SELECT * FROM nope;'); assert.ok(e.err !== undefined); assert.equal(s.exit, 1);
   X.PQS_shell(s, 'SELECT 1;'); assert.equal(s.exit, 0);
 });

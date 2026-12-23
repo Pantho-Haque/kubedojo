@@ -26,7 +26,7 @@ quiz:
     answer: 0
     why: Import adopts the existing object into state.
 tasks:
-  - text: Simulate a teammate resizing `server.web` in the cloud console.
+  - text: Simulate a teammate resizing `pretend_server.web` in the cloud console.
     cmd: simulate console-edit
     hint: 'No real server yet? Run `terraform init`, `terraform plan -out=tfplan`, and `terraform apply tfplan` first.'
     check: { ran: '^simulate console-edit$', ok: true }

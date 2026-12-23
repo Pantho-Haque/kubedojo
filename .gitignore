@@ -3,6 +3,7 @@
 node_modules
 dist
 dist-single
+dist-ssr
 src/engine/engine.js
 tests/.engine.cjs
 

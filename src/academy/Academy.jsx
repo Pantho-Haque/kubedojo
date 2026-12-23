@@ -15,20 +15,21 @@ const [StudioTools, loadStudioTools] = lazySync(() => import('./studio/StudioToo
 const [QuizArena, loadQuiz] = lazySync(() => import('./quiz/QuizArena.jsx'));
 const [Paths, loadPaths] = lazySync(() => import('./paths/Paths.jsx'));
 const [Search, loadSearch] = lazySync(() => import('./search/Search.jsx'));
+const [Certificate, loadCert] = lazySync(() => import('./cert/Certificate.jsx'));
 // Before rendering a path for real (prerender, hydration), load the chunk it needs, so nothing suspends.
 export function preloadRoute(path) {
   const m = /^\/academy(?:\/([\w-]+))?(?:\/([\w-]+))?\/?$/.exec(path) || [];
-  return m[1] === 'progress' ? Promise.resolve() : m[1] === 'quiz' && !m[2] ? loadQuiz() : m[1] === 'paths' ? loadPaths() : m[1] === 'search' && !m[2] ? loadSearch() : m[2] === 'simulate' ? loadSimulate() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
+  return m[1] === 'progress' ? Promise.resolve() : m[1] === 'quiz' && !m[2] ? loadQuiz() : m[1] === 'paths' ? loadPaths() : m[1] === 'search' && !m[2] ? loadSearch() : m[2] === 'simulate' ? loadSimulate() : m[2] === 'certificate' ? loadCert() : STUDIO_TOOLS.includes(m[2]) ? loadStudioTools() : m[2] ? loadLesson() : Promise.resolve();
 }
-export const preloadAll = () => Promise.all([loadLesson(), loadSimulate(), loadStudioTools(), loadQuiz(), loadPaths(), loadSearch()]);
+export const preloadAll = () => Promise.all([loadLesson(), loadSimulate(), loadStudioTools(), loadQuiz(), loadPaths(), loadSearch(), loadCert()]);
 // the studio courses' own pages, next to their lessons (/academy/<course>/<tool>)
-export const STUDIO_TOOLS = ['glossary', 'review', 'cheatsheet', 'certificate', 'project'];
+export const STUDIO_TOOLS = ['glossary', 'review', 'cheatsheet', 'project']; // every course's certificate is its own page (cert/Certificate.jsx)
 import './academy.css'; // the simulators' own styles (product.css) load with the simulator chunks
 
 function AcademyLayout() {
   // Simulate, dojo lessons and Go lessons (the Go workbench) fill the window, like the playground
   const [, c, rest] = /^\/academy\/([\w-]+)\/([\w-]+)/.exec(useLocation().pathname) || [];
-  const full = rest === 'simulate' || (['go', 'dojo'].includes(courseBySlug(c)?.engine) && !STUDIO_TOOLS.includes(rest));
+  const full = rest === 'simulate' || (['go', 'dojo'].includes(courseBySlug(c)?.engine) && !STUDIO_TOOLS.includes(rest) && rest !== 'certificate');
   return (
     <div className={'site academy' + (full ? ' ac-full' : '')}>
       <a className="skip-link" href="#main">Skip to content</a>
@@ -47,9 +48,11 @@ export default function Academy() {
         <Route path="quiz" element={<QuizArena />} />
         <Route path="paths" element={<Paths />} />
         <Route path="paths/:path" element={<Paths />} />
+        <Route path="paths/:path/certificate" element={<Certificate />} />
         <Route path="search" element={<Search />} />
         <Route path=":course" element={<Course />} />
         <Route path=":course/simulate" element={<Simulate />} />
+        <Route path=":course/certificate" element={<Certificate />} />
         {STUDIO_TOOLS.map(t => <Route key={t} path={`:course/${t}`} element={<StudioTools tool={t} />} />)}
         <Route path=":course/:lesson" element={<Lesson />} />
         <Route path="*" element={<NotFound />} />
