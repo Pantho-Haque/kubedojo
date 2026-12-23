@@ -1,0 +1,528 @@
+[
+ {
+  "l": "ft-next-token",
+  "t": "mcq",
+  "q": "A language model answers a question about JSON. What happened inside it?",
+  "options": [
+   "It searched a saved list of answers",
+   "It ran `if` rules written by its makers",
+   "It guessed one token after another",
+   "It asked a web service"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "No list of answers is stored. The model holds only numbers.",
+   "1": "Nobody wrote rules for JSON. The behaviour comes from training.",
+   "3": "A local model works with no network at all."
+  },
+  "why": "A model only predicts the next token, adds it to the text and repeats."
+ },
+ {
+  "l": "ft-next-token",
+  "t": "mcq",
+  "q": "A model writes a wrong word early in its answer. What usually happens next?",
+  "options": [
+   "It goes back and fixes the word",
+   "The rest of the answer builds on the wrong word",
+   "It stops with an error"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A picked token stays. The loop only moves forward.",
+   "2": "The model has no idea that the word is wrong, so nothing stops it."
+  },
+  "why": "Every new guess reads all earlier tokens, including the mistakes."
+ },
+ {
+  "l": "ft-tokens",
+  "t": "mcq",
+  "q": "What does a tokenizer do?",
+  "options": [
+   "It turns text into id numbers, and ids back into text",
+   "It checks the spelling of a prompt",
+   "It chooses the best answer",
+   "It trains the model on new words"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It cuts the text as it is, mistakes included.",
+   "2": "Choosing happens after the model has given its odds.",
+   "3": "The token list is fixed before fine-tuning starts."
+  },
+  "why": "The model works only with numbers, so text must be converted on the way in and on the way out."
+ },
+ {
+  "l": "ft-tokens",
+  "t": "mcq",
+  "q": "A prompt uses 3,000 tokens and the context limit is 4,096 tokens. What is the longest possible answer?",
+  "options": [
+   "4,096 tokens",
+   "3,000 tokens",
+   "1,096 tokens",
+   "There is no limit"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The prompt and the answer share the same limit.",
+   "1": "That is the length of the prompt, not the space that is left.",
+   "3": "Every model run has a fixed context size."
+  },
+  "why": "4,096 − 3,000 = 1,096. Long prompts leave less room for the answer."
+ },
+ {
+  "l": "ft-model-files",
+  "t": "mcq",
+  "q": "Which file in a model folder changes when you fine-tune the model's weights?",
+  "options": [
+   "`config.json`",
+   "`tokenizer.json`",
+   "The safetensors file",
+   "`chat_template.jinja`"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "The shape stays the same: same layers, same sizes.",
+   "1": "The token list stays the same.",
+   "3": "The chat layout stays the same."
+  },
+  "why": "Fine-tuning changes numbers, and the numbers are in the safetensors file."
+ },
+ {
+  "l": "ft-model-files",
+  "t": "fill",
+  "q": "A model has 1,000,000,000 numbers, and each takes 2 bytes. How many GB is that? (1 GB = 1,000,000,000 bytes)",
+  "answer": [
+   "2",
+   "2 GB",
+   "2GB"
+  ],
+  "why": "1 billion × 2 bytes = 2 GB. File size is the count of numbers times the bytes for each."
+ },
+ {
+  "l": "ft-inside-layers",
+  "t": "mcq",
+  "q": "What is an embedding inside a language model?",
+  "options": [
+   "A picture placed in the prompt",
+   "A row of numbers that stands for one token",
+   "A saved answer",
+   "A link to a web page"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Here the word means something else: a row of numbers.",
+   "2": "Models do not store answers.",
+   "3": "Nothing in the model points to the web."
+  },
+  "why": "Each token id picks one row from a big table. The layers then work on that row."
+ },
+ {
+  "l": "ft-inside-layers",
+  "t": "fill",
+  "q": "A tiny neuron has inputs 4 and 1, and weights 0.5 and 3. What is the weighted sum?",
+  "answer": [
+   "5"
+  ],
+  "why": "4 × 0.5 + 1 × 3 = 2 + 3 = 5."
+ },
+ {
+  "l": "ft-ask-model",
+  "t": "mcq",
+  "q": "You call a local model with `curl` and get `\"finish_reason\": \"length\"`. What does it mean?",
+  "options": [
+   "The answer is complete",
+   "The answer was cut off at the token limit",
+   "The question was refused",
+   "The server ran out of disk space"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "A complete answer ends with `\"stop\"`.",
+   "2": "A refusal is still a normal answer, ending with `\"stop\"`.",
+   "3": "That would be a server error, not a finish reason."
+  },
+  "why": "Raise `max_tokens`, or find out why the answer is so long."
+ },
+ {
+  "l": "ft-ask-model",
+  "t": "mcq",
+  "q": "What does a chat template do?",
+  "options": [
+   "It turns a list of messages into one text with markers",
+   "It gives the chat window its colours",
+   "It saves old chats on disk",
+   "It picks the temperature"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "It has nothing to do with looks.",
+   "2": "It keeps nothing. It only formats the text.",
+   "3": "The temperature is part of the request."
+  },
+  "why": "A model can only continue one text, so \"system\" and \"user\" messages must be joined in the way it was trained on."
+ },
+ {
+  "l": "ft-settings",
+  "t": "mcq",
+  "q": "You want the same question to give nearly the same answer each time. What do you change?",
+  "options": [
+   "Set the temperature to 0",
+   "Set the temperature to 2",
+   "Raise `max_tokens`",
+   "Retrain the model"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "A high temperature makes answers vary more.",
+   "2": "That allows longer answers, not steadier ones.",
+   "3": "Far too much work: a setting does it."
+  },
+  "why": "At temperature 0, the most likely token always wins."
+ },
+ {
+  "l": "ft-settings",
+  "t": "multi",
+  "q": "Which of these change the model's weights? (choose all that apply)",
+  "options": [
+   "Raising the temperature",
+   "Fine-tuning on new examples",
+   "Asking for JSON output",
+   "Lowering `max_tokens`"
+  ],
+  "answer": [
+   1
+  ],
+  "whyNot": {
+   "0": "It changes how a token is picked, not the model.",
+   "2": "It limits which tokens are allowed for this one answer.",
+   "3": "It only cuts the answer earlier."
+  },
+  "why": "Settings act on one request. Only training changes the numbers in the model."
+ },
+ {
+  "l": "ft-exam",
+  "t": "mcq",
+  "q": "Why grade model answers with ordinary code when you can?",
+  "options": [
+   "Code is always more creative",
+   "The same answer always gets the same mark",
+   "Code can read the model's mind",
+   "It makes the model faster"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Creativity is not wanted in a grader.",
+   "2": "It sees only the answer.",
+   "3": "Grading happens after the answer and does not change the speed."
+  },
+  "why": "Fair comparison needs a grader that never changes its mind."
+ },
+ {
+  "l": "ft-exam",
+  "t": "mcq",
+  "q": "You improve the exam questions after testing version 1. How do you compare it with version 2?",
+  "options": [
+   "Test both versions on the new exam",
+   "Compare the old score with the new one",
+   "Test only version 2"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "The two scores come from different exams, so the gap means nothing.",
+   "2": "Then you have nothing to compare it with."
+  },
+  "why": "Two scores can be compared only if they come from the same exam."
+ },
+ {
+  "l": "ft-exam",
+  "t": "fill",
+  "q": "A body exam has 5 expected keys. The answer has 4 of them in the right place. What is the score in percent?",
+  "answer": [
+   "80",
+   "80%"
+  ],
+  "why": "4 ÷ 5 = 0.8, which is 80%."
+ },
+ {
+  "l": "ft-errors",
+  "t": "mcq",
+  "q": "Your exam has 25 cases, and the score moved from 60% to 64%. What happened?",
+  "options": [
+   "The model clearly improved",
+   "One more case passed, which can easily be luck",
+   "The exam was too long"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "One case out of 25 is no proof.",
+   "2": "It is too short: each case moves the score by 4 points."
+  },
+  "why": "4% of 25 is one case. Use more cases before you believe small changes."
+ },
+ {
+  "l": "ft-errors",
+  "t": "order",
+  "q": "You have a list of failed cases. Order the steps of error analysis.",
+  "items": [
+   "Read the wrong answers",
+   "Give each one a short label",
+   "Count the labels",
+   "Fix the biggest group first"
+  ],
+  "why": "Labels turn a pile of failures into a short list of causes, and the count tells you where to start."
+ },
+ {
+  "l": "ft-examples",
+  "t": "mcq",
+  "q": "What are the two parts of a supervised training example?",
+  "options": [
+   "A question and its right answer",
+   "A question and its score",
+   "Two wrong answers",
+   "A prompt and a temperature"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Scores come from an exam, not from training examples.",
+   "2": "The model needs to see the answer you want.",
+   "3": "Temperature is a setting for running a model."
+  },
+  "why": "The model learns to give the answer when it sees the question."
+ },
+ {
+  "l": "ft-examples",
+  "t": "mcq",
+  "q": "Your app always sends a system message. Your training examples leave it out. What is the risk?",
+  "options": [
+   "None, models ignore system messages",
+   "The model practises on inputs unlike the ones it will get",
+   "Training will stop with an error"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "They read every token, the system message too.",
+   "2": "Training runs fine. The problem shows later, in real use."
+  },
+  "why": "Examples should look exactly like real requests, or the skill may not carry over."
+ },
+ {
+  "l": "ft-loss",
+  "t": "mcq",
+  "q": "During training the loss falls from 1.3 to 0.6. What does that tell you?",
+  "options": [
+   "The model gives the right tokens a higher chance than before",
+   "60% of answers are wrong",
+   "The model is 0.6 GB smaller"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Loss is not a percentage of wrong answers.",
+   "2": "Training does not change the size of the model."
+  },
+  "why": "Loss is low when the right token had a high chance."
+ },
+ {
+  "l": "ft-loss",
+  "t": "mcq",
+  "q": "The loss jumps up and down and then grows. What should you try first?",
+  "options": [
+   "A higher learning rate",
+   "A lower learning rate",
+   "A longer exam"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "The steps are already too big.",
+   "2": "The exam does not change how training behaves."
+  },
+  "why": "Steps that are too big jump over the valley. Make them smaller."
+ },
+ {
+  "l": "ft-lora",
+  "t": "mcq",
+  "q": "What does LoRA leave unchanged?",
+  "options": [
+   "The original weights",
+   "The thin added tables",
+   "The training loss"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "Those are exactly what it trains.",
+   "2": "The loss should fall while it learns."
+  },
+  "why": "The base is frozen. All learning goes into two thin tables beside each big one."
+ },
+ {
+  "l": "ft-lora",
+  "t": "fill",
+  "q": "A 2,000 × 500 table gets a LoRA layer with rank 4. How many numbers will be trained?",
+  "answer": [
+   "10000",
+   "10,000"
+  ],
+  "why": "4 × (2,000 + 500) = 10,000, instead of 1,000,000."
+ },
+ {
+  "l": "ft-train-run",
+  "t": "mcq",
+  "q": "What are held-out examples for?",
+  "options": [
+   "To make training faster",
+   "To see how the model does on examples it did not study",
+   "To replace the exam"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "They take a little extra time.",
+   "2": "They show the loss, not the quality of whole answers. You still need the exam."
+  },
+  "why": "If the loss falls on studied examples but rises on held-out ones, the model is memorising."
+ },
+ {
+  "l": "ft-train-run",
+  "t": "multi",
+  "q": "Loss on studied examples: 0.1. Loss on held-out examples: 1.4 and rising. What should you do? (choose all that apply)",
+  "options": [
+   "Train for more epochs",
+   "Use an earlier checkpoint",
+   "Add more varied examples"
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "whyNot": {
+   "0": "More passes over the same data make memorising worse."
+  },
+  "why": "This is overfitting. Stop earlier or give the model more variety."
+ },
+ {
+  "l": "ft-package",
+  "t": "mcq",
+  "q": "Why store a model with 4 bits per number and not 16?",
+  "options": [
+   "It learns new skills",
+   "The file is much smaller and needs less memory",
+   "It becomes more exact"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Compressing teaches nothing.",
+   "2": "It becomes slightly less exact, because each number is rounded."
+  },
+  "why": "You trade a little precision for a file about a third of the size."
+ },
+ {
+  "l": "ft-package",
+  "t": "mcq",
+  "q": "Which file should the final exam test?",
+  "options": [
+   "The adapter from training",
+   "The merged 16-bit model",
+   "The exact compressed file you will ship"
+  ],
+  "answer": 2,
+  "whyNot": {
+   "0": "Users will never run the bare adapter.",
+   "1": "Later steps could still break something."
+  },
+  "why": "Merging, converting and compressing can each go wrong, so test the last file."
+ },
+ {
+  "l": "ft-compare",
+  "t": "mcq",
+  "q": "A new version is much better at its new job and worse at an old one. What is this called?",
+  "options": [
+   "Quantising",
+   "Forgetting",
+   "Leakage"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "That means storing numbers with fewer bits.",
+   "2": "That means exam questions got into the training data."
+  },
+  "why": "Skills that are not practised can fade while new ones are learned."
+ },
+ {
+  "l": "ft-compare",
+  "t": "mcq",
+  "q": "Why should you compare every job and not only the average?",
+  "options": [
+   "An average can hide one job that got much worse",
+   "Averages are always wrong",
+   "It makes the exam shorter"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "They are correct, but they leave out detail.",
+   "2": "It takes the same time."
+  },
+  "why": "A gain of 12 on one job and a loss of 12 on another gives an average of zero."
+ },
+ {
+  "l": "ft-make-v3",
+  "t": "mcq",
+  "q": "You want to know if more varied code improves completion. What should you change?",
+  "options": [
+   "The completion examples only",
+   "The examples, the rank and the learning rate",
+   "The exam questions"
+  ],
+  "answer": 0,
+  "whyNot": {
+   "1": "If the score moves, you cannot tell which change did it.",
+   "2": "Then the old and new scores cannot be compared."
+  },
+  "why": "Change one main thing, and the result answers one question."
+ },
+ {
+  "l": "ft-make-v3",
+  "t": "mcq",
+  "q": "Why continue training from the last good version and not from the base?",
+  "options": [
+   "It is the only way that works",
+   "The skills it has already learned carry over",
+   "The file gets smaller"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "Starting from the base works too. It just has to learn everything again.",
+   "2": "The size stays the same."
+  },
+  "why": "Starting from the last adapter keeps earlier learning. Keep old jobs in the mix as well."
+ },
+ {
+  "l": "ft-keep-improving",
+  "t": "mcq",
+  "q": "Answers are right, but the exam marks them wrong because it expects one exact spelling. What do you fix?",
+  "options": [
+   "The model, with more training",
+   "The exam",
+   "The base model size"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "You would teach the model to please a bad rule.",
+   "2": "A bigger model would fail the same unfair test."
+  },
+  "why": "Check the marking guide first. It is the cheapest thing to fix."
+ },
+ {
+  "l": "ft-keep-improving",
+  "t": "mcq",
+  "q": "When is it reasonable to move to a bigger base model?",
+  "options": [
+   "After the first bad answer",
+   "When good, varied examples no longer help",
+   "Whenever a new one is released"
+  ],
+  "answer": 1,
+  "whyNot": {
+   "0": "One bad answer may only need a setting or a few examples.",
+   "2": "New is not a reason. Your own exam is."
+  },
+  "why": "A bigger model costs memory, speed and a full retrain, so try the cheaper steps first."
+ }
+]

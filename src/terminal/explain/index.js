@@ -15,9 +15,10 @@ import claude from './tools/claude.js';
 import n8n from './tools/n8n.js';
 import aiml from './tools/aiml.js';
 import go from './tools/go.js';
+import lab from './tools/lab.js';
 import shell from './tools/shell.js';
 import common from './tools/common.js';
 
-export const TOOLS = [kubectl, docker, cluster, git, helm, terraform, gitops, postgres, observability, mcp, claude, n8n, aiml, go, shell, common];
+export const TOOLS = [kubectl, docker, cluster, git, helm, terraform, gitops, postgres, observability, mcp, claude, n8n, aiml, go, lab, shell, common];
 export const explain = ctx => explainWith(TOOLS, ctx);
 export { md, esc } from './core.js';

@@ -6,7 +6,7 @@
   { "id": "ai-engineer", "title": "AI engineer", "icon": "🧠",
     "blurb": "Start with how models learn, then build with them: prompts, retrieval, tools over MCP and agents that write code.",
     "for": "You build products on top of language models.",
-    "courses": ["ml-foundations", "ai-engineering", "rag", "mcp", "claude-code", "n8n-automation"] },
+    "courses": ["ml-foundations", "ai-engineering", "rag", "fine-tuning", "mcp", "claude-code", "n8n-automation"] },
   { "id": "go-engineer", "title": "Go engineer", "icon": "🐹",
     "blurb": "The language, then what the runtime does under it: memory, the scheduler, concurrency, and running Go in production.",
     "for": "You write Go services and want to know why they behave as they do.",
